@@ -1,0 +1,125 @@
+{
+  "version": "1.0.0",
+  "format": [
+    "svg",
+    "png"
+  ],
+  "icons": {
+    "orion-logo": {
+      "svg": "svg/orion-logo.svg",
+      "png": "png/orion-logo.png"
+    },
+    "folder-source": {
+      "svg": "svg/folder-source.svg",
+      "png": "png/folder-source.png"
+    },
+    "folder-raw": {
+      "svg": "svg/folder-raw.svg",
+      "png": "png/folder-raw.png"
+    },
+    "folder-resources": {
+      "svg": "svg/folder-resources.svg",
+      "png": "png/folder-resources.png"
+    },
+    "folder-yellow": {
+      "svg": "svg/folder-yellow.svg",
+      "png": "png/folder-yellow.png"
+    },
+    "folder-archive": {
+      "svg": "svg/folder-archive.svg",
+      "png": "png/folder-archive.png"
+    },
+    "file-luau": {
+      "svg": "svg/file-luau.svg",
+      "png": "png/file-luau.png"
+    },
+    "file-ngui": {
+      "svg": "svg/file-ngui.svg",
+      "png": "png/file-ngui.png"
+    },
+    "file-mbin": {
+      "svg": "svg/file-mbin.svg",
+      "png": "png/file-mbin.png"
+    },
+    "file-delta": {
+      "svg": "svg/file-delta.svg",
+      "png": "png/file-delta.png"
+    },
+    "file-3d": {
+      "svg": "svg/file-3d.svg",
+      "png": "png/file-3d.png"
+    },
+    "file-3d-convert": {
+      "svg": "svg/file-3d-convert.svg",
+      "png": "png/file-3d-convert.png"
+    },
+    "file-dds": {
+      "svg": "svg/file-dds.svg",
+      "png": "png/file-dds.png"
+    },
+    "file-audio": {
+      "svg": "svg/file-audio.svg",
+      "png": "png/file-audio.png"
+    },
+    "file-shader": {
+      "svg": "svg/file-shader.svg",
+      "png": "png/file-shader.png"
+    },
+    "file-anim": {
+      "svg": "svg/file-anim.svg",
+      "png": "png/file-anim.png"
+    },
+    "nav-welcome": {
+      "svg": "svg/nav-welcome.svg",
+      "png": "png/nav-welcome.png"
+    },
+    "nav-plugins": {
+      "svg": "svg/nav-plugins.svg",
+      "png": "png/nav-plugins.png"
+    },
+    "nav-settings": {
+      "svg": "svg/nav-settings.svg",
+      "png": "png/nav-settings.png"
+    },
+    "nav-modmanager": {
+      "svg": "svg/nav-modmanager.svg",
+      "png": "png/nav-modmanager.png"
+    },
+    "action-new": {
+      "svg": "svg/action-new.svg",
+      "png": "png/action-new.png"
+    },
+    "action-save": {
+      "svg": "svg/action-save.svg",
+      "png": "png/action-save.png"
+    },
+    "action-pack": {
+      "svg": "svg/action-pack.svg",
+      "png": "png/action-pack.png"
+    },
+    "action-install": {
+      "svg": "svg/action-install.svg",
+      "png": "png/action-install.png"
+    },
+    "action-launch": {
+      "svg": "svg/action-launch.svg",
+      "png": "png/action-launch.png"
+    },
+    "action-hotreload": {
+      "svg": "svg/action-hotreload.svg",
+      "png": "png/action-hotreload.png"
+    },
+    "status-installed": {
+      "svg": "svg/status-installed.svg",
+      "png": "png/status-installed.png"
+    },
+    "status-download": {
+      "svg": "svg/status-download.svg",
+      "png": "png/status-download.png"
+    },
+    "action-refresh": {
+      "svg": "svg/action-refresh.svg",
+      "png": "png/action-refresh.png"
+    }
+  }
+}

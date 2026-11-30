@@ -1,0 +1,243 @@
+{
+  "pack_id": "atlas_official_core",
+  "pack_version": "1.0.0",
+  "description": "Official AtlasCore Universal Microkernel Symbol Pack for No Man's Sky",
+  "functions": {
+    "AwardUnits": {
+      "cache_key": "AwardUnits",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr", "i32"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcPlayerState::AwardUnits(this, amount)"
+    },
+    "AwardNanites": {
+      "cache_key": "AwardNanites",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr", "i32"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcPlayerState::AwardNanites(this, amount)"
+    },
+    "NGuiLoadFromMetadata": {
+      "cache_key": "NGuiLoadFromMetadata",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr", "ptr", "bool", "bool"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcNGuiLayer::LoadFromMetadata(this, filename, useCached, a4)"
+    },
+    "FrontendUpdateRender": {
+      "cache_key": "FrontendUpdateRender",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr", "f32"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcFrontendManager::UpdateRender(this, dt)"
+    },
+    "SimpleInteract_DoAction": {
+      "cache_key": "SimpleInteract_DoAction",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcSimpleInteractionComponent::DoAction(this)"
+    },
+    "ShipOwnership_UpdateMeshRefresh": {
+      "cache_key": "ShipOwnership_UpdateMeshRefresh",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr"],
+      "return_type": "void",
+      "main_thread": true,
+      "min_confidence": 95,
+      "description": "cGcPlayerShipOwnership::UpdateMeshRefresh(this)"
+    },
+    "IsBlockedFromShipPurchase": {
+      "cache_key": "IsBlockedFromShipPurchase",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr"],
+      "return_type": "bool",
+      "main_thread": false,
+      "min_confidence": 80,
+      "description": "cGcPlayerShipOwnership::IsBlockedFromShipPurchase(this)"
+    },
+    "IsOnPlanet": {
+      "cache_key": "IsOnPlanet",
+      "calling_convention": "x64_thiscall",
+      "args": ["ptr"],
+      "return_type": "bool",
+      "main_thread": false,
+      "min_confidence": 80,
+      "description": "cGcPlayerEnvironment::IsOnPlanet(this)"
+    }
+  },
+  "structs": {
+    "cGcPlayerState": {
+      "root_pointer": "gApplication",
+      "base_offset_key": "gapp_player_state",
+      "fields": {
+        "shield": {"offset_key": "ps_units", "delta": -12, "type": "i32"},
+        "health": {"offset_key": "ps_units", "delta": -8, "type": "i32"},
+        "ship_health": {"offset_key": "ps_units", "delta": -4, "type": "i32"},
+        "units": {"offset_key": "ps_units", "delta": 0, "type": "i32"},
+        "nanites": {"offset_key": "ps_nanites", "delta": 0, "type": "i32"},
+        "quicksilver": {"offset_key": "ps_nanites", "delta": 4, "type": "i32"}
+      }
+    },
+    "cGcPlayerEnvironment": {
+      "root_pointer": "gApplication",
+      "base_offset_key": "gapp_player_env",
+      "fields": {
+        "location": {"offset_key": "pe_location", "delta": 0, "type": "i32"}
+      }
+    }
+  },
+  "globals": {
+    "player": {
+      "class_name": "GcPlayerGlobals",
+      "fields": [
+        "JetpackMaxSpeed",
+        "JetpackForce",
+        "JetpackUpForce",
+        "JetpackBrake",
+        "JetpackFillRate",
+        "JetpackDrainHorizontalFactor",
+        "GroundWalkSpeed",
+        "GroundRunSpeed",
+        "MaxBuildHeight"
+      ]
+    },
+    "spaceship": {
+      "class_name": "GcSpaceshipGlobals",
+      "fields": [
+        "LandingMaxSpeed",
+        "HoverTakeoffHeight",
+        "WarpNexusRotation",
+        "PulseDriveStationApproachSlowdownRangeMin",
+        "ShieldRechargeRate"
+      ]
+    },
+    "gameplay": {
+      "class_name": "GcGameplayGlobals",
+      "fields": [
+        "BinocTimeBeforeScan",
+        "BinocMinScanTime",
+        "ScannerAnalyzeTime",
+        "MaxNumSameGroupTech"
+      ]
+    },
+    "building": {
+      "class_name": "GcBuildingGlobals",
+      "fields": [
+        "HoverFadeTime",
+        "MinRadiusForBases",
+        "MaxRadiusForPlanetBases"
+      ]
+    },
+    "environment": {
+      "class_name": "GcEnvironmentGlobals",
+      "fields": [
+        "WindOffset",
+        "SunFactorMin",
+        "ExposureHeight"
+      ]
+    },
+    "ui": {
+      "class_name": "GcUIGlobals",
+      "fields": [
+        "MouseSensitivity",
+        "HudFadeTimer",
+        "NotificationMinVisibleTime"
+      ]
+    },
+    "camera": {
+      "class_name": "GcCameraGlobals",
+      "fields": [
+        "FoVSpring",
+        "CameraShakeStrength"
+      ]
+    }
+  },
+  "domains": {
+    "player": {
+      "actions": {
+        "award_units": {
+          "function": "AwardUnits",
+          "fallback_struct": "cGcPlayerState",
+          "fallback_field": "units",
+          "fallback_mode": "add",
+          "description": "Award or deduct units (InvokeNative with SafeWrite fallback)"
+        },
+        "award_nanites": {
+          "function": "AwardNanites",
+          "fallback_struct": "cGcPlayerState",
+          "fallback_field": "nanites",
+          "fallback_mode": "add",
+          "description": "Award or deduct nanites (InvokeNative with SafeWrite fallback)"
+        },
+        "award_quicksilver": {
+          "function": "AwardSpecials_FallbackOnly",
+          "fallback_struct": "cGcPlayerState",
+          "fallback_field": "quicksilver",
+          "fallback_mode": "add",
+          "description": "Award quicksilver via SafeWrite on cGcPlayerState.quicksilver"
+        }
+      },
+      "fields": {
+        "health": {"struct": "cGcPlayerState", "field": "health", "min": 0, "max": 10000},
+        "shield": {"struct": "cGcPlayerState", "field": "shield", "min": 0, "max": 10000},
+        "units": {"struct": "cGcPlayerState", "field": "units", "min": 0, "max": 4294967295},
+        "nanites": {"struct": "cGcPlayerState", "field": "nanites", "min": 0, "max": 4294967295},
+        "quicksilver": {"struct": "cGcPlayerState", "field": "quicksilver", "min": 0, "max": 4294967295}
+      }
+    },
+    "ship": {
+      "actions": {
+        "refresh_mesh": {
+          "function": "ShipOwnership_UpdateMeshRefresh",
+          "description": "Trigger ship mesh refresh"
+        },
+        "is_blocked_from_purchase": {
+          "function": "IsBlockedFromShipPurchase",
+          "description": "Check if ship purchase is currently blocked"
+        }
+      },
+      "fields": {
+        "health": {"struct": "cGcPlayerState", "field": "ship_health", "min": 0, "max": 10000}
+      }
+    },
+    "inventory": {"actions": {}, "fields": {}},
+    "combat": {"actions": {}, "fields": {}},
+    "freighter": {"actions": {}, "fields": {}},
+    "settlement": {"actions": {}, "fields": {}},
+    "multitool": {"actions": {}, "fields": {}},
+    "building": {"actions": {}, "fields": {}},
+    "entities": {"actions": {}, "fields": {}},
+    "missions": {"actions": {}, "fields": {}},
+    "economy": {"actions": {}, "fields": {}},
+    "fleet": {"actions": {}, "fields": {}},
+    "frigates": {"actions": {}, "fields": {}},
+    "squadron": {"actions": {}, "fields": {}},
+    "base": {"actions": {}, "fields": {}},
+    "wire": {"actions": {}, "fields": {}},
+    "power": {"actions": {}, "fields": {}},
+    "storage": {"actions": {}, "fields": {}},
+    "fauna": {"actions": {}, "fields": {}},
+    "flora": {"actions": {}, "fields": {}},
+    "sentinels": {"actions": {}, "fields": {}},
+    "hazards": {"actions": {}, "fields": {}},
+    "trade": {"actions": {}, "fields": {}},
+    "blackmarket": {"actions": {}, "fields": {}},
+    "upgrades": {"actions": {}, "fields": {}},
+    "tech": {"actions": {}, "fields": {}},
+    "camera": {"actions": {}, "fields": {}},
+    "photo_mode": {"actions": {}, "fields": {}},
+    "input": {"actions": {}, "fields": {}},
+    "hud": {"actions": {}, "fields": {}}
+  }
+}

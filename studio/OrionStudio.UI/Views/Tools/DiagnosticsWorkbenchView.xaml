@@ -1,0 +1,125 @@
+<UserControl x:Class="OrionStudio.UI.Views.Tools.DiagnosticsWorkbenchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#181A1F" Foreground="{StaticResource Brush.TextMain}">
+    <TabControl SelectedIndex="{Binding SelectedSubTabIndex}" Background="#181A1F" BorderThickness="0">
+        <!-- Sub-Tab 1: Mod Conflicts -->
+        <TabItem Header="Mod Conflicts (GAMEDATA/MODS)" Background="#14161A" Foreground="{StaticResource Brush.TextMain}">
+            <Grid Margin="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="24" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Refresh Conflicts" Command="{Binding RefreshConflictsCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" />
+                        <Button Content="Resolve with Orion Merge (3-Way)" Command="{Binding ResolveWithOrionMergeCommand}" Style="{StaticResource OrionPrimaryButton}" />
+                    </StackPanel>
+                    <TextBlock Text="Load-Order Conflict Monitor — Double-click any mod entry to open DiffCheck vs Vanilla" Foreground="#94A3B8" VerticalAlignment="Center" FontSize="11.5" />
+                </DockPanel>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DataGrid Grid.Column="0" ItemsSource="{Binding Conflicts}" SelectedItem="{Binding SelectedConflict}"
+                              AutoGenerateColumns="False" IsReadOnly="True" Background="#14161A" Foreground="{StaticResource Brush.TextMain}"
+                              RowBackground="#14161A" AlternatingRowBackground="#17191E" GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#23262F" BorderBrush="#272A32" BorderThickness="1">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Conflicting Virtual Path" Binding="{Binding VPath}" Width="2*" />
+                            <DataGridTextColumn Header="Winning Mod (Last Loaded)" Binding="{Binding Winner}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Border Grid.Column="2" Background="#14161A" BorderBrush="#272A32" BorderThickness="1" Padding="10">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="LOAD ORDER (BOTTOM WINS)" FontSize="11" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,8" />
+                            <ListBox ItemsSource="{Binding SelectedConflict.Mods}" Background="Transparent" BorderThickness="0"
+                                     MouseDoubleClick="OnConflictOwnerDoubleClick">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#1B1E25" BorderBrush="#2B2F3A" BorderThickness="1" Padding="8,6" Margin="0,0,0,6">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="WINNER" Foreground="#4ADE80" FontSize="10" FontWeight="Bold"
+                                                               Visibility="{Binding IsWinner, Converter={StaticResource BoolToVis}}" />
+                                                    <TextBlock Text="{Binding ModName}" FontFamily="{StaticResource Font.Code}" FontSize="11.5" Foreground="#ECEEF2" />
+                                                </DockPanel>
+                                                <TextBlock FontSize="10" Foreground="#8B919E" Margin="0,2,0,0">
+                                                    <Run Text="Order #" /><Run Text="{Binding LoadOrder, Mode=OneWay}" />
+                                                    <Run Text=" • " /><Run Text="{Binding ModKind, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <TextBlock Grid.Row="2" Text="{Binding ConflictsSummary}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+            </Grid>
+        </TabItem>
+
+        <!-- Sub-Tab 2: Schema Compatibility Check -->
+        <TabItem Header="Schema Compatibility Check" Background="#14161A" Foreground="{StaticResource Brush.TextMain}">
+            <Grid Margin="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="24" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="Scan Project" Command="{Binding ScanOodCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,6,0" />
+                        <Button Content="Scan GAMEDATA/MODS" Command="{Binding ScanGameModsOodCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,6,0" />
+                        <Button Content="Diff vs Vanilla" Command="{Binding OpenSelectedOodDiffCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,6,0" />
+                        <Button Content="Regenerate &amp; Migrate" Command="{Binding MigrateSelectedOodCommand}" Style="{StaticResource OrionPrimaryButton}" />
+                    </StackPanel>
+                    <TextBlock Text="Compares .MBIN headers against live NMS.exe RTTI SchemaRegistry (Red = Broken, Yellow = Modifies Vanilla, Green = OK)" Foreground="#94A3B8" VerticalAlignment="Center" FontSize="11" />
+                </DockPanel>
+                <DataGrid Grid.Row="1" ItemsSource="{Binding OodItems}" SelectedItem="{Binding SelectedOodItem}"
+                          AutoGenerateColumns="False" IsReadOnly="True" Background="#14161A" Foreground="{StaticResource Brush.TextMain}"
+                          RowBackground="#14161A" AlternatingRowBackground="#17191E" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#23262F" BorderBrush="#272A32" BorderThickness="1"
+                          MouseDoubleClick="OnOodItemDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="75" />
+                        <DataGridTextColumn Header="MBIN File" Binding="{Binding Name}" Width="220" />
+                        <DataGridTextColumn Header="Template" Binding="{Binding Template}" Width="210" />
+                        <DataGridTextColumn Header="Details" Binding="{Binding Reason}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="2" Text="{Binding OodSummary}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+            </Grid>
+        </TabItem>
+
+        <!-- Sub-Tab 3: Build Simulation -->
+        <TabItem Header="Build Simulation" Background="#14161A" Foreground="{StaticResource Brush.TextMain}">
+            <Grid Margin="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="36" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="24" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Run Build Simulation" Command="{Binding RunDryRunCommand}" Style="{StaticResource OrionPrimaryButton}" />
+                    <TextBlock Text="Simulates asset bundling and conflict resolution without writing to GAMEDATA/MODS" Foreground="#94A3B8" VerticalAlignment="Center" FontSize="11" />
+                </DockPanel>
+                <DataGrid Grid.Row="1" ItemsSource="{Binding DryRunEntries}" AutoGenerateColumns="False" IsReadOnly="True"
+                          Background="#14161A" Foreground="{StaticResource Brush.TextMain}"
+                          RowBackground="#14161A" AlternatingRowBackground="#17191E" GridLinesVisibility="Horizontal"
+                          HorizontalGridLinesBrush="#23262F" BorderBrush="#272A32" BorderThickness="1">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Stage" Binding="{Binding Level}" Width="105" />
+                        <DataGridTextColumn Header="Target Asset" Binding="{Binding Target}" Width="280" />
+                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="2" Text="{Binding DryRunSummary}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>

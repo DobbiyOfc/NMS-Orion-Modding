@@ -1,0 +1,277 @@
+{
+  "exe_path": "I:\\SteamLibrary\\steamapps\\common\\No Man's Sky\\Binaries\\NMS.exe",
+  "globals": {
+    "aispaceship": {
+      "alias": "aispaceship",
+      "class_name": "GcAISpaceshipGlobals",
+      "rva": "0x536B820",
+      "xref_rva": "0x295C3E3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "atlas": {
+      "alias": "atlas",
+      "class_name": "GcAtlasGlobals",
+      "rva": "0x5055D10",
+      "xref_rva": "0x294A5E4",
+      "confidence": 98,
+      "fields": {}
+    },
+    "audio": {
+      "alias": "audio",
+      "class_name": "GcAudioGlobals",
+      "rva": "0x5055F00",
+      "xref_rva": "0x294A694",
+      "confidence": 98,
+      "fields": {}
+    },
+    "buildableship": {
+      "alias": "buildableship",
+      "class_name": "GcBuildableShipGlobals",
+      "rva": "0x5057920",
+      "xref_rva": "0x294A853",
+      "confidence": 98,
+      "fields": {}
+    },
+    "building": {
+      "alias": "building",
+      "class_name": "GcBuildingGlobals",
+      "rva": "0x5361750",
+      "xref_rva": "0x294AA53",
+      "confidence": 98,
+      "fields": {}
+    },
+    "camera": {
+      "alias": "camera",
+      "class_name": "GcCameraGlobals",
+      "rva": "0x5048220",
+      "xref_rva": "0x29396D3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "character": {
+      "alias": "character",
+      "class_name": "GcCharacterGlobals",
+      "rva": "0x5043D50",
+      "xref_rva": "0x2913F03",
+      "confidence": 98,
+      "fields": {}
+    },
+    "creature": {
+      "alias": "creature",
+      "class_name": "GcCreatureGlobals",
+      "rva": "0x535F290",
+      "xref_rva": "0x29141B3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "debugeditor": {
+      "alias": "debugeditor",
+      "class_name": "GcDebugEditorGlobals",
+      "rva": "0x5042F80",
+      "xref_rva": "0x28F8F84",
+      "confidence": 98,
+      "fields": {}
+    },
+    "effects": {
+      "alias": "effects",
+      "class_name": "GcEffectsGlobals",
+      "rva": "0x503A370",
+      "xref_rva": "0x28E6EC3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "environment": {
+      "alias": "environment",
+      "class_name": "GcEnvironmentGlobals",
+      "rva": "0x53434B0",
+      "xref_rva": "0x28E70C3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "fishing": {
+      "alias": "fishing",
+      "class_name": "GcFishingGlobals",
+      "rva": "0x503D790",
+      "xref_rva": "0x28E72C3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "fleet": {
+      "alias": "fleet",
+      "class_name": "GcFleetGlobals",
+      "rva": "0x5343C00",
+      "xref_rva": "0x28E74C3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "freighterbase": {
+      "alias": "freighterbase",
+      "class_name": "GcFreighterBaseGlobals",
+      "rva": "0x53305E0",
+      "xref_rva": "0x28B7C94",
+      "confidence": 98,
+      "fields": {}
+    },
+    "galaxy": {
+      "alias": "galaxy",
+      "class_name": "GcGalaxyGlobals",
+      "rva": "0x5330680",
+      "xref_rva": "0x28B7E53",
+      "confidence": 98,
+      "fields": {}
+    },
+    "gameplay": {
+      "alias": "gameplay",
+      "class_name": "GcGameplayGlobals",
+      "rva": "0x53417F0",
+      "xref_rva": "0x28B8053",
+      "confidence": 98,
+      "fields": {}
+    },
+    "gametable": {
+      "alias": "gametable",
+      "class_name": "GcGameTableGlobals",
+      "rva": "0x532CE50",
+      "xref_rva": "0x28A0F69",
+      "confidence": 98,
+      "fields": {}
+    },
+    "graphics": {
+      "alias": "graphics",
+      "class_name": "GcGraphicsGlobals",
+      "rva": "0x532F290",
+      "xref_rva": "0x289ECB3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "gravitygun": {
+      "alias": "gravitygun",
+      "class_name": "GcGravityGunGlobals",
+      "rva": "0x5316DF0",
+      "xref_rva": "0x2873DF4",
+      "confidence": 98,
+      "fields": {}
+    },
+    "multiplayer": {
+      "alias": "multiplayer",
+      "class_name": "GcMultiplayerGlobals",
+      "rva": "0x50297A0",
+      "xref_rva": "0x2873FB3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "navigation": {
+      "alias": "navigation",
+      "class_name": "GcNavigationGlobals",
+      "rva": "0x5316F30",
+      "xref_rva": "0x28741B3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "placement": {
+      "alias": "placement",
+      "class_name": "GcPlacementGlobals",
+      "rva": "0x502B7E0",
+      "xref_rva": "0x28742A4",
+      "confidence": 98,
+      "fields": {}
+    },
+    "player": {
+      "alias": "player",
+      "class_name": "GcPlayerGlobals",
+      "rva": "0x532B290",
+      "xref_rva": "0x2874463",
+      "confidence": 98,
+      "fields": {}
+    },
+    "richpresence": {
+      "alias": "richpresence",
+      "class_name": "GcRichPresenceGlobals",
+      "rva": "0x5021470",
+      "xref_rva": "0x28620A4",
+      "confidence": 98,
+      "fields": {}
+    },
+    "robot": {
+      "alias": "robot",
+      "class_name": "GcRobotGlobals",
+      "rva": "0x5315C00",
+      "xref_rva": "0x2862263",
+      "confidence": 98,
+      "fields": {}
+    },
+    "scratchpad": {
+      "alias": "scratchpad",
+      "class_name": "GcScratchpadGlobals",
+      "rva": "0x501AB80",
+      "xref_rva": "0x2843A94",
+      "confidence": 98,
+      "fields": {}
+    },
+    "settlement": {
+      "alias": "settlement",
+      "class_name": "GcSettlementGlobals",
+      "rva": "0x5308980",
+      "xref_rva": "0x2843C53",
+      "confidence": 98,
+      "fields": {}
+    },
+    "simulation": {
+      "alias": "simulation",
+      "class_name": "GcSimulationGlobals",
+      "rva": "0x501D060",
+      "xref_rva": "0x2843E53",
+      "confidence": 98,
+      "fields": {}
+    },
+    "sky": {
+      "alias": "sky",
+      "class_name": "GcSkyGlobals",
+      "rva": "0x5313E20",
+      "xref_rva": "0x2844053",
+      "confidence": 98,
+      "fields": {}
+    },
+    "solargeneration": {
+      "alias": "solargeneration",
+      "class_name": "GcSolarGenerationGlobals",
+      "rva": "0x52F6D60",
+      "xref_rva": "0x2811383",
+      "confidence": 98,
+      "fields": {}
+    },
+    "spaceship": {
+      "alias": "spaceship",
+      "class_name": "GcSpaceshipGlobals",
+      "rva": "0x5306A90",
+      "xref_rva": "0x2811583",
+      "confidence": 98,
+      "fields": {}
+    },
+    "terrain": {
+      "alias": "terrain",
+      "class_name": "GcTerrainGlobals",
+      "rva": "0x5016E60",
+      "xref_rva": "0x27D4AB3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "ui": {
+      "alias": "ui",
+      "class_name": "GcUIGlobals",
+      "rva": "0x52ECA80",
+      "xref_rva": "0x27D4CB3",
+      "confidence": 98,
+      "fields": {}
+    },
+    "vehicle": {
+      "alias": "vehicle",
+      "class_name": "GcVehicleGlobals",
+      "rva": "0x52CBE40",
+      "xref_rva": "0x27C26A3",
+      "confidence": 98,
+      "fields": {}
+    }
+  }
+}

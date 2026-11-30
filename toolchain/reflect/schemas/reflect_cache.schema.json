@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrionReflect Cache Schema v4.0",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "exe_size",
+    "image_size",
+    "timestamp_hex",
+    "text_hash",
+    "rvas",
+    "offsets",
+    "ui_categories"
+  ],
+  "properties": {
+    "schema_version": { "type": "string" },
+    "exe_size": { "type": "integer", "minimum": 1 },
+    "image_size": { "type": "integer", "minimum": 1 },
+    "timestamp_hex": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+    "text_hash": { "type": "string", "pattern": "^0x[0-9A-Fa-f]{16}$" },
+    "rvas": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" }
+    },
+    "offsets": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" }
+    },
+    "ui_categories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    }
+  }
+}

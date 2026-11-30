@@ -1,0 +1,754 @@
+{
+  "schema_version": "1.0.0",
+  "source": "NMSARC.Precache.pak::metadata/simulation/solarsystem/spacepoi/spacepoitable.mbin",
+  "live_mbin_parsed": true,
+  "total_families": 14,
+  "total_items": 38,
+  "generation_versions": [
+    0
+  ],
+  "categories": {
+    "Resource & Extraction": [
+      {
+        "index": 0,
+        "name": "AsteroidBelt",
+        "total_items": 1
+      },
+      {
+        "index": 10,
+        "name": "WasteSite",
+        "total_items": 1
+      },
+      {
+        "index": 11,
+        "name": "IceField",
+        "total_items": 1
+      }
+    ],
+    "Derelicts & Wrecks": [
+      {
+        "index": 1,
+        "name": "Hulk",
+        "total_items": 1
+      },
+      {
+        "index": 6,
+        "name": "AbandonedFreighter",
+        "total_items": 1
+      },
+      {
+        "index": 9,
+        "name": "Derelict",
+        "total_items": 4
+      }
+    ],
+    "Stations, Outposts & Bases": [
+      {
+        "index": 2,
+        "name": "Outpost",
+        "total_items": 1
+      },
+      {
+        "index": 3,
+        "name": "OutpostSlime",
+        "total_items": 1
+      },
+      {
+        "index": 5,
+        "name": "BasePlatform",
+        "total_items": 1
+      },
+      {
+        "index": 12,
+        "name": "BasePlatform_Ice",
+        "total_items": 1
+      },
+      {
+        "index": 13,
+        "name": "AbandonedBase",
+        "total_items": 1
+      }
+    ],
+    "Cosmic & Living Anomalies": [
+      {
+        "index": 4,
+        "name": "Star",
+        "total_items": 1
+      },
+      {
+        "index": 7,
+        "name": "SpaceWhale",
+        "total_items": 1
+      },
+      {
+        "index": 8,
+        "name": "Flavour",
+        "total_items": 22
+      }
+    ]
+  },
+  "families": [
+    {
+      "index": 0,
+      "name": "AsteroidBelt",
+      "category": "Resource & Extraction",
+      "description": "Dense procedural asteroid clusters, rich ore fields, and mining zones in deep space.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            0,
+            65,
+            30,
+            5
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "ASTEROIDBELT",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 1,
+      "name": "Hulk",
+      "category": "Derelicts & Wrecks",
+      "description": "Destroyed starship or freighter hulks drifting in space with salvageable cargo pods.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            60,
+            20,
+            5,
+            1
+          ],
+          "num_forced_hidden_extras": 2,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "HULK",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": false,
+      "total_items": 1
+    },
+    {
+      "index": 2,
+      "name": "Outpost",
+      "category": "Stations, Outposts & Bases",
+      "description": "Operational orbital outposts, trade relays, and small inhabited space structures.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            0,
+            100
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": false,
+          "allowed_in_empty": false,
+          "max_dist_planet_atmo": 250000.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "OUTPOST",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false
+        }
+      ],
+      "allowed_in_abandoned": false,
+      "allowed_in_empty": false,
+      "total_items": 1
+    },
+    {
+      "index": 3,
+      "name": "OutpostSlime",
+      "category": "Stations, Outposts & Bases",
+      "description": "Infested/corrupted orbital outposts overrun by biological horrors and living slime.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            80,
+            20
+          ],
+          "num_forced_hidden_extras": 1,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "OUTPOST_SLIME",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": false,
+      "total_items": 1
+    },
+    {
+      "index": 4,
+      "name": "Star",
+      "category": "Cosmic & Living Anomalies",
+      "description": "Stellar anomalies, solar phenomena, and exotic star-adjacent space encounters.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            0,
+            100
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "SUN",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 5,
+      "name": "BasePlatform",
+      "category": "Stations, Outposts & Bases",
+      "description": "Orbital landing platforms and modular space base structures.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            50,
+            45,
+            5
+          ],
+          "num_forced_hidden_extras": 2,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 300000.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "BASE_ORBIT",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 6,
+      "name": "AbandonedFreighter",
+      "category": "Derelicts & Wrecks",
+      "description": "Abandoned capital freighters floating in the system, offering salvage or hazards.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            100
+          ],
+          "num_forced_hidden_extras": 1,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "ABAND_FREIGHTER",
+          "generation_version": 0,
+          "initial_discovery_level": "Hidden",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 7,
+      "name": "SpaceWhale",
+      "category": "Cosmic & Living Anomalies",
+      "description": "Living organic frigates and cosmic leviathans roaming solar systems.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            100
+          ],
+          "num_forced_hidden_extras": 1,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "BIO_FRIG",
+          "generation_version": 0,
+          "initial_discovery_level": "Hidden",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 8,
+      "name": "Flavour",
+      "category": "Cosmic & Living Anomalies",
+      "description": "Ambient lore, monuments, and atmospheric deep-space curiosities.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            50,
+            40,
+            10
+          ],
+          "num_forced_hidden_extras": 2,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "ATLAS_BEACON1",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "ATLAS_BEACON2",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "RADIO_PILLAR",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false
+        },
+        {
+          "id": "WEIRD_METAL",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "NEURON",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "RELIC_GATE",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "GAS_BRAIN",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "SPINNER",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "GYRO_BALL",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "GEK_HEAD",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "HORROR",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "JELLYFISH",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "RELAY_BEACON",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "CRYSTAL",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "CUBE_STATION",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "ASTEROID_BEACON",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false
+        },
+        {
+          "id": "LINE_GEO",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "SPACE_CLOCK",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "BONES",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "EYE",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "PRISON",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "SILOS",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 22
+    },
+    {
+      "index": 9,
+      "name": "Derelict",
+      "category": "Derelicts & Wrecks",
+      "description": "Boardable or scannable derelict vessels with procedural interior encounters.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            60,
+            30,
+            10
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "DERELICT_1",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "DERELICT_2",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "DERELICT_3",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        },
+        {
+          "id": "BIGGS_GENERAL",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": false,
+      "total_items": 4
+    },
+    {
+      "index": 10,
+      "name": "WasteSite",
+      "category": "Resource & Extraction",
+      "description": "Orbital debris dumps, hazardous scrap fields, and industrial waste pockets.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            40,
+            50,
+            10
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": false,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "WASTESITE",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": false,
+      "total_items": 1
+    },
+    {
+      "index": 11,
+      "name": "IceField",
+      "category": "Resource & Extraction",
+      "description": "Cryogenic ice-asteroid belts and frozen crystal fields.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            40,
+            50,
+            10
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "ICEFIELD",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 12,
+      "name": "BasePlatform_Ice",
+      "category": "Stations, Outposts & Bases",
+      "description": "Frozen/cryogenic orbital base platforms anchored near ice fields.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            70,
+            30
+          ],
+          "num_forced_hidden_extras": 2,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 200000.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "BASE_ICE",
+          "generation_version": 0,
+          "initial_discovery_level": "Discovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    },
+    {
+      "index": 13,
+      "name": "AbandonedBase",
+      "category": "Stations, Outposts & Bases",
+      "description": "Decommissioned orbital bases and forsaken space stations.",
+      "generation_blocks": [
+        {
+          "generation_version": 0,
+          "spawn_count_weights": [
+            100
+          ],
+          "num_forced_hidden_extras": 0,
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true,
+          "max_dist_planet_atmo": 0.0,
+          "min_dist_station": 0.0,
+          "max_dist_station": 0.0
+        }
+      ],
+      "items": [
+        {
+          "id": "ABANDONEDBASE",
+          "generation_version": 0,
+          "initial_discovery_level": "Undiscovered",
+          "allowed_in_abandoned": true,
+          "allowed_in_empty": true
+        }
+      ],
+      "allowed_in_abandoned": true,
+      "allowed_in_empty": true,
+      "total_items": 1
+    }
+  ],
+  "native_pipeline": {
+    "table_struct": "cGcSpacePoiTable (0x50 bytes, [gManager + 0x128])",
+    "spawn_cap": 32,
+    "functions": [
+      {
+        "va": "0x141357500",
+        "role": "Solar system generator entry (UA pack -> system properties)"
+      },
+      {
+        "va": "0x141357BD0",
+        "role": "Wrapper fetching cGcSpacePoiTable* and copying POI arrays"
+      },
+      {
+        "va": "0x141357DB0",
+        "role": "Core Space POI generator (Mix64 + Hash128to64 + MWC PRNG)"
+      },
+      {
+        "va": "0x14170E660",
+        "role": "Item selector filtering cGcSpacePoiTable::Items"
+      },
+      {
+        "va": "0x1416876F0",
+        "role": "Spatial placement & spawner (min(count, 32) cap)"
+      }
+    ]
+  }
+}

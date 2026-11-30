@@ -1,0 +1,236 @@
+{
+  "build_id": "build_6B06F3B5",
+  "pe_timestamp": "0x6B06F3B5",
+  "image_size": "0x781F000",
+  "text_hash": "0xF5EFAE58C818E94C",
+  "exe_mb": 85.41,
+  "elapsed_sec": 29.3,
+  "overall_score": 100.0,
+  "survival_pct": 100.0,
+  "survival_counts": "7/7",
+  "survival_verdict": "ALL_SURVIVE",
+  "drm_encrypted_on_disk": false,
+  "text_entropy": 6.1,
+  "mod_survival": {
+    "Audio / Music (miniaudio)": "SURVIVES",
+    "Shaders / Reshade (Vulkan)": "SURVIVES",
+    "Globals Tuning (Gc*Globals)": "SURVIVES",
+    "MBIN Tables (Items/Recipes/Tech)": "SURVIVES",
+    "Player & Environment (Units/Planet)": "SURVIVES",
+    "Custom UI & Input (NGui/Cursor)": "SURVIVES",
+    "Wwise Native SFX": "SURVIVES"
+  },
+  "wwise_export_ok": true,
+  "pillars": {
+    "1_native_symbols_20": {
+      "score": 100.0,
+      "weight": "25%",
+      "resolved": 20,
+      "total": 20,
+      "autopilot_symbols": 10,
+      "orion_core_extra": {
+        "NGuiLayer_Ctor": "0x1CEC60",
+        "NGuiFindElementRec": "0x1E33B0",
+        "TkHashedNGuiElement": "0x1CFBA0",
+        "NGuiElement_Render": "0x1E2340",
+        "TkAlloc": "0x2C928D0",
+        "InputMgrUpdate": "0x2CB15E0",
+        "InputMgrHelperCall": "0x1CBA30",
+        "glfwSetInputMode": "0x195E180",
+        "glfwSetCursorPos": "0x195E700",
+        "GetWindowHolder": "0x1D0FD0"
+      }
+    },
+    "2_offsets_invariants_siggate": {
+      "score": 100.0,
+      "weight": "15%",
+      "offsets_derived": 16,
+      "invariants_passed": true,
+      "signature_gate_passed": "9/9",
+      "domains": {
+        "Player State": "VERIFIED",
+        "Environment State": "VERIFIED",
+        "Universe Address": "VERIFIED",
+        "UI Tracker": "VERIFIED",
+        "World Interact Hook": "VERIFIED",
+        "Ship Ownership Hook": "VERIFIED"
+      }
+    },
+    "3_live_globals_and_fields": {
+      "score": 100.0,
+      "weight": "25%",
+      "singletons_resolved": 34,
+      "singletons_expected": 34,
+      "fields_resolved": 5241
+    },
+    "4_mbin_schema_table_layouts": {
+      "score": 100.0,
+      "weight": "15%",
+      "tables_resolved": 9,
+      "tables_total": 9,
+      "tables": {
+        "cGcProductTable": {
+          "table_class": "cGcProductTable",
+          "table_hash": "0x06EDC332",
+          "table_guid": "0xD648571CB22CFD4B",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcProductData",
+          "element_stride": "0x300",
+          "id_field": "ID",
+          "id_offset": "0x150",
+          "id_size": 16,
+          "field_count": 55
+        },
+        "cGcTechnologyTable": {
+          "table_class": "cGcTechnologyTable",
+          "table_hash": "0x14FDBFDE",
+          "table_guid": "0x9373B1DC2FEEE859",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcTechnology",
+          "element_stride": "0x2E0",
+          "id_field": "ID",
+          "id_offset": "0x108",
+          "id_size": 16,
+          "field_count": 50
+        },
+        "cGcBaseBuildingTable": {
+          "table_class": "cGcBaseBuildingTable",
+          "table_hash": "0xD1841E4D",
+          "table_guid": "0xD11B49741F5D5BB9",
+          "array_field": "Objects",
+          "array_offset": "0x1C8",
+          "element_class": "cGcBaseBuildingEntry",
+          "element_stride": "0x2B8",
+          "id_field": "ID",
+          "id_offset": "0x208",
+          "id_size": 16,
+          "field_count": 77
+        },
+        "cGcCreatureDataTable": {
+          "table_class": "cGcCreatureDataTable",
+          "table_hash": "0x58F2CAEC",
+          "table_guid": "0x37D55099B13B9F9C",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcCreatureData",
+          "element_stride": "0xD0",
+          "id_field": "Id",
+          "id_offset": "0x30",
+          "id_size": 16,
+          "field_count": 29
+        },
+        "cGcRecipeTable": {
+          "table_class": "cGcRecipeTable",
+          "table_hash": "0x0EDC78ED",
+          "table_guid": "0xE9CA2FADEBABEC26",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcRefinerRecipe",
+          "element_stride": "0x90",
+          "id_field": "Id",
+          "id_offset": "0x0",
+          "id_size": 32,
+          "field_count": 7
+        },
+        "cGcRealityManagerData": {
+          "table_class": "cGcRealityManagerData",
+          "table_hash": "0xEDA97B90",
+          "table_guid": "0x563435482D64E02C",
+          "array_field": "SubstanceSecondaryLookups",
+          "array_offset": "0xC490",
+          "element_class": "cGcSubstanceSecondaryLookup",
+          "element_stride": "0x20",
+          "id_field": null,
+          "id_offset": null,
+          "id_size": null,
+          "field_count": 2
+        },
+        "cGcRewardTable": {
+          "table_class": "cGcRewardTable",
+          "table_hash": "0x67E289CF",
+          "table_guid": "0x752107F5E9264F5D",
+          "array_field": "GenericTable",
+          "array_offset": "0x40",
+          "element_class": "cGcGenericRewardTableEntry",
+          "element_stride": "0x38",
+          "id_field": "Id",
+          "id_offset": "0x28",
+          "id_size": 16,
+          "field_count": 2
+        },
+        "cGcAlienPuzzleTable": {
+          "table_class": "cGcAlienPuzzleTable",
+          "table_hash": "0x3987E9FB",
+          "table_guid": "0x2E9A8E13F58AED2C",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcAlienPuzzleEntry",
+          "element_stride": "0x118",
+          "id_field": "Id",
+          "id_offset": "0x0",
+          "id_size": 32,
+          "field_count": 27
+        },
+        "cGcProceduralTechnologyTable": {
+          "table_class": "cGcProceduralTechnologyTable",
+          "table_hash": "0xBEA4D836",
+          "table_guid": "0x63A7DEF7997212ED",
+          "array_field": "Table",
+          "array_offset": "0x0",
+          "element_class": "cGcProceduralTechnologyData",
+          "element_stride": "0x290",
+          "id_field": "ID",
+          "id_offset": "0x40",
+          "id_size": 16,
+          "field_count": 16
+        }
+      }
+    },
+    "5_semantic_recovery": {
+      "score": 100.0,
+      "weight": "10%",
+      "recovered": 5,
+      "total": 5,
+      "details": {
+        "IsOnPlanet": {
+          "recovered": true,
+          "expected_rva": "0x2C7980",
+          "picked_rva": "0x2C7980",
+          "similarity": 1.0
+        },
+        "AwardUnits": {
+          "recovered": true,
+          "expected_rva": "0x5ACB40",
+          "picked_rva": "0x5ACB40",
+          "similarity": 1.0
+        },
+        "AwardNanites": {
+          "recovered": true,
+          "expected_rva": "0x5ACBF0",
+          "picked_rva": "0x5ACBF0",
+          "similarity": 1.0
+        },
+        "NGuiLoadFromMetadata": {
+          "recovered": true,
+          "expected_rva": "0x1E4230",
+          "picked_rva": "0x1E4230",
+          "similarity": 1.0
+        },
+        "ShipOwnership_UpdateMeshRefresh": {
+          "recovered": true,
+          "expected_rva": "0x56E140",
+          "picked_rva": "0x56E140",
+          "similarity": 1.0
+        }
+      }
+    },
+    "6_native_luau_runtime": {
+      "score": 100.0,
+      "weight": "10%",
+      "ran": true,
+      "passed": true
+    }
+  }
+}

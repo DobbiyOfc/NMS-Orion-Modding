@@ -1,0 +1,10 @@
+<SyntaxDefinition name="JsonDelta" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="String" foreground="#CE9178" />
+    <Color name="Number" foreground="#B5CEA8" />
+    <Color name="Bool" foreground="#569CD6" />
+    <RuleSet>
+        <Span color="String" begin="&quot;" end="&quot;" />
+        <Keywords color="Bool"><Word>true</Word><Word>false</Word><Word>null</Word></Keywords>
+        <Rule color="Number">\b-?\d+(\.\d+)?\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

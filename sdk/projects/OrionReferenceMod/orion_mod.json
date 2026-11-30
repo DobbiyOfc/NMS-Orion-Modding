@@ -1,0 +1,12 @@
+{
+  "id": "orion_reference_mod",
+  "name": "Orion Reference Mod",
+  "version": "5.0.0",
+  "author": "OrionCore",
+  "api_version": "1.0",
+  "entry": "main",
+  "max_frame_budget_ms": 1.0,
+  "max_memory_mb": 32,
+  "permissions": [],
+  "codegen": ["main"]
+}

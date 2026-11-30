@@ -1,0 +1,35 @@
+<SyntaxDefinition name="Luau" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="Comment" foreground="#6A9955" fontStyle="italic" />
+    <Color name="Directive" foreground="#C586C0" fontWeight="bold" />
+    <Color name="String" foreground="#CE9178" />
+    <Color name="Number" foreground="#B5CEA8" />
+    <Color name="Keyword" foreground="#569CD6" fontWeight="bold" />
+    <Color name="Namespace" foreground="#4EC9B0" />
+
+    <RuleSet>
+        <Span color="Directive" begin="--!" />
+        <Span color="Comment" begin="--\[\[" end="\]\]" multiline="true" />
+        <Span color="Comment" begin="--" />
+        <Span color="String" begin="&quot;" end="&quot;" />
+        <Span color="String" begin="'" end="'" />
+
+        <Keywords color="Keyword">
+            <Word>local</Word><Word>function</Word><Word>end</Word><Word>if</Word><Word>then</Word>
+            <Word>else</Word><Word>elseif</Word><Word>return</Word><Word>for</Word><Word>in</Word>
+            <Word>do</Word><Word>while</Word><Word>repeat</Word><Word>until</Word><Word>break</Word>
+            <Word>true</Word><Word>false</Word><Word>nil</Word><Word>and</Word><Word>or</Word>
+            <Word>not</Word><Word>require</Word><Word>type</Word><Word>export</Word>
+        </Keywords>
+
+        <Keywords color="Namespace">
+            <Word>orion</Word><Word>player</Word><Word>ui</Word><Word>overlay</Word><Word>cursor</Word>
+            <Word>input</Word><Word>audio</Word><Word>game</Word><Word>environment</Word><Word>universe</Word>
+            <Word>world</Word><Word>actors</Word><Word>globals</Word><Word>domains</Word><Word>rtti</Word>
+            <Word>prober</Word><Word>delta</Word><Word>math</Word><Word>shaders</Word><Word>assets</Word>
+            <Word>events</Word><Word>services</Word><Word>scheduler</Word><Word>storage</Word><Word>runtime</Word>
+            <Word>inspect</Word><Word>capabilities</Word><Word>unsafe</Word>
+        </Keywords>
+
+        <Rule color="Number">\b0[xX][0-9a-fA-F]+\b|\b\d+(\.\d+)?\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

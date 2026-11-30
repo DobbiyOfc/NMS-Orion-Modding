@@ -1,0 +1,47 @@
+<SyntaxDefinition name="CSharpDark" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="Comment" foreground="#6A9955" fontStyle="italic" />
+    <Color name="String" foreground="#CE9178" />
+    <Color name="Number" foreground="#B5CEA8" />
+    <Color name="Keyword" foreground="#569CD6" fontWeight="bold" />
+    <Color name="Control" foreground="#C586C0" fontWeight="bold" />
+    <Color name="Type" foreground="#4EC9B0" />
+
+    <RuleSet>
+        <Span color="Comment" begin="/\*" end="\*/" multiline="true" />
+        <Span color="Comment" begin="//" />
+        <Span color="String" begin="&quot;" end="&quot;">
+            <RuleSet><Span begin="\\" end="." /></RuleSet>
+        </Span>
+        <Span color="String" begin="'" end="'">
+            <RuleSet><Span begin="\\" end="." /></RuleSet>
+        </Span>
+
+        <Keywords color="Keyword">
+            <Word>public</Word><Word>private</Word><Word>protected</Word><Word>internal</Word>
+            <Word>static</Word><Word>readonly</Word><Word>const</Word><Word>sealed</Word>
+            <Word>abstract</Word><Word>virtual</Word><Word>override</Word><Word>partial</Word>
+            <Word>class</Word><Word>struct</Word><Word>record</Word><Word>interface</Word>
+            <Word>enum</Word><Word>namespace</Word><Word>using</Word><Word>new</Word>
+            <Word>this</Word><Word>base</Word><Word>null</Word><Word>true</Word>
+            <Word>false</Word><Word>var</Word><Word>void</Word><Word>async</Word>
+            <Word>await</Word><Word>string</Word><Word>int</Word><Word>float</Word>
+            <Word>double</Word><Word>bool</Word><Word>byte</Word><Word>long</Word>
+            <Word>object</Word><Word>decimal</Word><Word>char</Word>
+        </Keywords>
+
+        <Keywords color="Control">
+            <Word>if</Word><Word>else</Word><Word>switch</Word><Word>case</Word>
+            <Word>default</Word><Word>for</Word><Word>foreach</Word><Word>in</Word>
+            <Word>while</Word><Word>do</Word><Word>break</Word><Word>continue</Word>
+            <Word>return</Word><Word>try</Word><Word>catch</Word><Word>finally</Word>
+            <Word>throw</Word><Word>yield</Word>
+        </Keywords>
+
+        <Keywords color="Type">
+            <Word>Console</Word><Word>Task</Word><Word>List</Word><Word>Dictionary</Word>
+            <Word>NMSMod</Word><Word>libMBIN</Word><Word>GcProductTable</Word><Word>TkSceneNodeData</Word>
+        </Keywords>
+
+        <Rule color="Number">\b0[xX][0-9a-fA-F]+\b|\b\d+(\.\d+)?[fFdDmM]?\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

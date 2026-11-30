@@ -1,0 +1,12 @@
+{
+  "id": "live_fuzzer_mod",
+  "name": "Orion Live Diagnostics & Fuzzer Mod",
+  "version": "5.0.0",
+  "author": "OrionCore",
+  "api_version": "1.0",
+  "entry": "main",
+  "max_frame_budget_ms": 1.0,
+  "max_memory_mb": 32,
+  "permissions": [],
+  "codegen": []
+}

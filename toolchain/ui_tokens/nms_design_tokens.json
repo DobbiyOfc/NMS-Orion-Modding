@@ -1,0 +1,852 @@
+{
+  "scanned_files": [
+    "basepartsmenu.MXML",
+    "components\\actionbutton.MXML",
+    "components\\cursorlayer.MXML",
+    "components\\inventory\\squ_inv_boxregular.MXML",
+    "components\\refiner\\refinerinput.MXML",
+    "components\\refinerpanel.MXML",
+    "hud\\hudnotification.MXML",
+    "popup_build.MXML",
+    "popup_wiki.MXML",
+    "refinerpage.MXML"
+  ],
+  "top_bg_colors": [
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hex": "#000000 (a=1.00)",
+      "count": 587
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "hex": "#FFFFFF (a=1.00)",
+      "count": 132
+    },
+    {
+      "rgba": [
+        0.7255,
+        0.8235,
+        1.0,
+        0.4
+      ],
+      "hex": "#B9D2FF (a=0.40)",
+      "count": 120
+    },
+    {
+      "rgba": [
+        0.5451,
+        0.9608,
+        0.4039,
+        1.0
+      ],
+      "hex": "#8BF567 (a=1.00)",
+      "count": 33
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.851
+      ],
+      "hex": "#000000 (a=0.85)",
+      "count": 21
+    },
+    {
+      "rgba": [
+        0.0667,
+        0.0863,
+        0.1176,
+        1.0
+      ],
+      "hex": "#11161E (a=1.00)",
+      "count": 16
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.902
+      ],
+      "hex": "#FFFFFF (a=0.90)",
+      "count": 15
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.502
+      ],
+      "hex": "#000000 (a=0.50)",
+      "count": 12
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.749
+      ],
+      "hex": "#FFFFFF (a=0.75)",
+      "count": 12
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.2
+      ],
+      "hex": "#000000 (a=0.20)",
+      "count": 9
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.6
+      ],
+      "hex": "#FFFFFF (a=0.60)",
+      "count": 9
+    },
+    {
+      "rgba": [
+        0.0,
+        0.5765,
+        0.9412,
+        0.302
+      ],
+      "hex": "#0093F0 (a=0.30)",
+      "count": 8
+    }
+  ],
+  "top_stroke_colors": [
+    {
+      "rgba": [
+        0.6392,
+        0.9059,
+        1.0,
+        0.251
+      ],
+      "hex": "#A3E7FF (a=0.25)",
+      "count": 16
+    },
+    {
+      "rgba": [
+        0.8118,
+        0.8902,
+        0.9176,
+        0.749
+      ],
+      "hex": "#CFE3EA (a=0.75)",
+      "count": 8
+    },
+    {
+      "rgba": [
+        0.0,
+        0.5765,
+        0.9412,
+        0.502
+      ],
+      "hex": "#0093F0 (a=0.50)",
+      "count": 6
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.2
+      ],
+      "hex": "#FFFFFF (a=0.20)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "hex": "#FFFFFF (a=1.00)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.502
+      ],
+      "hex": "#FFFFFF (a=0.50)",
+      "count": 3
+    }
+  ],
+  "top_gradient_colors": [
+    {
+      "rgba": [
+        0.0863,
+        0.1333,
+        0.2118,
+        1.0
+      ],
+      "hex": "#162236 (a=1.00)",
+      "count": 24
+    },
+    {
+      "rgba": [
+        0.2431,
+        0.5765,
+        0.9529,
+        0.6118
+      ],
+      "hex": "#3E93F3 (a=0.61)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        0.0667,
+        0.3961,
+        0.6588,
+        1.0
+      ],
+      "hex": "#1165A8 (a=1.00)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.2
+      ],
+      "hex": "#000000 (a=0.20)",
+      "count": 3
+    }
+  ],
+  "top_text_colors": [
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "hex": "#FFFFFF (a=1.00)",
+      "count": 108
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "hex": "#000000 (a=1.00)",
+      "count": 9
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.749
+      ],
+      "hex": "#FFFFFF (a=0.75)",
+      "count": 6
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.8
+      ],
+      "hex": "#FFFFFF (a=0.80)",
+      "count": 6
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.502
+      ],
+      "hex": "#FFFFFF (a=0.50)",
+      "count": 6
+    },
+    {
+      "rgba": [
+        1.0,
+        1.0,
+        1.0,
+        0.6
+      ],
+      "hex": "#FFFFFF (a=0.60)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        0.7529,
+        0.8824,
+        1.0,
+        1.0
+      ],
+      "hex": "#C0E1FF (a=1.00)",
+      "count": 3
+    },
+    {
+      "rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.851
+      ],
+      "hex": "#000000 (a=0.85)",
+      "count": 3
+    }
+  ],
+  "top_typography": [
+    {
+      "font_height": 37.0,
+      "font_spacing": 0.0,
+      "font_index": 1,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 12
+    },
+    {
+      "font_height": 24.0,
+      "font_spacing": 0.0,
+      "font_index": 0,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 12
+    },
+    {
+      "font_height": 35.0,
+      "font_spacing": 0.0,
+      "font_index": 1,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 12
+    },
+    {
+      "font_height": 32.0,
+      "font_spacing": 0.0,
+      "font_index": 0,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 9
+    },
+    {
+      "font_height": 22.0,
+      "font_spacing": 0.0,
+      "font_index": 0,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 9
+    },
+    {
+      "font_height": 26.0,
+      "font_spacing": 0.0,
+      "font_index": 2,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 6
+    },
+    {
+      "font_height": 16.0,
+      "font_spacing": 0.0,
+      "font_index": 1,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 6
+    },
+    {
+      "font_height": 26.0,
+      "font_spacing": 1.0,
+      "font_index": 0,
+      "drop_shadow": true,
+      "outline": true,
+      "count": 6
+    },
+    {
+      "font_height": 24.0,
+      "font_spacing": 0.0,
+      "font_index": 0,
+      "drop_shadow": true,
+      "outline": false,
+      "count": 6
+    },
+    {
+      "font_height": 27.0,
+      "font_spacing": 0.0,
+      "font_index": 0,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 6
+    },
+    {
+      "font_height": 24.0,
+      "font_spacing": 0.0,
+      "font_index": 1,
+      "drop_shadow": false,
+      "outline": false,
+      "count": 6
+    },
+    {
+      "font_height": 64.0,
+      "font_spacing": 7.0,
+      "font_index": 1,
+      "drop_shadow": true,
+      "outline": false,
+      "count": 3
+    }
+  ],
+  "official_textures": [
+    {
+      "path": "/TEXTURES/UI/HUD/ICONEXCLAMATION.DDS",
+      "count": 4
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/MENUS/PHOTOARROW.RIGHT.DDS",
+      "count": 4
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/MENUS/PHOTOARROW.LEFT.DDS",
+      "count": 3
+    },
+    {
+      "path": "TEXTURES/UI/FRONTEND/ICONS/CATEGORIES/INVCAT.FREIGHTER.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/SCIFISTYLE/MISSIONGLOWBOX.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/SCIFISTYLE/GRID.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/WANTEDMESSAGEICON.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/ICONGLOW.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/ICONCIRCLEBG.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/ICONS/MISSIONS/DEFAULT.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/REFINER/SMALLDOT.DDS",
+      "count": 2
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/REFINER/SMALLROUND.DDS",
+      "count": 2
+    },
+    {
+      "path": "TEXTURES/UI/FRONTEND/ICONS/MISSIONS/MISSION.CORVETTE.MSHOP.DDS",
+      "count": 1
+    },
+    {
+      "path": "TEXTURES/UI/FRONTEND/ICONS/BUILDMENU/WIRING.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/INTEXTBUTTONS/STEAM/STEAM.WHITE.B.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/INPUTBUTTONS/PSBUTTON.R3.DDS",
+      "count": 1
+    },
+    {
+      "path": "TEXTURES/UI/FRONTEND/INTEXTBUTTONS/MOVE/FACE.SQUARE.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/SCIFISTYLE/OCTOPIP.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/MENUS/TABARROWUP.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/HUD/MENUS/TABARROWDOWN.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/BACKGROUNDS/INVENTORYBG.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/SPANNER.DDS",
+      "count": 1
+    },
+    {
+      "path": "/TEXTURES/UI/FRONTEND/COMPONENTS/REFINER/ROUNDYRECT.DDS",
+      "count": 1
+    }
+  ],
+  "sample_graphic_presets": [
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Default",
+      "bg_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bg_hex": "#FFFFFF (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Highlight",
+      "bg_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bg_hex": "#FFFFFF (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Active",
+      "bg_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bg_hex": "#FFFFFF (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Default",
+      "bg_rgba": [
+        0.9333,
+        0.7882,
+        0.1412,
+        1.0
+      ],
+      "bg_hex": "#EEC924 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Highlight",
+      "bg_rgba": [
+        0.9333,
+        0.7882,
+        0.1412,
+        1.0
+      ],
+      "bg_hex": "#EEC924 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Active",
+      "bg_rgba": [
+        0.9333,
+        0.7882,
+        0.1412,
+        1.0
+      ],
+      "bg_hex": "#EEC924 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Default",
+      "bg_rgba": [
+        0.2431,
+        0.5765,
+        0.9529,
+        1.0
+      ],
+      "bg_hex": "#3E93F3 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Highlight",
+      "bg_rgba": [
+        0.2431,
+        0.5765,
+        0.9529,
+        1.0
+      ],
+      "bg_hex": "#3E93F3 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Active",
+      "bg_rgba": [
+        0.2431,
+        0.5765,
+        0.9529,
+        1.0
+      ],
+      "bg_hex": "#3E93F3 (a=1.00)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Default",
+      "bg_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.2
+      ],
+      "bg_hex": "#000000 (a=0.20)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Highlight",
+      "bg_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.2
+      ],
+      "bg_hex": "#000000 (a=0.20)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    },
+    {
+      "source": "basepartsmenu.MXML",
+      "state": "Active",
+      "bg_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        0.2
+      ],
+      "bg_hex": "#000000 (a=0.20)",
+      "stroke_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "stroke_size": 0.0,
+      "corner_radius": 0.0,
+      "gradient": "None",
+      "gradient_rgba": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "shape": "Rectangle",
+      "drop_shadow": false
+    }
+  ]
+}

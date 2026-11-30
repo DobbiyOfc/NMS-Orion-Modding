@@ -1,0 +1,11 @@
+{
+  "preset_name": "ZeldaBotW_Crisp",
+  "bands": 5.0,
+  "smoothness": 0.085,
+  "toon_strength": 0.58,
+  "saturation": 1.14,
+  "halftone_strength": 0.12,
+  "outline_thickness": 1.30,
+  "outline_opacity": 0.86,
+  "rim_strength": 0.16
+}

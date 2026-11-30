@@ -1,0 +1,123 @@
+<UserControl x:Class="OrionStudio.UI.Views.Tools.RttiExplorerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#181A1F" Foreground="{StaticResource Brush.TextMain}">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="24" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Content="Copy Luau Snippet" Click="OnCopySnippetClick" Style="{StaticResource OrionFlatButton}" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Search / Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource OrionPrimaryButton}" Margin="8,0,0,0" />
+            <TextBox Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" ToolTip="Filter RTTI classes, fields, or enums..." />
+        </DockPanel>
+
+        <!-- Orion 3-Pane Schema Layout: Enums | Type Definitions & Fields | Cross-References & MBIN Usage -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.1*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="1.4*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="1.4*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Column 1: Enums (top) + Enum Values (bottom) -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0">
+                    <TextBlock DockPanel.Dock="Top" Text="ENUM DEFINITIONS" FontSize="10.5" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <ListBox ItemsSource="{Binding Enums}" SelectedItem="{Binding SelectedEnum}" DisplayMemberPath="Name"
+                             Background="#14161A" Foreground="{StaticResource Brush.TextMain}" BorderBrush="#272A32" FontFamily="{StaticResource Font.Code}" FontSize="11" />
+                </DockPanel>
+                <DockPanel Grid.Row="2">
+                    <TextBlock DockPanel.Dock="Top" Text="ENUM CONSTANTS" FontSize="10.5" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <DataGrid ItemsSource="{Binding SelectedEnumValues}" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
+                              BorderBrush="#272A32" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#22252D">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Val" Binding="{Binding Value}" Width="55" />
+                            <DataGridTextColumn Header="Name" Binding="{Binding Label}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Grid>
+
+            <!-- Column 2: Classes (top) + Fields (bottom) -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="1.3*" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0">
+                    <TextBlock DockPanel.Dock="Top" Text="CLASSES / STRUCTS" FontSize="10.5" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <DataGrid ItemsSource="{Binding Classes}" SelectedItem="{Binding SelectedClass}" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
+                              BorderBrush="#272A32" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#22252D">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Class" Binding="{Binding Name}" Width="*" />
+                            <DataGridTextColumn Header="Fields" Binding="{Binding FieldCount}" Width="54" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+                <DockPanel Grid.Row="2">
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedClassHeader}" FontSize="10.5" FontWeight="SemiBold" Foreground="#60A5FA" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                    <DataGrid ItemsSource="{Binding ClassFields}" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
+                              BorderBrush="#272A32" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#22252D"
+                              MouseDoubleClick="OnFieldDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Field" Binding="{Binding Name}" Width="*" />
+                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="95" />
+                            <DataGridTextColumn Header="Offset" Binding="{Binding Offset}" Width="60" />
+                            <DataGridTextColumn Header="Target Class" Binding="{Binding ClassName}" Width="120" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Grid>
+
+            <!-- Column 3: Parent Classes + Top-Level MBINs + Luau Snippet -->
+            <Grid Grid.Column="4">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="110" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0">
+                    <TextBlock DockPanel.Dock="Top" Text="USED BY (DOUBLE-CLICK TO NAVIGATE)" FontSize="10" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <DataGrid ItemsSource="{Binding ParentRefs}" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
+                              BorderBrush="#272A32" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#22252D"
+                              MouseDoubleClick="OnParentRefDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Parent Class" Binding="{Binding ParentClass}" Width="*" />
+                            <DataGridTextColumn Header="Via Field" Binding="{Binding FieldName}" Width="120" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+                <DockPanel Grid.Row="2">
+                    <TextBlock DockPanel.Dock="Top" Text="TOP-LEVEL MBINS IN PCBANKS (DOUBLE-CLICK TO PREVIEW)" FontSize="10" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <ListBox ItemsSource="{Binding TopLevelMbins}" Background="#14161A" Foreground="#4ADE80" BorderBrush="#272A32"
+                             FontFamily="{StaticResource Font.Code}" FontSize="11" MouseDoubleClick="OnTopMbinDoubleClick" />
+                </DockPanel>
+                <DockPanel Grid.Row="4">
+                    <TextBlock DockPanel.Dock="Top" Text="LUAU / RTTI SNIPPET" FontSize="10" FontWeight="SemiBold" Foreground="#8B919E" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding LuauSnippetText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                             Background="#121418" Foreground="#93C5FD" BorderBrush="#272A32" FontFamily="{StaticResource Font.Code}" FontSize="11" Padding="6" />
+                </DockPanel>
+            </Grid>
+        </Grid>
+
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+    </Grid>
+</UserControl>

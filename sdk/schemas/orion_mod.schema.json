@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orion NLM Mod Manifest (orion_mod.json)",
+  "type": "object",
+  "required": ["id", "version", "api_version", "entry"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "author": { "type": "string" },
+    "api_version": { "type": "string", "enum": ["1.0"] },
+    "entry": { "type": "string", "default": "main" },
+    "max_frame_budget_ms": { "type": "number", "minimum": 0.05, "maximum": 10.0, "default": 0.5 },
+    "max_memory_mb": { "type": "number", "minimum": 4, "maximum": 512, "default": 32 },
+    "permissions": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["unsafe.memory", "unsafe.hooks", "native.extension"] }
+    },
+    "codegen": { "type": "array", "items": { "type": "string" } },
+    "native_extensions": { "type": "array", "items": { "type": "string" } }
+  }
+}

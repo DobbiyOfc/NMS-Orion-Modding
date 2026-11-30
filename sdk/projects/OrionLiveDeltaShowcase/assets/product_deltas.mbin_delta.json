@@ -1,0 +1,43 @@
+{
+  "format": "orion.mbin_delta.v1",
+  "target": "metadata/reality/tables/nms_reality_gcproducttable.mbin",
+  "mod_id": "OrionLiveDeltaShowcase",
+  "ops": [
+    {
+      "op": "patch",
+      "path": "Table",
+      "mod_id": "OrionLiveDeltaShowcase",
+      "where": { "ID": "HYPERFUEL1" },
+      "values": { "StackMultiplier": 20 }
+    },
+    {
+      "op": "append",
+      "path": "Table",
+      "mod_id": "OrionLiveDeltaShowcase",
+      "where": { "ID": "HYPERFUEL1" },
+      "entry": {
+        "ID": "ORION_KYBER",
+        "BaseValue": 75000,
+        "StackMultiplier": 10
+      }
+    },
+    {
+      "op": "append",
+      "path": "Table",
+      "mod_id": "OrionLiveDeltaShowcase",
+      "where": { "ID": "HYPERFUEL1" },
+      "entry": {
+        "ID": "ORION_DROIDCORE",
+        "BaseValue": 120000,
+        "StackMultiplier": 5
+      }
+    },
+    {
+      "op": "transform",
+      "path": "Table",
+      "mod_id": "OrionLiveDeltaShowcase",
+      "where": { "ID": "ORION_KYBER" },
+      "transform_expr": { "BaseValue": ["mul", 1.5] }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+﻿Copyright (c) 2026 Orion Ernesto
+Project: https://github.com/DobbiyOfc/NMS-Orion-Modding
+
+NMS Orion Modding uses a **split license** so that the SDK, `@orion/v1` API, and native runtime remain permissively open-source while **NMS Orion Studio** stays source-available for non-commercial use only:
+
+1. **Orion SDK, `@orion/v1` Luau API, Native Runtime (`OrionCore`), and CLI/Toolchain**
+   (`sdk/`, `runtime/`, `orion_core/`, `language/`, `toolchain/`, `tests/`, `docs/`)
+   -> Licensed under the **MIT License**. See [`sdk/LICENSE`](sdk/LICENSE).
+
+2. **NMS Orion Studio** (`studio/`)
+   -> Source-available under the **PolyForm Noncommercial License 1.0.0** (<https://polyformproject.org/licenses/noncommercial/1.0.0>).
+   See [`studio/LICENSE`](studio/LICENSE).
+   - Non-commercial use (personal, educational, hobby modding) is permitted.
+   - Commercial use or paid redistribution requires separate written permission from the copyright holder.
+   - Required Notice: Copyright (c) 2026 Orion Ernesto (https://github.com/DobbiyOfc/NMS-Orion-Modding)
+
+3. **Third-Party Components**
+   -> Governed by their respective licenses as documented in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

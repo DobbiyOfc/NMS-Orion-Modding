@@ -1,0 +1,140 @@
+<Window x:Class="OrionStudio.UI.Views.Dialogs.SaveEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Orion Save Editor — NMS Saves (.hg) &amp; Orion Mod Saves (orion.storage)"
+        Width="1120" Height="720" WindowStartupLocation="CenterOwner"
+        Background="#0E1015" Foreground="#ECEEF2">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="🔄 Refresh" Click="OnRefreshClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" />
+                <Button Content="+ New Orion Mod Save" Click="OnNewModSaveClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" />
+                <Button Content="💾 Save (Auto-Backup)" Click="OnSaveClick" Style="{StaticResource OrionPrimaryButton}" Padding="12,5" Margin="0,0,8,0" />
+                <Button Content="Close" Click="OnCloseClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Orion Native Save Editor" FontSize="17" FontWeight="Bold" />
+                <TextBlock Text="Edit No Man's Sky saves (HG LZ4 .hg) and Orion Luau mod persistence files (orion.storage JSON) with automatic backups."
+                           FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Split View -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Save Slot List -->
+            <Border Grid.Column="0" Background="#14161B" BorderBrush="#262A34" BorderThickness="1" CornerRadius="6" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <RadioButton x:Name="FilterAllRadio" Content="All" IsChecked="True" Checked="OnFilterChanged" Foreground="#ECEEF2" Margin="0,0,12,0" />
+                        <RadioButton x:Name="FilterNmsRadio" Content="NMS (.hg)" Checked="OnFilterChanged" Foreground="#38BDF8" Margin="0,0,12,0" />
+                        <RadioButton x:Name="FilterOrionRadio" Content="Orion Mods" Checked="OnFilterChanged" Foreground="#4ADE80" />
+                    </StackPanel>
+                    <ListBox x:Name="SavesListBox" Grid.Row="1" SelectionChanged="OnSaveSelected"
+                             Background="#0F1116" BorderBrush="#222630" BorderThickness="1" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#161922" BorderBrush="#262B36" BorderThickness="1" CornerRadius="4" Padding="9,7" Margin="2,3">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FormattedDate}" FontSize="10" Foreground="#9CA3AF" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding FormattedSize}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#60A5FA" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <!-- Right: Quick Stats (for NMS saves) + Full JSON Editor -->
+            <Border Grid.Column="2" Background="#14161B" BorderBrush="#262A34" BorderThickness="1" CornerRadius="6" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Quick Editor Panel for NMS Saves -->
+                    <Border x:Name="NmsQuickPanel" Grid.Row="0" Visibility="Collapsed" Background="#11151E" BorderBrush="#253248" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Quick NMS Player Stats" FontSize="11.5" FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Units" FontSize="10" Foreground="#9CA3AF" />
+                                    <TextBox x:Name="UnitsBox" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Nanites" FontSize="10" Foreground="#9CA3AF" />
+                                    <TextBox x:Name="NanitesBox" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Quicksilver" FontSize="10" Foreground="#9CA3AF" />
+                                    <TextBox x:Name="QuicksilverBox" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Health" FontSize="10" Foreground="#9CA3AF" />
+                                    <TextBox x:Name="HealthBox" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="8">
+                                    <TextBlock Text="Shield" FontSize="10" Foreground="#9CA3AF" />
+                                    <TextBox x:Name="ShieldBox" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                </StackPanel>
+                                <Button Grid.Column="10" Content="Apply to JSON" Click="OnApplyQuickStatsClick" VerticalAlignment="Bottom"
+                                        Style="{StaticResource OrionFlatButton}" Padding="10,5" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- JSON Toolbar -->
+                    <DockPanel Grid.Row="1" Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="Format JSON" Click="OnFormatJsonClick" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="0,0,6,0" />
+                            <Button Content="📋 Copy JSON" Click="OnCopyJsonClick" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" />
+                        </StackPanel>
+                        <TextBlock x:Name="SelectedFileHeader" Text="Select a save slot on the left..." FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#A7F3D0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+
+                    <TextBox x:Name="JsonEditorBox" Grid.Row="2" AcceptsReturn="True" AcceptsTab="True"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             Background="#0B0D12" Foreground="#D4D4D4" BorderBrush="#222630"
+                             FontFamily="{StaticResource Font.Code}" FontSize="11.5" Padding="10" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Footer -->
+        <TextBlock x:Name="StatusText" Grid.Row="2" Text="Ready. All saves create an automatic SaveGuard backup before writing."
+                   FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#9CA3AF" Margin="0,10,0,0" />
+    </Grid>
+</Window>

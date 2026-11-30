@@ -1,0 +1,131 @@
+cmake_minimum_required(VERSION 3.20)
+project(NMSOrion VERSION 5.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Embed Luau statically (VM + Compiler + Selective CodeGen)
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_WEB OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(LUAU_WERROR OFF CACHE BOOL "" FORCE)
+add_subdirectory(runtime/third_party/luau)
+
+set(ORION_LUAU_HOST_SOURCES
+    runtime/native/luau/host/LuauRuntimeHost.cpp
+    runtime/native/luau/host/ModInstance.cpp
+    runtime/native/luau/host/ModLifecycle.cpp
+    runtime/native/luau/permissions/CapabilityManager.cpp
+    runtime/native/luau/packages/OrionPackageLoader.cpp
+    runtime/native/luau/bindings/RuntimeBindings.cpp
+    runtime/native/luau/bindings/MemoryBindings.cpp
+    runtime/native/luau/bindings/HookBindings.cpp
+    runtime/native/luau/bindings/EventBindings.cpp
+)
+
+# Orion Core: OrionCore.dll — Native C++17 + Embedded Luau Runtime (Zero Python)
+add_library(OrionCore SHARED
+    runtime/OrionCore.cpp
+    ${ORION_LUAU_HOST_SOURCES}
+    runtime/native/luau/OrionLuauInspector.cpp
+    runtime/native/luau/OrionLuauJson.cpp
+)
+target_include_directories(OrionCore PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/native
+)
+target_link_libraries(OrionCore PRIVATE
+    Luau.VM
+    Luau.Compiler
+    Luau.CodeGen
+    user32
+    gdi32
+    ole32
+    bcrypt
+)
+if(MSVC)
+    target_compile_options(OrionCore PRIVATE /O2 /Zi /EHsc /W3)
+    target_link_options(OrionCore PRIVATE /DEBUG)
+endif()
+set_target_properties(OrionCore PROPERTIES
+    OUTPUT_NAME "OrionCore"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
+)
+
+# Orion SDK: orion_luauc.exe — Offline Luau Bytecode Compiler & Closed .orionmod Packager
+add_executable(orion_luauc
+    sdk/compiler/orion_luauc/main.cpp
+)
+target_include_directories(orion_luauc PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/native
+)
+target_link_libraries(orion_luauc PRIVATE
+    Luau.Compiler
+    bcrypt
+)
+if(MSVC)
+    target_compile_options(orion_luauc PRIVATE /O2 /EHsc /W3)
+endif()
+set_target_properties(orion_luauc PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/sdk/compiler"
+)
+
+# Orion Core Helper: OrionInjector.exe
+add_executable(OrionInjector
+    runtime/native/bootstrap/OrionInjector.cpp
+)
+target_link_libraries(OrionInjector PRIVATE kernel32 user32)
+set_target_properties(OrionInjector PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
+)
+
+# Player Bootstrapper: OrionModInstaller.exe (1-click end-user installer)
+add_executable(OrionModInstaller WIN32
+    runtime/native/bootstrap/OrionModInstaller.cpp
+)
+target_link_libraries(OrionModInstaller PRIVATE kernel32 user32 advapi32)
+if(MSVC)
+    target_compile_options(OrionModInstaller PRIVATE /O2 /EHsc /W3)
+endif()
+set_target_properties(OrionModInstaller PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/sdk/compiler"
+)
+
+# Headless Luau Runtime Verification Suite
+add_executable(orion_luau_tests
+    runtime/tests/test_luau_runtime.cpp
+    ${ORION_LUAU_HOST_SOURCES}
+    runtime/native/luau/OrionLuauInspector.cpp
+    runtime/native/luau/OrionLuauJson.cpp
+)
+target_include_directories(orion_luau_tests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/native
+)
+target_link_libraries(orion_luau_tests PRIVATE
+    Luau.VM
+    Luau.Compiler
+    Luau.CodeGen
+    bcrypt
+)
+if(MSVC)
+    target_compile_options(orion_luau_tests PRIVATE /O2 /EHsc /W3)
+endif()
+set_target_properties(orion_luau_tests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime/tests"
+)
+
+add_library(orion_test_ext SHARED
+    runtime/tests/test_ext_dummy.cpp
+)
+target_include_directories(orion_test_ext PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime/native
+)
+set_target_properties(orion_test_ext PROPERTIES
+    OUTPUT_NAME "orion_test_ext"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime/tests"
+)

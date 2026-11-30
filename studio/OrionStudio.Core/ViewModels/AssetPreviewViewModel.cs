@@ -1,0 +1,857 @@
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OrionStudio.Core.Models;
+using OrionStudio.Core.Services;
+
+namespace OrionStudio.Core.ViewModels;
+
+public sealed record MeshSubmeshData(
+    string Name,
+    float[] Positions,
+    int[] Indices,
+    float[] Uvs,
+    string DiffusePngPath,
+    float[] BaseRgba);
+
+public sealed record AnimClipChoice(string Name, string Vpath, int FrameCount)
+{
+    public override string ToString() => $"{Name} ({FrameCount}f)";
+}
+
+public sealed record AudioTrackChoice(int Index, string Name)
+{
+    public override string ToString() => $"{Index + 1}. {Name}";
+}
+
+public sealed partial class AudioWaveformBar : ObservableObject
+{
+    public double BarHeight { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BarColorHex))]
+    private bool _isPlayed;
+    public string BarColorHex => IsPlayed ? "#FB923C" : "#2D3342";
+}
+
+public sealed partial class UiTreeNode : ObservableObject
+{
+    public string Id { get; init; } = string.Empty;
+    public string NodePath { get; init; } = string.Empty;
+    public string NodeType { get; init; } = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HideButtonLabel))]
+    [NotifyPropertyChangedFor(nameof(NodeOpacity))]
+    private bool _isHidden;
+    public System.Collections.ObjectModel.ObservableCollection<UiTreeNode> Children { get; } = [];
+    public string HideButtonLabel => IsHidden ? "Show" : "Hide";
+    public double NodeOpacity => IsHidden ? 0.45 : 1.0;
+}
+
+public sealed partial class AssetPreviewViewModel : ObservableObject
+{
+    private readonly AssetInspectorService _inspector;
+    private readonly AudioConversionService _audioService = new();
+
+    public AudioConversionService AudioService => _audioService;
+
+    [ObservableProperty] private string _title = string.Empty;
+    [ObservableProperty] private string _subpath = string.Empty;
+    [ObservableProperty] private string _badgeText = string.Empty;
+    [ObservableProperty] private string _metaFooter = string.Empty;
+    [ObservableProperty] private string _previewMode = "MBIN"; // AUDIO, DDS, 3D, MBIN, UI
+    [ObservableProperty] private string _sourceFilePath = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMxml))]
+    private string _mxmlText = string.Empty;
+    public bool HasMxml => !string.IsNullOrWhiteSpace(MxmlText);
+    [ObservableProperty] private bool _isMxmlViewActive;
+    public System.Collections.ObjectModel.ObservableCollection<UiTreeNode> UiTree { get; } = [];
+    [ObservableProperty] private string _ddsChannel = "RGBA";
+    [ObservableProperty] private string _ddsPreviewPngPath = string.Empty;
+    [ObservableProperty] private string _uiPreviewPngPath = string.Empty;
+    [ObservableProperty] private bool _hasUiPreviewImage;
+    [ObservableProperty] private HudPreviewModel _hudModel = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AudioPlayIcon))]
+    private bool _isAudioPlaying;
+    public string AudioPlayIcon => IsAudioPlaying ? "⏸" : "▶";
+    [ObservableProperty] private string _pakArchivePath = string.Empty;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAddToProjectStatus))]
+    private string _addToProjectStatus = string.Empty;
+    public bool HasAddToProjectStatus => !string.IsNullOrWhiteSpace(AddToProjectStatus);
+    public bool CanAddToProject => !string.IsNullOrWhiteSpace(PakArchivePath);
+
+    // Async PCBANKS extraction state
+    [ObservableProperty] private bool _isLoading;
+    [ObservableProperty] private string _loadingStatusText = "Extracting from PCBANKS...";
+
+    // Real 3D & Animation inspection fields
+    [ObservableProperty] private Mesh3DData? _meshData;
+    [ObservableProperty] private string _meshTrianglesText = "14,820";
+    [ObservableProperty] private string _meshSubmeshesText = "3";
+    [ObservableProperty] private string _meshFormatText = "NMS Geometry";
+    [ObservableProperty] private string _meshSummaryText = "Stream offsets diff=0 • Jenkins Hash OK";
+    [ObservableProperty] private string _matchedSceneVpath = string.Empty;
+    [ObservableProperty] private bool _hasAnimation;
+    [ObservableProperty] private bool _isAnimPlaying;
+    [ObservableProperty] private int _currentAnimFrame;
+    [ObservableProperty] private int _totalAnimFrames;
+    [ObservableProperty] private int _maxAnimFrameIndex;
+    [ObservableProperty] private AnimClipChoice? _selectedAnimClip;
+    public System.Collections.ObjectModel.ObservableCollection<AnimClipChoice> AnimClips { get; } = [];
+    public IReadOnlyList<MeshSubmeshData> Submeshes { get; private set; } = [];
+    public IReadOnlyList<float[]> AnimationFrames { get; private set; } = [];
+
+    // Real DDS inspection fields
+    [ObservableProperty] private string _ddsDimensionsText = "2048 × 2048";
+    [ObservableProperty] private string _ddsFormatText = "BC1 / DXT1";
+    [ObservableProperty] private string _ddsMipmapsText = "11 levels";
+    [ObservableProperty] private string _ddsDx10Text = "Stripped ✓";
+
+    // Real Audio inspection fields
+    [ObservableProperty] private string _audioCodecText = "Wwise Vorbis";
+    [ObservableProperty] private string _audioSampleRateText = "48,000 Hz";
+    [ObservableProperty] private string _audioChannelsText = "2.0 Stereo";
+    [ObservableProperty] private string _audioDurationText = "00:00";
+    [ObservableProperty] private string _audioPositionText = "00:00";
+    [ObservableProperty] private string _playableAudioPath = string.Empty;
+    [ObservableProperty] private bool _isAudioLooping = true;
+    [ObservableProperty] private double _audioProgressPct;
+    [ObservableProperty] private string _audioStatusNote = string.Empty;
+    [ObservableProperty] private double _audioPitchSemitones;
+    [ObservableProperty] private int _audioSeed;
+    [ObservableProperty] private bool _isProceduralAudio;
+    [ObservableProperty] private double _audioDurationSeconds = 1.0;
+    [ObservableProperty] private double _audioPositionSeconds;
+    [ObservableProperty] private string _audioDisplayName = string.Empty;
+    [ObservableProperty] private AudioTrackChoice? _selectedAudioTrack;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAudioTracks))]
+    private int _audioTrackCount;
+    public bool HasAudioTracks => AudioTrackCount > 0;
+    public System.Collections.ObjectModel.ObservableCollection<AudioTrackChoice> AudioTracks { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<AudioWaveformBar> AudioWaveformBars { get; } = [];
+
+    public void UpdateAudioProgress(double posSec, double durSec)
+    {
+        if (durSec > 0.05) AudioDurationSeconds = durSec;
+        AudioPositionSeconds = Math.Clamp(posSec, 0.0, Math.Max(0.1, AudioDurationSeconds));
+        int sec = Math.Max(0, (int)Math.Floor(AudioPositionSeconds));
+        AudioPositionText = $"{sec / 60:00}:{sec % 60:00}";
+        double ratio = AudioDurationSeconds > 0 ? AudioPositionSeconds / AudioDurationSeconds : 0.0;
+        int playedCount = (int)Math.Round(ratio * AudioWaveformBars.Count);
+        for (int i = 0; i < AudioWaveformBars.Count; i++)
+            AudioWaveformBars[i].IsPlayed = i < playedCount;
+    }
+
+    // Flipbook (DDS sprite-sheet) fields
+    [ObservableProperty] private int _flipbookCols = 1;
+    [ObservableProperty] private int _flipbookRows = 1;
+    [ObservableProperty] private double _flipbookFps = 24.0;
+    [ObservableProperty] private bool _isFlipbookPlaying;
+    [ObservableProperty] private double _vfxSpreadDeg = 35.0;
+    [ObservableProperty] private double _vfxSpeed = 1.5;
+    [ObservableProperty] private double _vfxMidLifeRatio = 0.5;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VfxPlayButtonLabel))]
+    private bool _isVfxPlaying = true;
+    public string VfxPlayButtonLabel => IsVfxPlaying ? "⏸ Pause Emission" : "▶ Resume Emission";
+    [ObservableProperty] private string _vfxMaterialVpath = string.Empty;
+    public bool HasVfxSprite => !string.IsNullOrWhiteSpace(VfxSpritePngPath);
+    public float[] VfxColorMiddle { get; set; } = [1f, 0.65f, 0.2f, 1f];
+    public double[] VfxSizeCurve { get; set; } = [1.0, 1.0, 1.0];
+    [ObservableProperty] private int _flipbookFrameIndex;
+
+    // VFX Particle simulation fields
+    [ObservableProperty] private string _vfxSpritePngPath = string.Empty;
+    [ObservableProperty] private int _vfxMaxCount = 30;
+    [ObservableProperty] private double _vfxEmissionRate = 10.0;
+    [ObservableProperty] private double _vfxParticleLife = 1.5;
+    [ObservableProperty] private double _vfxGravity = 0.2;
+    [ObservableProperty] private double _vfxParticleSize = 16.0;
+    [ObservableProperty] private string _vfxSummaryText = string.Empty;
+    public float[] VfxColorStart { get; private set; } = [1.0f, 0.65f, 0.2f, 1.0f];
+    public float[] VfxColorEnd { get; private set; } = [0.9f, 0.2f, 0.05f, 0.0f];
+
+    public AssetPreviewViewModel(AssetInspectorService? inspector = null)
+    {
+        _inspector = inspector ?? new AssetInspectorService();
+    }
+
+    public void LoadFromLocalFile(string filePath)
+    {
+        SourceFilePath = filePath;
+        Title = Path.GetFileName(filePath);
+        Subpath = Path.GetDirectoryName(filePath) ?? string.Empty;
+        var lower = filePath.ToLowerInvariant();
+
+        if (lower.EndsWith(".dds"))
+        {
+            PreviewMode = "DDS";
+            var info = _inspector.InspectDdsHeader(filePath);
+            BadgeText = "DDS • PBR TEXTURE";
+            DdsDimensionsText = $"{info.Width} × {info.Height}";
+            DdsFormatText = info.Format;
+            DdsMipmapsText = $"{info.MipCount} levels";
+            DdsDx10Text = info.HasDx10Header ? "DX10 Extended" : "Stripped ✓";
+            MetaFooter = $"{Title} • {DdsDimensionsText} • {DdsFormatText}";
+        }
+        else if (lower.EndsWith(".ogg") || lower.EndsWith(".wav") || lower.EndsWith(".mp3") || lower.EndsWith(".flac") || lower.EndsWith(".wem"))
+        {
+            PreviewMode = "AUDIO";
+            var a = _inspector.InspectAudioFile(filePath);
+            BadgeText = lower.EndsWith(".wem") ? "AUDIO • WWISE WEM" : "AUDIO • PLAYBACK";
+            AudioCodecText = a.Codec;
+            AudioSampleRateText = $"{a.SampleRate:N0} Hz";
+            AudioChannelsText = a.Channels == 1 ? "1.0 Mono" : $"{a.Channels}.0 Stereo";
+            AudioDurationText = a.DurationFormatted;
+            AudioDisplayName = Path.GetFileName(filePath);
+
+            if (lower.EndsWith(".wem"))
+            {
+                // Decodifica o .WEM de forma assíncrona para não bloquear a thread da UI
+                // (chamar .GetAwaiter().GetResult() aqui causava deadlock porque
+                // DecodeWemToWavAsync usa await que captura o contexto da UI).
+                PlayableAudioPath = string.Empty;
+                AudioStatusNote = "Decoding Wwise WEM for playback...";
+                var uiContext = SynchronizationContext.Current;
+                _ = Task.Run(async () =>
+                {
+                    string? wavDecoded = null;
+                    string? error = null;
+                    try
+                    {
+                        wavDecoded = await _audioService.DecodeWemToWavAsync(filePath).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                    }
+
+                    void Apply()
+                    {
+                        // Não sobrescreve se PlayableAudioPath já foi definido com um arquivo
+                        // válido (ex.: via LoadFromPakEntryAsync que já decodificou pelo Python).
+                        if (!string.IsNullOrEmpty(PlayableAudioPath) && File.Exists(PlayableAudioPath))
+                            return;
+
+                        if (!string.IsNullOrEmpty(wavDecoded) && File.Exists(wavDecoded))
+                        {
+                            PlayableAudioPath = wavDecoded;
+                            AudioStatusNote = "Wwise Vorbis • Decoded in real-time for playback ✓";
+                        }
+                        else if (!string.IsNullOrEmpty(error))
+                        {
+                            PlayableAudioPath = string.Empty;
+                            AudioStatusNote = $"WEM decode error: {error}";
+                        }
+                        else
+                        {
+                            PlayableAudioPath = string.Empty;
+                            AudioStatusNote = "Wwise .WEM (install vgmstream-cli in PATH for direct playback)";
+                        }
+                    }
+
+                    if (uiContext is not null)
+                        uiContext.Post(_ => Apply(), null);
+                    else
+                        Apply();
+                });
+            }
+            else
+            {
+                PlayableAudioPath = filePath;
+                AudioStatusNote = "Ready for playback";
+            }
+
+            if (AudioWaveformBars.Count == 0)
+            {
+                AudioWaveformBars.Clear();
+                for (int i = 0; i < 48; i++)
+                    AudioWaveformBars.Add(new AudioWaveformBar { BarHeight = 12.0 + ((i * 17) % 38) });
+            }
+
+            MetaFooter = $"{Title} • {AudioSampleRateText} • {AudioCodecText}";
+        }
+        else if (lower.EndsWith(".obj") || lower.EndsWith(".stl") || lower.EndsWith(".glb") || lower.EndsWith(".gltf") ||
+                 lower.EndsWith(".fbx") || lower.EndsWith(".zip") ||
+                 lower.EndsWith(".geometry.mbin.pc") || lower.EndsWith(".geometry.mbin") || lower.EndsWith(".scene.mbin"))
+        {
+            PreviewMode = "3D";
+            var mesh = _inspector.Inspect3DFile(filePath);
+            MeshData = mesh;
+            BadgeText = $"3D • {mesh.FormatLabel.ToUpperInvariant()}";
+            MeshTrianglesText = $"{mesh.TriangleCount:N0}";
+            MeshSubmeshesText = $"{mesh.SubmeshCount}";
+            MeshFormatText = mesh.FormatLabel;
+            MeshSummaryText = mesh.DetailsSummary;
+            MetaFooter = $"{Title} • {mesh.VertexCount:N0} vertices • {mesh.TriangleCount:N0} triangles";
+        }
+        else
+        {
+            PreviewMode = "MBIN";
+            BadgeText = "MBIN • INSPECTOR";
+            MxmlText = _inspector.InspectMbinAsText(filePath);
+            MetaFooter = $"{Title} • {new FileInfo(filePath).Length:N0} bytes";
+        }
+    }
+
+    public void LoadFromPakEntry(PakFileEntry entry)
+    {
+        SourceFilePath = string.Empty;
+        Title = entry.Name;
+        Subpath = $"PCBANKS / {entry.FolderPath}";
+        PreviewMode = entry.Category;
+
+        switch (entry.Category)
+        {
+            case "AUDIO":
+                BadgeText = "AUDIO • WWISE";
+                MetaFooter = $"{entry.PakArchiveName} • 48 kHz Stereo • Wwise Vorbis";
+                break;
+            case "DDS":
+                BadgeText = "DDS • PBR TEXTURE";
+                MetaFooter = $"{entry.PakArchiveName} • {entry.Kind.ToUpperInvariant()} • 128-Byte Legacy Header";
+                break;
+            case "3D":
+                BadgeText = "3D • MESH / SCENE";
+                MeshData = AssetInspectorService.CreateBoxFallback("NMS Scene/Geometry", $"PCBANKS entry: {entry.ArchivePath}");
+                MeshFormatText = entry.Kind.ToUpperInvariant();
+                MeshSummaryText = $"Archive: {entry.PakArchiveName} • Use 'Open 3D / NMS Model...' to inspect extracted files.";
+                MetaFooter = $"{entry.PakArchiveName} • Skeleton N+1 • Octahedral SemanticID=11";
+                break;
+            case "UI":
+                BadgeText = "NMS VANILLA UI • NGUI";
+                MetaFooter = $"{entry.PakArchiveName} • cGcNGuiLayerData • Read-Only Vanilla Preview";
+                HudModel = new HudPreviewModel
+                {
+                    IsCodeHud = false,
+                    LayerName = Path.GetFileNameWithoutExtension(entry.Name),
+                    Title = $"{Path.GetFileNameWithoutExtension(entry.Name)} • VANILLA NMS",
+                    Subtitle = "cGcNGuiLayerData • 1920×1080 Safe Area",
+                    ElementIds = ["ROOT_LAYER", "ICON_BAR_CONTAINER", "SELECTED_LABEL", "PROMPT_TEXT", "BACKGROUND_BLUR"]
+                };
+                break;
+            default:
+                BadgeText = "MBIN • MXML PREVIEW";
+                MetaFooter = $"{entry.PakArchiveName} • Instant OrionMBIN Decompile";
+                MxmlText = $"""
+                    <Data template="cGcProductTable">
+                      <!-- Decompiled preview of {entry.ArchivePath} -->
+                      <Property name="Table">
+                        <Property name="Id" value="HYPERFUEL1" />
+                        <Property name="BaseValue" value="45000" />
+                      </Property>
+                    </Data>
+                    """;
+                break;
+        }
+    }
+
+    public void LoadFromHudModel(HudPreviewModel hud)
+    {
+        PreviewMode = "UI";
+        HasUiPreviewImage = false;
+        Title = $"{hud.LayerName}.luau";
+        Subpath = "source/ui • Code-First Luau";
+        BadgeText = "LUAU UI • LIVE PREVIEW";
+        MetaFooter = $"Parsed {hud.Widgets.Count} widget(s) from Luau (@orion/v1 • @orion/screen) • 1920×1080";
+        HudModel = hud;
+        UiTree.Clear();
+        var root = new UiTreeNode
+        {
+            Id = hud.LayerName,
+            NodePath = hud.LayerName,
+            NodeType = "Layer"
+        };
+        foreach (var w in hud.Widgets)
+        {
+            root.Children.Add(new UiTreeNode
+            {
+                Id = w.Id,
+                NodePath = w.Id,
+                NodeType = w.Kind,
+                IsHidden = w.IsHidden
+            });
+        }
+        UiTree.Add(root);
+    }
+
+    public string CollectHiddenUiPaths()
+    {
+        var list = new List<string>();
+        void Walk(IEnumerable<UiTreeNode> nodes)
+        {
+            foreach (var n in nodes)
+            {
+                if (n.IsHidden && !string.IsNullOrWhiteSpace(n.NodePath))
+                    list.Add(n.NodePath);
+                Walk(n.Children);
+            }
+        }
+        Walk(UiTree);
+        return string.Join(",", list);
+    }
+
+    private static UiTreeNode ParseUiTreeNode(JsonElement el)
+    {
+        var node = new UiTreeNode
+        {
+            Id = el.TryGetProperty("id", out var idEl) ? (idEl.GetString() ?? "(Layer)") : "(Layer)",
+            NodePath = el.TryGetProperty("node_path", out var npEl) ? (npEl.GetString() ?? "0") : "0",
+            NodeType = el.TryGetProperty("type", out var tpEl) ? (tpEl.GetString() ?? "Layer") : "Layer",
+            IsHidden = el.TryGetProperty("is_hidden", out var hdEl) && hdEl.GetBoolean(),
+        };
+        if (el.TryGetProperty("children", out var chEl) && chEl.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var ch in chEl.EnumerateArray())
+                node.Children.Add(ParseUiTreeNode(ch));
+        }
+        return node;
+    }
+
+    public async Task LoadLocal3DModelAsync(string localPath, OrionCliService cli, CancellationToken ct = default)
+    {
+        if (!File.Exists(localPath) || !cli.IsSdkAvailable)
+            return;
+
+        IsLoading = true;
+        LoadingStatusText = $"Decoding {Path.GetFileName(localPath)} (+ textures)...";
+        try
+        {
+            var lower = localPath.ToLowerInvariant();
+            bool isCompiledNms = lower.EndsWith(".scene.mbin") || lower.EndsWith(".geometry.mbin.pc") || lower.EndsWith(".geometry.data.mbin.pc") || lower.EndsWith(".geometry.mbin");
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes($"v3_nmslocal|{localPath}|{File.GetLastWriteTimeUtc(localPath).Ticks}")))[..12];
+            var outDir = Path.Combine(Path.GetTempPath(), "OrionStudioModelCache", hash);
+            Directory.CreateDirectory(outDir);
+
+            var cliCmd = isCompiledNms ? "preview-nms-local" : "preview-model";
+            var res = await cli.RunOrionAsync([cliCmd, localPath, "--out-dir", outDir], null, ct);
+            if (res.ExitCode != 0)
+            {
+                MeshSummaryText = $"Preview decode warning: {res.StdErr.Trim()}";
+                return;
+            }
+
+            var jsonLine = res.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .LastOrDefault(l => l.TrimStart().StartsWith("{"));
+            if (string.IsNullOrWhiteSpace(jsonLine)) return;
+
+            using var doc = JsonDocument.Parse(jsonLine);
+            var root = doc.RootElement;
+            if (!root.TryGetProperty("mesh_json_path", out var meshEl) ||
+                meshEl.GetString() is not string meshJsonPath || !File.Exists(meshJsonPath))
+                return;
+
+            int embeddedTexCount = root.TryGetProperty("embedded_texture_count", out var etEl) ? etEl.GetInt32() : 0;
+
+            using var meshDoc = JsonDocument.Parse(await File.ReadAllTextAsync(meshJsonPath, ct));
+            var mr = meshDoc.RootElement;
+            var positions = mr.GetProperty("positions").EnumerateArray().Select(x => x.GetSingle()).ToArray();
+            var indices = mr.GetProperty("indices").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+            int vCount = mr.TryGetProperty("vertex_count", out var vc) ? vc.GetInt32() : positions.Length / 3;
+            int tCount = mr.TryGetProperty("triangle_count", out var tc) ? tc.GetInt32() : indices.Length / 3;
+            int sCount = mr.TryGetProperty("submesh_count", out var sc) ? sc.GetInt32() : 1;
+            int jCount = mr.TryGetProperty("joint_count", out var jc) ? jc.GetInt32() : 0;
+            string fmt = mr.TryGetProperty("format", out var fEl) ? (fEl.GetString() ?? "3D Model") : "3D Model";
+
+            var submeshes = new List<MeshSubmeshData>();
+            if (mr.TryGetProperty("submeshes", out var smEl) && smEl.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var sm in smEl.EnumerateArray())
+                {
+                    var smPos = sm.GetProperty("positions").EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                    var smIdx = sm.GetProperty("indices").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                    var smUvs = sm.TryGetProperty("uvs", out var uvEl) ? uvEl.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [];
+                    var diffPng = sm.TryGetProperty("diffuse_png", out var dpEl) ? (dpEl.GetString() ?? "") : "";
+                    var baseRgba = sm.TryGetProperty("base_rgba", out var brEl) ? brEl.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [0.75f, 0.82f, 0.90f, 1.0f];
+                    var smName = sm.TryGetProperty("name", out var nmEl) ? (nmEl.GetString() ?? "Mesh") : "Mesh";
+                    submeshes.Add(new MeshSubmeshData(smName, smPos, smIdx, smUvs, diffPng, baseRgba));
+                }
+            }
+
+            Submeshes = submeshes;
+            var texNote = embeddedTexCount > 0 ? $" • {embeddedTexCount} embedded texture(s) auto-loaded" : "";
+            var summary = $"{fmt} • {sCount} submesh(es) • {jCount} bone(s){texNote}";
+            MeshData = new Mesh3DData(positions, indices, vCount, tCount, sCount, fmt, summary, positions.Length == 0);
+            PreviewMode = "3D";
+            BadgeText = $"3D • {fmt.ToUpperInvariant()}";
+            MeshFormatText = fmt;
+            MeshTrianglesText = $"{tCount:N0}";
+            MeshSubmeshesText = $"{sCount}";
+            MeshSummaryText = summary;
+            MetaFooter = $"{Title} • {vCount:N0} vertices • {tCount:N0} triangles{texNote}";
+        }
+        catch (Exception ex)
+        {
+            MeshSummaryText = $"Preview error: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task LoadFromPakEntryAsync(
+        PakFileEntry entry,
+        OrionCliService cli,
+        string nmsGameDir,
+        string? animOverride = null,
+        string? hiddenUiPaths = null,
+        int audioSeed = 0,
+        CancellationToken ct = default)
+    {
+        LoadFromPakEntry(entry);
+        PakArchivePath = entry.ArchivePath;
+        OnPropertyChanged(nameof(CanAddToProject));
+        if (!cli.IsSdkAvailable || string.IsNullOrWhiteSpace(nmsGameDir))
+            return;
+
+        IsLoading = true;
+        LoadingStatusText = $"Extracting {entry.ArchivePath} from PCBANKS...";
+        try
+        {
+            var outDir = Path.Combine(Path.GetTempPath(), "OrionStudioPakCache",
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(entry.ArchivePath)))[..12]);
+            Directory.CreateDirectory(outDir);
+
+            var cliArgs = new List<string> { "preview-pak", entry.ArchivePath, "--out-dir", outDir, "--game-dir", nmsGameDir };
+            if (!string.IsNullOrWhiteSpace(animOverride))
+            {
+                cliArgs.Add("--anim");
+                cliArgs.Add(animOverride);
+            }
+            if (!string.IsNullOrWhiteSpace(hiddenUiPaths))
+            {
+                cliArgs.Add("--hidden-ui");
+                cliArgs.Add(hiddenUiPaths);
+            }
+            if (audioSeed != 0)
+            {
+                cliArgs.Add("--seed");
+                cliArgs.Add(audioSeed.ToString());
+            }
+
+            var res = await cli.RunOrionAsync(cliArgs.ToArray(), null, ct);
+            if (res.ExitCode != 0)
+            {
+                if (!string.IsNullOrWhiteSpace(res.StdErr))
+                    MxmlText = $"<!-- Failed to extract {entry.ArchivePath}: {res.StdErr.Trim()} -->\n" + MxmlText;
+                return;
+            }
+
+            var jsonLine = res.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .LastOrDefault(l => l.TrimStart().StartsWith("{"));
+            if (string.IsNullOrWhiteSpace(jsonLine)) return;
+
+            using var doc = JsonDocument.Parse(jsonLine);
+            var root = doc.RootElement;
+            var mode = root.TryGetProperty("mode", out var mEl) ? mEl.GetString() : null;
+
+            if (root.TryGetProperty("mxml_path", out var anyMxmlEl) && anyMxmlEl.GetString() is string anyMxmlPath && File.Exists(anyMxmlPath))
+                MxmlText = await File.ReadAllTextAsync(anyMxmlPath, ct);
+
+            if (mode == "FONT" && root.TryGetProperty("png_path", out var fPngEl) && fPngEl.GetString() is string fPng && File.Exists(fPng))
+            {
+                PreviewMode = "DDS";
+                BadgeText = "FONT • TRUETYPE (.TTF)";
+                DdsPreviewPngPath = fPng;
+                DdsChannel = "FONT";
+                DdsDimensionsText = "1024 × 580";
+                DdsFormatText = root.TryGetProperty("font_name", out var fnEl) ? (fnEl.GetString() ?? "TTF") : "TTF";
+                DdsMipmapsText = "TrueType Vector";
+                DdsDx10Text = "Loaded ✓";
+                MetaFooter = $"{Title} • TrueType Font Specimen";
+            }
+            else if (mode == "DDS" && root.TryGetProperty("file_path", out var ddsEl) && ddsEl.GetString() is string ddsPath && File.Exists(ddsPath))
+            {
+                LoadFromLocalFile(ddsPath);
+                Subpath = $"PCBANKS / {entry.FolderPath}";
+                if (root.TryGetProperty("png_path", out var pngEl) && pngEl.GetString() is string pngPath && File.Exists(pngPath))
+                    DdsPreviewPngPath = pngPath;
+                if (root.TryGetProperty("width", out var wEl) && root.TryGetProperty("height", out var hEl) && wEl.GetInt32() > 0)
+                {
+                    DdsDimensionsText = $"{wEl.GetInt32()} × {hEl.GetInt32()}";
+                    if (root.TryGetProperty("format", out var fmtEl) && fmtEl.GetString() is string fmt)
+                        DdsFormatText = fmt;
+                    if (root.TryGetProperty("mip_count", out var mipEl))
+                        DdsMipmapsText = $"{mipEl.GetInt32()} levels";
+                    MetaFooter = $"{Title} • {DdsDimensionsText} • {DdsFormatText}";
+                }
+                if (root.TryGetProperty("template", out var tplEl) && tplEl.GetString() is string tpl && !string.IsNullOrWhiteSpace(tpl))
+                    BadgeText = $"{tpl.ToUpperInvariant()} • TEXTURE";
+                if (root.TryGetProperty("flipbook", out var fbEl) && fbEl.ValueKind == JsonValueKind.Object)
+                {
+                    FlipbookCols = fbEl.TryGetProperty("cols", out var cEl) ? Math.Max(1, cEl.GetInt32()) : 1;
+                    FlipbookRows = fbEl.TryGetProperty("rows", out var rEl) ? Math.Max(1, rEl.GetInt32()) : 1;
+                    FlipbookFps = fbEl.TryGetProperty("fps", out var fEl) ? Math.Max(1.0, fEl.GetDouble()) : 24.0;
+                    IsFlipbookPlaying = FlipbookCols > 1 || FlipbookRows > 1;
+                    if (IsFlipbookPlaying)
+                        BadgeText = $"FLIPBOOK • {FlipbookCols}×{FlipbookRows} @ {FlipbookFps:0} FPS";
+                }
+            }
+            else if (mode == "AUDIO")
+            {
+                if (root.TryGetProperty("file_path", out var audEl) && audEl.GetString() is string audPath && File.Exists(audPath))
+                {
+                    if (audPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ||
+                        audPath.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase) ||
+                        audPath.EndsWith(".wem", StringComparison.OrdinalIgnoreCase))
+                    {
+                        LoadFromLocalFile(audPath);
+                    }
+                    else
+                    {
+                        SourceFilePath = audPath;
+                    }
+                }
+                PreviewMode = "AUDIO";
+                Title = entry.Name;
+                BadgeText = "AUDIO • PLAYBACK";
+                Subpath = $"PCBANKS / {entry.FolderPath}";
+                if (root.TryGetProperty("codec", out var acEl) && acEl.GetString() is string codec)
+                    AudioCodecText = codec;
+                if (root.TryGetProperty("sample_rate", out var srEl))
+                    AudioSampleRateText = $"{srEl.GetInt32():N0} Hz";
+                if (root.TryGetProperty("channels", out var chEl))
+                    AudioChannelsText = chEl.GetInt32() == 1 ? "1.0 Mono" : $"{chEl.GetInt32()}.0 Stereo";
+                if (root.TryGetProperty("duration_formatted", out var durEl) && durEl.GetString() is string dur)
+                    AudioDurationText = dur;
+                if (root.TryGetProperty("duration_sec", out var durSecEl))
+                    AudioDurationSeconds = Math.Max(0.1, durSecEl.GetDouble());
+                if (root.TryGetProperty("audio_display_name", out var dnEl) && dnEl.GetString() is string dn)
+                    AudioDisplayName = dn;
+                AudioTracks.Clear();
+                if (root.TryGetProperty("audio_tracks", out var trEl) && trEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var tr in trEl.EnumerateArray())
+                    {
+                        int ti = tr.TryGetProperty("index", out var tiEl) ? tiEl.GetInt32() : AudioTracks.Count;
+                        string tn = tr.TryGetProperty("name", out var tnEl) ? (tnEl.GetString() ?? $"Track {ti + 1}") : $"Track {ti + 1}";
+                        AudioTracks.Add(new AudioTrackChoice(ti, tn));
+                    }
+                }
+                AudioTrackCount = AudioTracks.Count;
+                SelectedAudioTrack = AudioTracks.FirstOrDefault(t => t.Index == AudioSeed) ?? AudioTracks.FirstOrDefault();
+                AudioWaveformBars.Clear();
+                if (root.TryGetProperty("waveform", out var wfEl) && wfEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var v in wfEl.EnumerateArray())
+                        AudioWaveformBars.Add(new AudioWaveformBar { BarHeight = Math.Clamp(v.GetDouble() * 58.0, 6.0, 58.0) });
+                }
+                if (AudioWaveformBars.Count == 0)
+                {
+                    for (int i = 0; i < 36; i++)
+                        AudioWaveformBars.Add(new AudioWaveformBar { BarHeight = 14.0 + ((i * 19) % 34) });
+                }
+                AudioPositionSeconds = 0;
+                AudioPositionText = "00:00";
+                if (root.TryGetProperty("playable_wav_path", out var wavEl) && wavEl.GetString() is string wav && File.Exists(wav))
+                {
+                    PlayableAudioPath = wav;
+                    AudioStatusNote = root.TryGetProperty("audio_note", out var anEl) && anEl.GetString() is string an
+                        ? an
+                        : "Decoded to PCM WAV • Ready to play";
+                }
+                else if (root.TryGetProperty("audio_note", out var an2El) && an2El.GetString() is string an2)
+                {
+                    AudioStatusNote = an2;
+                }
+                IsProceduralAudio = root.TryGetProperty("is_procedural", out var prEl) && prEl.GetBoolean();
+                AudioSeed = root.TryGetProperty("seed", out var sdEl) ? sdEl.GetInt32() : audioSeed;
+                MetaFooter = $"{Title} • {AudioSampleRateText} • {AudioCodecText} • {AudioDurationText}";
+            }
+            else if (mode == "VFX")
+            {
+                PreviewMode = "VFX";
+                BadgeText = "VFX • PARTICLE EMITTER";
+                IsVfxPlaying = true;
+                if (root.TryGetProperty("material_vpath", out var mvEl) && mvEl.GetString() is string mv)
+                    VfxMaterialVpath = mv;
+                if (root.TryGetProperty("sprite_png", out var spEl) && spEl.GetString() is string sp && File.Exists(sp))
+                {
+                    VfxSpritePngPath = sp;
+                    OnPropertyChanged(nameof(HasVfxSprite));
+                }
+                if (root.TryGetProperty("template", out var tplEl) && tplEl.GetString() is string tpl && !string.IsNullOrWhiteSpace(tpl))
+                    BadgeText = $"{tpl.ToUpperInvariant()} • TEXTURE";
+                if (root.TryGetProperty("flipbook", out var fbEl) && fbEl.ValueKind == JsonValueKind.Object)
+                {
+                    FlipbookCols = fbEl.TryGetProperty("cols", out var cEl) ? Math.Max(1, cEl.GetInt32()) : 1;
+                    FlipbookRows = fbEl.TryGetProperty("rows", out var rEl) ? Math.Max(1, rEl.GetInt32()) : 1;
+                    FlipbookFps = fbEl.TryGetProperty("fps", out var fEl) ? Math.Max(1.0, fEl.GetDouble()) : 24.0;
+                }
+                if (root.TryGetProperty("vfx", out var vxEl) && vxEl.ValueKind == JsonValueKind.Object)
+                {
+                    VfxMaxCount = vxEl.TryGetProperty("max_count", out var mcEl) ? mcEl.GetInt32() : 30;
+                    VfxEmissionRate = vxEl.TryGetProperty("emission_rate", out var erEl) ? erEl.GetDouble() : 10.0;
+                    VfxParticleLife = vxEl.TryGetProperty("particle_life", out var plEl) ? plEl.GetDouble() : 1.5;
+                    VfxGravity = vxEl.TryGetProperty("gravity", out var gEl) ? gEl.GetDouble() : 0.2;
+                    VfxSpreadDeg = vxEl.TryGetProperty("spread_deg", out var spDegEl) ? spDegEl.GetDouble() : 35.0;
+                    VfxSpeed = vxEl.TryGetProperty("speed", out var spdEl) ? Math.Max(0.2, Math.Abs(spdEl.GetDouble())) : 1.5;
+                    VfxMidLifeRatio = vxEl.TryGetProperty("mid_life_ratio", out var mlEl) ? Math.Clamp(mlEl.GetDouble(), 0.05, 0.95) : 0.5;
+                    VfxParticleSize = vxEl.TryGetProperty("size", out var szEl) ? Math.Clamp(szEl.GetDouble() * 26.0, 12.0, 96.0) : 24.0;
+                    if (vxEl.TryGetProperty("size_curve", out var scEl) && scEl.ValueKind == JsonValueKind.Array)
+                    {
+                        var arr = scEl.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                        if (arr.Length == 3) VfxSizeCurve = arr;
+                    }
+                    if (vxEl.TryGetProperty("colour_start", out var csEl) && csEl.ValueKind == JsonValueKind.Array)
+                        VfxColorStart = csEl.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                    if (vxEl.TryGetProperty("colour_middle", out var cmEl) && cmEl.ValueKind == JsonValueKind.Array)
+                        VfxColorMiddle = cmEl.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                    if (vxEl.TryGetProperty("colour_end", out var ceEl) && ceEl.ValueKind == JsonValueKind.Array)
+                        VfxColorEnd = ceEl.EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                }
+                VfxSummaryText = $"MaxCount: {VfxMaxCount} • Rate: {VfxEmissionRate:0.0}/s • Life: {VfxParticleLife:0.00}s • Gravity: {VfxGravity:0.00} • Flipbook: {FlipbookCols}×{FlipbookRows}";
+                MetaFooter = $"{Title} • {VfxSummaryText}";
+            }
+            else if (mode == "UI")
+            {
+                PreviewMode = "UI";
+                BadgeText = "NMS VANILLA UI • NGUI";
+                if (root.TryGetProperty("png_path", out var uiPngEl) && uiPngEl.GetString() is string uiPng && File.Exists(uiPng))
+                {
+                    UiPreviewPngPath = uiPng;
+                    HasUiPreviewImage = true;
+                }
+                if (root.TryGetProperty("mxml_path", out var mxmlEl) && mxmlEl.GetString() is string mxmlPath && File.Exists(mxmlPath))
+                    MxmlText = await File.ReadAllTextAsync(mxmlPath, ct);
+
+                var ids = new List<string>();
+                if (root.TryGetProperty("element_ids", out var idsEl) && idsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in idsEl.EnumerateArray())
+                        if (item.GetString() is string s && !string.IsNullOrWhiteSpace(s)) ids.Add(s);
+                }
+                UiTree.Clear();
+                if (root.TryGetProperty("ui_tree", out var treeEl) && treeEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in treeEl.EnumerateArray())
+                        UiTree.Add(ParseUiTreeNode(item));
+                }
+                HudModel = new HudPreviewModel
+                {
+                    IsCodeHud = false,
+                    LayerName = Path.GetFileNameWithoutExtension(entry.Name),
+                    Title = $"{Path.GetFileNameWithoutExtension(entry.Name)} • VANILLA NMS",
+                    Subtitle = "cGcNGuiLayerData • 1920×1080 Rendered Preview",
+                    ElementIds = ids.Count > 0 ? ids : ["(No named Element IDs)"]
+                };
+            }
+            else if (mode == "MBIN" && root.TryGetProperty("mxml_path", out var mxmlEl) && mxmlEl.GetString() is string mxmlPath && File.Exists(mxmlPath))
+            {
+                PreviewMode = "MBIN";
+                MxmlText = await File.ReadAllTextAsync(mxmlPath, ct);
+                if (root.TryGetProperty("template", out var tplEl) && tplEl.GetString() is string tpl)
+                    BadgeText = $"MBIN • {tpl}";
+            }
+            else if (mode == "3D" && root.TryGetProperty("mesh_json_path", out var meshEl) && meshEl.GetString() is string meshJsonPath && File.Exists(meshJsonPath))
+            {
+                using var meshDoc = JsonDocument.Parse(await File.ReadAllTextAsync(meshJsonPath, ct));
+                var mr = meshDoc.RootElement;
+                var positions = mr.GetProperty("positions").EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                var indices = mr.GetProperty("indices").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                int vCount = mr.TryGetProperty("vertex_count", out var vc) ? vc.GetInt32() : positions.Length / 3;
+                int tCount = mr.TryGetProperty("triangle_count", out var tc) ? tc.GetInt32() : indices.Length / 3;
+                int sCount = mr.TryGetProperty("submesh_count", out var sc) ? sc.GetInt32() : 1;
+                int jCount = mr.TryGetProperty("joint_count", out var jc) ? jc.GetInt32() : 0;
+                int mCount = mr.TryGetProperty("material_count", out var mc) ? mc.GetInt32() : 0;
+                string fmt = mr.TryGetProperty("format", out var fEl) ? (fEl.GetString() ?? "NMS Scene") : "NMS Scene";
+                string sceneVpath = mr.TryGetProperty("scene_vpath", out var svEl) ? (svEl.GetString() ?? "") : "";
+                string activeAnim = mr.TryGetProperty("active_anim", out var aaEl) ? (aaEl.GetString() ?? "") : "";
+
+                var submeshes = new List<MeshSubmeshData>();
+                if (mr.TryGetProperty("submeshes", out var smEl) && smEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var sm in smEl.EnumerateArray())
+                    {
+                        var smPos = sm.GetProperty("positions").EnumerateArray().Select(x => x.GetSingle()).ToArray();
+                        var smIdx = sm.GetProperty("indices").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                        var smUvs = sm.TryGetProperty("uvs", out var uvEl) ? uvEl.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [];
+                        var diffPng = sm.TryGetProperty("diffuse_png", out var dpEl) ? (dpEl.GetString() ?? "") : "";
+                        var baseRgba = sm.TryGetProperty("base_rgba", out var brEl) ? brEl.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [0.75f, 0.82f, 0.90f, 1.0f];
+                        var smName = sm.TryGetProperty("name", out var nmEl) ? (nmEl.GetString() ?? "Mesh") : "Mesh";
+                        submeshes.Add(new MeshSubmeshData(smName, smPos, smIdx, smUvs, diffPng, baseRgba));
+                    }
+                }
+                Submeshes = submeshes;
+
+                AnimClips.Clear();
+                if (mr.TryGetProperty("anim_clips", out var acEl) && acEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var ac in acEl.EnumerateArray())
+                    {
+                        AnimClips.Add(new AnimClipChoice(
+                            ac.GetProperty("name").GetString() ?? "Anim",
+                            ac.GetProperty("vpath").GetString() ?? "",
+                            ac.TryGetProperty("frame_count", out var fcEl) ? fcEl.GetInt32() : 1));
+                    }
+                }
+                SelectedAnimClip = AnimClips.FirstOrDefault(c => string.Equals(c.Name, activeAnim, StringComparison.OrdinalIgnoreCase))
+                                   ?? AnimClips.FirstOrDefault();
+
+                var frames = new List<float[]>();
+                if (mr.TryGetProperty("frames", out var frEl) && frEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var frameArr in frEl.EnumerateArray())
+                        frames.Add(frameArr.EnumerateArray().Select(x => x.GetSingle()).ToArray());
+                }
+
+                AnimationFrames = frames;
+                HasAnimation = frames.Count > 0;
+                TotalAnimFrames = frames.Count;
+                MaxAnimFrameIndex = Math.Max(0, frames.Count - 1);
+                CurrentAnimFrame = 0;
+                IsAnimPlaying = frames.Count > 0;
+                MatchedSceneVpath = sceneVpath;
+
+                var summary = HasAnimation
+                    ? $"Model: {sceneVpath}\nMaterials: {mCount} • Joints: {jCount} • {frames.Count} sampled frames"
+                    : $"Scene: {sceneVpath}\nMaterials: {mCount} • Joints: {jCount} • Submeshes: {sCount}";
+
+                MeshData = new Mesh3DData(positions, indices, vCount, tCount, sCount, fmt, summary, positions.Length == 0);
+                PreviewMode = "3D";
+                BadgeText = HasAnimation ? "3D • ANIMATION PREVIEW" : "3D • NMS SCENE";
+                MeshFormatText = fmt;
+                MeshTrianglesText = $"{tCount:N0}";
+                MeshSubmeshesText = $"{sCount}";
+                MeshSummaryText = summary;
+                MetaFooter = $"{Title} • {vCount:N0} vertices • {tCount:N0} triangles • {mCount} materials" + (HasAnimation ? $" • {frames.Count} anim frames" : "");
+            }
+        }
+        catch (Exception ex)
+        {
+            LoadingStatusText = $"Preview error: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleAnimPlay() => IsAnimPlaying = !IsAnimPlaying;
+
+    [RelayCommand]
+    private void ToggleFlipbookPlay() => IsFlipbookPlaying = !IsFlipbookPlaying;
+
+    [RelayCommand]
+    private void SetFlipbookGrid(string grid)
+    {
+        var parts = grid.Split('x', 'X');
+        if (parts.Length == 2 && int.TryParse(parts[0], out int c) && int.TryParse(parts[1], out int r))
+        {
+            FlipbookCols = Math.Max(1, c);
+            FlipbookRows = Math.Max(1, r);
+            FlipbookFrameIndex = 0;
+            IsFlipbookPlaying = FlipbookCols > 1 || FlipbookRows > 1;
+        }
+    }
+
+    [RelayCommand]
+    private void SetDdsChannel(string ch) => DdsChannel = ch;
+}

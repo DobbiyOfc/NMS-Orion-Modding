@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  
+  <rect width="500" height="500" fill="#000000" />
+
+  
+  <path id="externo-sup-esq" fill="#FFFFFF" d="M 110.4 371.4 A 185 185 0 0 1 371.4 110.4 L 347.1 138.3 A 148 148 0 0 0 138.3 347.1 Z" />
+
+  
+  <path id="externo-inf-dir" fill="#FFFFFF" d="M 389.6 128.6 A 185 185 0 0 1 128.6 389.6 L 152.9 361.7 A 148 148 0 0 0 361.7 152.9 Z" />
+
+  
+  <path id="interno-sup-dir" fill="#FFFFFF" d="M 170.7 152.1 A 126 126 0 0 1 347.9 329.3 L 319.2 306.0 A 89 89 0 0 0 194.0 180.8 Z" />
+
+  
+  <path id="interno-inf-esq" fill="#FFFFFF" d="M 329.3 347.9 A 126 126 0 0 1 152.1 170.7 L 180.8 194.0 A 89 89 0 0 0 306.0 319.2 Z" />
+</svg>

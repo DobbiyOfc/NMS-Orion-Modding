@@ -1,0 +1,63 @@
+<Window x:Class="OrionStudio.UI.Views.Dialogs.ExportAssetDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Export Organized Asset" Height="420" Width="520"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{StaticResource Brush.Base}" Foreground="{StaticResource Brush.TextMain}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Export Organized Files" FontSize="15" FontWeight="SemiBold" Foreground="#FFFFFF" />
+            <TextBlock x:Name="AssetPathText" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#38BDF8" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <!-- Destination Folder -->
+        <StackPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBlock Text="Destination Folder" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,5" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="OutputDirBox" Grid.Column="0" Background="#14161A" Foreground="#ECEEF2"
+                         BorderBrush="#2A303D" BorderThickness="1" Padding="8,6" FontFamily="{StaticResource Font.Code}" FontSize="11" />
+                <Button Grid.Column="2" Content="Browse..." Click="OnBrowseClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" />
+            </Grid>
+        </StackPanel>
+
+        <!-- Organization Mode -->
+        <StackPanel Grid.Row="2" Margin="0,0,0,12">
+            <TextBlock Text="Folder Organization" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,5" />
+            <ComboBox x:Name="OrgModeBox" SelectedIndex="0">
+                <ComboBoxItem Content="Organized by type (scenes / geometry / textures / animations)" Tag="organized" />
+                <ComboBoxItem Content="Keep original PCBANKS folder structure" Tag="pcbanks" />
+            </ComboBox>
+        </StackPanel>
+
+        <!-- Options -->
+        <Border Grid.Row="3" Background="#14161A" BorderBrush="#262932" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Include in export:" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,8" />
+                <CheckBox x:Name="ChkSubfolder" Content="Create subfolder named after the asset" IsChecked="True" Foreground="#ECEEF2" Margin="0,0,0,6" />
+                <CheckBox x:Name="ChkGeometry" Content="Scene &amp; Geometry (.SCENE.MBIN + .GEOMETRY.MBIN.PC)" IsChecked="True" Foreground="#ECEEF2" Margin="0,0,0,6" />
+                <CheckBox x:Name="ChkMaterials" Content="Materials &amp; Textures (.MATERIAL.MBIN + .DDS)" IsChecked="True" Foreground="#ECEEF2" Margin="0,0,0,6" />
+                <CheckBox x:Name="ChkAnimations" Content="Animations &amp; Entities (.ANIM.MBIN + .ENTITY.MBIN)" IsChecked="True" Foreground="#ECEEF2" Margin="0,0,0,6" />
+                <CheckBox x:Name="ChkDdsToPng" Content="Also convert .DDS textures to .PNG" IsChecked="True" Foreground="#38BDF8" Margin="0,0,0,6" />
+                <CheckBox x:Name="ChkToMxml" Content="Decompile .MBIN to editable .MXML" IsChecked="False" Foreground="#34D399" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Click="OnCancelClick" Style="{StaticResource OrionFlatButton}" Width="90" Margin="0,0,8,0" />
+            <Button Content="Export Now" Click="OnExportClick" Style="{StaticResource OrionFlatButton}" Width="125" Background="#1D4ED8" Foreground="#FFFFFF" />
+        </StackPanel>
+    </Grid>
+</Window>

@@ -1,0 +1,55 @@
+name: CI (Windows x64)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  native-and-sdk:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+      - name: Setup MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build Native C++ Runtime & SDK Compiler
+        run: .\build.bat
+
+      - name: Run Native Luau Tests
+        run: .\runtime\tests\orion_luau_tests.exe
+
+      - name: Run Python Toolchain Tests & Validate Release Packager
+        run: |
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
+          .\.venv\Scripts\python.exe toolchain\scripts\package_release.py
+
+  studio:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Orion Studio Unit Tests
+        run: dotnet test studio/OrionStudio.sln -c Release

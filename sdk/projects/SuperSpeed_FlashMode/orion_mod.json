@@ -1,0 +1,12 @@
+{
+  "id": "superspeed_flashmode",
+  "name": "SuperSpeed_FlashMode",
+  "version": "1.0.0",
+  "author": "Developer",
+  "api_version": "1.0",
+  "entry": "main",
+  "max_frame_budget_ms": 0.5,
+  "max_memory_mb": 32,
+  "permissions": [],
+  "codegen": ["main", "flash_sprint"]
+}

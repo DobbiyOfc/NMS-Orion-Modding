@@ -1,0 +1,6 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "orion": ".orion/orion.v1.d.luau"
+  }
+}

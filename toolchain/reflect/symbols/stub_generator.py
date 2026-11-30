@@ -1,0 +1,190 @@
+﻿"""IDE Autocomplete Stub Generator (`.pyi`) from Symbol Packs & Live Globals."""
+
+from __future__ import annotations
+
+import keyword
+from pathlib import Path
+from typing import Optional
+
+from toolchain.ui_tokens.config import ORION_ROOT
+from toolchain.reflect.symbols.pack_loader import SymbolPackLoader, SymbolRegistry
+
+DEFAULT_STUB_PATH = ORION_ROOT / "orion_core" / "python" / "api" / "_generated_stubs.pyi"
+DEFAULT_LUAU_STRUCTS_PATH = ORION_ROOT / "sdk" / "luau" / "types" / "orion.structs.d.luau"
+
+_TYPE_MAP: dict[str, str] = {
+    "f32": "float",
+    "f64": "float",
+    "i32": "int",
+    "u32": "int",
+    "i64": "int",
+    "u64": "int",
+    "bool": "bool",
+    "ptr": "int",
+    "void": "bool",
+}
+
+
+def generate_pyi_stubs(
+    registry: Optional[SymbolRegistry] = None,
+    out_path: Path = DEFAULT_STUB_PATH,
+) -> Path:
+    """Emit typed `.pyi` stubs for `game.globals.*` and categorized `DomainProxy` interfaces."""
+    reg = registry if registry is not None else SymbolPackLoader().load_registry()
+    lines: list[str] = [
+        '"""Auto-generated IDE autocomplete stubs for OrionCore Symbol Packs & Live Globals."""',
+        "",
+        "from typing import Any",
+        "",
+    ]
+
+    # 1. Live Globals Stubs
+    for alias in sorted(reg.globals_fields.keys()):
+        cls_name = f"_{alias.capitalize()}GlobalsStub"
+        lines.append(f"class {cls_name}:")
+        fields = reg.globals_fields[alias]
+        if not fields:
+            lines.append("    pass")
+        else:
+            for fname, fmeta in sorted(fields.items()):
+                ident = f"{fname}_" if (not fname.isidentifier() or keyword.iskeyword(fname)) else fname
+                py_t = _TYPE_MAP.get(fmeta.field_type.lower(), "Any")
+                lines.append(f"    {ident}: {py_t}")
+        lines.append("")
+
+    # 2. Categorized Domain Stubs
+    for dname, dspec in sorted(reg.domains.items()):
+        cls_name = f"_{dname.capitalize()}DomainStub"
+        lines.append(f"class {cls_name}:")
+        if not dspec.fields and not dspec.actions:
+            lines.append("    pass")
+        else:
+            for fname, fspec in sorted(dspec.fields.items()):
+                sfield = reg.get_struct_field(fspec.struct_name, fspec.field_name)
+                py_t = _TYPE_MAP.get(sfield.field_type.lower(), "Any") if sfield else "Any"
+                lines.append(f"    {fname}: {py_t}")
+            for aname, aspec in sorted(dspec.actions.items()):
+                sym = reg.get_function(aspec.function_name)
+                if sym:
+                    # Drop implicit `this` ptr if first arg is ptr
+                    arg_types = sym.args[1:] if (sym.args and sym.args[0] == "ptr") else sym.args
+                    params = ", ".join(
+                        f"arg{i}: {_TYPE_MAP.get(t.lower(), 'Any')}" for i, t in enumerate(arg_types)
+                    )
+                    ret_t = _TYPE_MAP.get(sym.return_type.lower(), "Any")
+                    sig = f"self, {params}" if params else "self"
+                    lines.append(f"    def {aname}({sig}) -> {ret_t}: ...")
+                else:
+                    lines.append(f"    def {aname}(self, *args: Any) -> Any: ...")
+        lines.append("")
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+_LUAU_METATYPE_MAP: dict[int, str] = {
+    0x01: "boolean",
+    0x02: "number",
+    0x06: "{ R: number, G: number, B: number, A: number }",
+    0x08: "string",
+    0x09: "string",
+    0x0A: "string",
+    0x0C: "string",
+    0x0D: "number",
+    0x0E: "number",
+    0x0F: "number",
+    0x10: "string",
+    0x11: "string",
+    0x12: "string",
+    0x13: "number",
+    0x14: "number",
+    0x15: "number",
+    0x16: "number",
+    0x17: "number",
+    0x18: "number",
+    0x19: "{ Seed: number, UseSeedValue: boolean }",
+    0x1B: "string",
+    0x1C: "string",
+    0x1D: "string",
+    0x1E: "string",
+    0x1F: "string",
+    0x20: "string",
+    0x21: "string",
+    0x22: "number",
+    0x23: "number",
+    0x24: "number",
+    0x25: "number",
+    0x26: "number",
+    0x27: "{ X: number, Y: number }",
+    0x28: "{ X: number, Y: number, Z: number }",
+    0x29: "{ X: number, Y: number, Z: number, W: number }",
+    0x2A: "{ X: number, Y: number }",
+    0x2B: "{ X: number, Y: number, Z: number, W: number }",
+    0x2C: "{ X: number, Y: number, Z: number, W: number }",
+    0x2D: "string",
+    0x2F: "{ R: number, G: number, B: number, A: number }",
+}
+
+
+def generate_luau_struct_types(
+    out_path: Path = DEFAULT_LUAU_STRUCTS_PATH,
+    max_classes: int = 3500,
+) -> Path:
+    """Emit `--!strict` Luau `export type` definitions from OrionMBIN's `SchemaRegistry`."""
+    from toolchain.mbin.schema_extractor import SchemaRegistry
+
+    reg = SchemaRegistry.load_or_extract()
+    lines: list[str] = [
+        "--!strict",
+        "-- Auto-generated by OrionReflect StubGenerator from NMS.exe SchemaRegistry.",
+        "-- Provides typed struct definitions for OrionMBIN / Luau scripts.",
+        "",
+    ]
+
+    valid_names = set(reg.by_name.keys())
+    emitted = 0
+    for cls_name in sorted(reg.by_name.keys()):
+        if emitted >= max_classes:
+            break
+        schema = reg.by_name[cls_name]
+        lines.append(f"export type {cls_name} = {{")
+        seen_fields: set[str] = set()
+        for m in schema.members:
+            fname = m.name
+            if not fname or not fname.isidentifier() or fname in seen_fields:
+                continue
+            seen_fields.add(fname)
+            if m.mtype == 0x0B and m.enum_values:
+                luau_t = "string | number"
+            elif m.mtype in (0x03, 0x04, 0x05) and m.class_name and m.class_name in valid_names:
+                luau_t = m.class_name if m.mtype == 0x03 else f"{m.class_name}?"
+            elif m.mtype in (0x07, 0x1A, 0x2E):
+                if m.inner_type in (0x03, 0x04, 0x05) and m.class_name and m.class_name in valid_names:
+                    inner_t = m.class_name
+                else:
+                    inner_t = _LUAU_METATYPE_MAP.get(m.inner_type, "any")
+                luau_t = f"{{ {inner_t} }}"
+            else:
+                luau_t = _LUAU_METATYPE_MAP.get(m.mtype, "any")
+            lines.append(f"    {fname}: {luau_t},")
+        lines.append("}")
+        lines.append("")
+        emitted += 1
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out_path
+
+
+if __name__ == "__main__":
+    p = generate_pyi_stubs()
+    print(f"[StubGenerator] Generated: {p}")
+    try:
+        lp = generate_luau_struct_types()
+        print(f"[StubGenerator] Generated Luau structs: {lp}")
+    except Exception as exc:
+        print(f"[StubGenerator] Skipped Luau structs: {exc}")
+

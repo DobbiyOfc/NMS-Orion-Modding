@@ -1,0 +1,581 @@
+<UserControl x:Class="OrionStudio.UI.Views.BackstageView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#181A1F">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="210" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Navigation Rail -->
+        <Border Grid.Column="0" Background="{StaticResource Brush.Sidebar}" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="False" Margin="6,24,6,16">
+                <Image DockPanel.Dock="Top" Source="pack://application:,,,/OrionStudio;component/Assets/IconNObg.png" Width="62" Height="62" Margin="0,0,0,28" RenderOptions.BitmapScalingMode="HighQuality" />
+
+                <Button DockPanel.Dock="Top" Command="{Binding SelectPageCommand}" CommandParameter="Welcome" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="0,10">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource Brush.BrandRed}"
+                                Visibility="{Binding IsWelcomePage, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
+                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/nav-welcome.png" Width="16" Height="16" Margin="0,0,12,0" />
+                            <TextBlock Text="Welcome" FontSize="13" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button DockPanel.Dock="Top" Command="{Binding RequestAssetBrowserCommand}" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="0,10">
+                    <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
+                        <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/nav-modmanager.png" Width="16" Height="16" Margin="0,0,12,0" />
+                        <TextBlock Text="Asset Browser" FontSize="13" />
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Top" Command="{Binding SelectPageCommand}" CommandParameter="Plugins" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="0,10">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource Brush.BrandRed}"
+                                Visibility="{Binding IsPluginsPage, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
+                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/nav-plugins.png" Width="16" Height="16" Margin="0,0,12,0" />
+                            <TextBlock Text="Plugins" FontSize="13" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button DockPanel.Dock="Top" Command="{Binding SelectPageCommand}" CommandParameter="Mcp" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="0,10">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource Brush.BrandRed}"
+                                Visibility="{Binding IsMcpPage, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
+                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-hotreload.png" Width="16" Height="16" Margin="0,0,12,0" />
+                            <TextBlock Text="MCP Server" FontSize="13" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button DockPanel.Dock="Top" Command="{Binding SelectPageCommand}" CommandParameter="Settings" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="0,10">
+                    <Grid>
+                        <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource Brush.BrandRed}"
+                                Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Orientation="Horizontal" Margin="18,0,0,0">
+                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/nav-settings.png" Width="16" Height="16" Margin="0,0,12,0" />
+                            <TextBlock Text="Settings" FontSize="13" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+
+                <TextBlock DockPanel.Dock="Bottom" Text="v5.0.0" Foreground="{StaticResource Brush.BrandRed}" FontFamily="{StaticResource Font.Code}" FontSize="11" Margin="18,8,0,0" />
+                <Button DockPanel.Dock="Bottom" Command="{Binding RequestContinueCommand}" Style="{StaticResource OrionToolButton}" HorizontalContentAlignment="Stretch" Padding="18,8">
+                    <DockPanel>
+                        <TextBlock Text="→" DockPanel.Dock="Right" FontSize="15" />
+                        <TextBlock Text="Continue to editor" FontSize="12" />
+                    </DockPanel>
+                </Button>
+            </DockPanel>
+        </Border>
+
+        <!-- Page 1: Welcome -->
+        <ScrollViewer Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
+                      Visibility="{Binding IsWelcomePage, Converter={StaticResource BoolToVis}}" Padding="56,34">
+            <StackPanel MaxWidth="980">
+                <StackPanel HorizontalAlignment="Center" Margin="0,0,0,36">
+                    <TextBlock Text="NMS Orion Studio" FontSize="28" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+                    <TextBlock Text="No Man's Sky Modding IDE • Luau, Python, Lua &amp; 3D/Anim Pipeline" Foreground="#777D8A" FontFamily="{StaticResource Font.Code}" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                </StackPanel>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="1*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Recent Projects" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,14" />
+                        <Border Background="#1D1F25" BorderBrush="#282B33" BorderThickness="1" CornerRadius="2" Padding="18"
+                                Visibility="{Binding HasNoRecentProjects, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="No recent projects yet. Click 'Create new project' or 'Open existing project' to get started."
+                                       Foreground="{StaticResource Brush.TextMuted}" FontSize="12" TextWrapping="Wrap" />
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding RecentProjects}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,12,10" Padding="8" Background="#1D1F25" BorderBrush="#282B33" BorderThickness="1" CornerRadius="2">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="42" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Width="38" Height="38" Background="{Binding AccentColorHex}" CornerRadius="2" Cursor="Hand"
+                                                    MouseLeftButtonUp="OnRecentCardClick">
+                                                <Image Source="pack://application:,,,/OrionStudio;component/Assets/IconNObg.png" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="OnRecentCardClick">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding RootDirectory}" Foreground="{StaticResource Brush.TextMuted}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding FormattedDate}" Foreground="{StaticResource Brush.TextDim}" FontSize="10" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="✕" Command="{Binding DataContext.RemoveRecentProjectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Background="Transparent" BorderThickness="0" Foreground="#D9383A" VerticalAlignment="Top" Cursor="Hand" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Margin="0,26,0,0">
+                        <Button Command="{Binding RequestNewProjectCommand}" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <TextBlock Text="+" DockPanel.Dock="Right" FontSize="20" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Create new project" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Scaffold a new Orion mod" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Click="OnOpenExistingClick" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <Image DockPanel.Dock="Right" Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-yellow.png" Width="20" Height="20" />
+                                <StackPanel>
+                                    <TextBlock Text="Open existing project" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Load .orionproj or orion_mod.json" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Click="OnImportModFolderClick" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <Image DockPanel.Dock="Right" Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-source.png" Width="20" Height="20" />
+                                <StackPanel>
+                                    <TextBlock Text="Import existing mod folder" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Auto-detect AMUMSS (.lua), NMS.py (.py), or Orion (.luau)" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Command="{Binding RequestConverterCommand}" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <Image DockPanel.Dock="Right" Source="pack://application:,,,/OrionStudio;component/Assets/Icons/file-3d-convert.png" Width="20" Height="20" />
+                                <StackPanel>
+                                    <TextBlock Text="3D &amp; Anim → NMS Converter" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Convert GLB/FBX + PBR to NMS 1:1" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                        <Button Command="{Binding RequestContinueCommand}" Style="{StaticResource OrionFlatButton}" Padding="14" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <TextBlock Text="→" DockPanel.Dock="Right" FontSize="18" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Text="Continue to editor" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Open clean Orion Studio workspace" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Page 2: Modular Plugins Manager (Essenciais + Comunidade) -->
+        <Grid Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
+              Visibility="{Binding IsPluginsPage, Converter={StaticResource BoolToVis}}" Margin="48,28">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                <Border DockPanel.Dock="Right" Background="#13251B" BorderBrush="#1F4A31" BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
+                    <TextBlock FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#4ADE80">
+                        <Run Text="Mod Backend: " /><Run Text="{Binding ActiveModBackendLabel, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                </Border>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Plugins" FontSize="20" VerticalAlignment="Center" />
+                    <Border Width="1" Height="24" Background="{StaticResource Brush.BorderStrong}" Margin="20,0" />
+                    <Button Style="{StaticResource OrionFlatButton}" Padding="12,6" Command="{Binding SelectPageCommand}" CommandParameter="Plugins" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-refresh.png" Width="15" Height="15" Margin="0,0,8,0" />
+                            <TextBlock Text="Refresh Plugins" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="⬇ Download wav2wem" Command="{Binding DownloadWav2WemCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" ToolTip="Download and configure wav2wem audio encoder from GitHub" />
+                    <Button Content="⬆ Check GitHub Updates" Command="{Binding CheckCommunityUpdatesCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button Content="+ Import Plugin (orion_plugin.json)" Click="OnImportCustomPluginClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" />
+                    <Button Content="✨ Create Plugin Template" Click="OnCreateCustomPluginTemplateClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Category Switcher: Essential Plugins | Non-Essential Plugins -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                <Button Content="Essential Plugins" Command="{Binding SelectPluginTabCommand}" CommandParameter="0" Padding="14,6" FontSize="12" FontWeight="SemiBold" Margin="0,0,6,0" Cursor="Hand">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEssentialPluginsTab}" Value="True">
+                                    <Setter Property="Background" Value="#2563EB" />
+                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Non-Essential Plugins" Command="{Binding SelectPluginTabCommand}" CommandParameter="1" Padding="14,6" FontSize="12" FontWeight="SemiBold" Cursor="Hand">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCommunityPluginsTab}" Value="True">
+                                    <Setter Property="Background" Value="#2563EB" />
+                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+
+            <Grid Grid.Row="2">
+                <ListBox ItemsSource="{Binding EssentialPlugins}" SelectedItem="{Binding SelectedPlugin}"
+                         Visibility="{Binding IsEssentialPluginsTab, Converter={StaticResource BoolToVis}}"
+                         Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1"
+                         HorizontalContentAlignment="Stretch">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="RowBd" Background="#14161A" BorderBrush="#242730" BorderThickness="0,0,0,1" Padding="18,12">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="RowBd" Property="Background" Value="#1D1F25" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="RowBd" Property="Background" Value="#47121D" />
+                                                <Setter TargetName="RowBd" Property="BorderBrush" Value="#721D2F" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="120" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CapabilityBadge}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#38BDF8" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                    <TextBlock FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#7A808D" Margin="0,4,0,0">
+                                        <Run Text="v" /><Run Text="{Binding Version, Mode=OneWay}" /><Run Text=" • " /><Run Text="{Binding StateLabel, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Image Grid.Column="1" Source="{Binding StatusIconUri}" Width="26" Height="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <Border Background="#13251B" BorderBrush="#1F4A31" BorderThickness="1" CornerRadius="4" Padding="6,3" Margin="0,0,0,5" HorizontalAlignment="Stretch">
+                                        <TextBlock Text="Built-in Core" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#4ADE80" HorizontalAlignment="Center" />
+                                    </Border>
+                                    <Button Content="Open Folder" Click="OnOpenPluginFolderClick"
+                                            Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="10.5"
+                                            IsEnabled="{Binding IsInstalled}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <ListBox ItemsSource="{Binding CommunityPlugins}" SelectedItem="{Binding SelectedPlugin}"
+                         Visibility="{Binding IsCommunityPluginsTab, Converter={StaticResource BoolToVis}}"
+                         Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1"
+                         HorizontalContentAlignment="Stretch">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="RowBd" Background="#14161A" BorderBrush="#242730" BorderThickness="0,0,0,1" Padding="18,12">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="RowBd" Property="Background" Value="#1D1F25" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="RowBd" Property="Background" Value="#47121D" />
+                                                <Setter TargetName="RowBd" Property="BorderBrush" Value="#721D2F" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="130" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="#1C1917" BorderBrush="#44403C" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CapabilityBadge}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#FBBF24" />
+                                        </Border>
+                                        <Border Background="#2A1215" BorderBrush="#7F1D1D" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Unofficial Connection" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#FCA5A5" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                    <TextBlock FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#7A808D" Margin="0,4,0,0">
+                                        <Run Text="{Binding Author, Mode=OneWay}" /><Run Text=" • " /><Run Text="{Binding StateLabel, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                                <Image Grid.Column="1" Source="{Binding StatusIconUri}" Width="26" Height="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <Button Content="Install / Setup..." Click="OnInstallCommunityPluginClick"
+                                            Style="{StaticResource OrionPrimaryButton}" Padding="6,2" FontSize="10.5" Margin="0,0,0,3" />
+                                    <Button Content="{Binding UpdateButtonLabel}" Command="{Binding DataContext.UpdateCommunityPluginCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="10.5" Margin="0,0,0,3"
+                                            IsEnabled="{Binding IsInstalled}" />
+                                    <Button Content="{Binding ToggleLabel}" Command="{Binding DataContext.TogglePluginEnabledCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="10.5" Margin="0,0,0,3"
+                                            IsEnabled="{Binding IsInstalled}" />
+                                    <Button Content="Open Folder" Click="OnOpenPluginFolderClick"
+                                            Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="10.5"
+                                            IsEnabled="{Binding IsInstalled}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Grid>
+
+        <!-- Page 3: Settings & SaveGuard -->
+        <ScrollViewer Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
+                      Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" Padding="48,28">
+            <StackPanel MaxWidth="880">
+                <TextBlock Text="Settings" FontSize="20" Margin="0,0,0,18" />
+
+                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16" Margin="0,0,0,16">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SdkModeBadge}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#60A5FA" VerticalAlignment="Center" />
+                            <TextBlock Text="GAME PATHS, SDK INTEGRATION &amp; RUNTIME AUTO-LOADER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="No Man's Sky Directory" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding NmsGameDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Optional Orion SDK Folder (leave blank for Standalone)" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding OrionSdkRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox Content="Enable SDK integration when the SDK folder is available"
+                                  IsChecked="{Binding UseSdkIntegration}" Foreground="#D4D8E0" Margin="0,0,0,12" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Auto-Detect NMS" Command="{Binding AutoDetectNmsCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" />
+                                <Button Content="Edit Offsets" Command="{Binding EditOffsetsCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" ToolTip="Open orion_offsets.ini from MODS or SDK" />
+                                <Button Content="Sync &amp; Rebuild DLL" Command="{Binding RebuildRuntimeDllCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" ToolTip="Sync MODS/orion_offsets.ini and rebuild OrionCore.dll for new mods" />
+                                <Button Content="Save &amp; Apply Settings" Command="{Binding SaveSettingsCommand}" Style="{StaticResource OrionPrimaryButton}" Margin="0,0,8,0" />
+                                <Button Content="Install Auto-Loader (winmm.dll)" Command="{Binding InstallAutoLoaderCommand}" Style="{StaticResource OrionFlatButton}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding StatusMessage}" Foreground="#4ADE80" VerticalAlignment="Center" FontFamily="{StaticResource Font.Code}" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="CODE EDITOR (VS CODE / ROBLOX STUDIO)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,12" />
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="110" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding EditorThemes}" SelectedItem="{Binding EditorTheme, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Font Family" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding EditorFontFamilies}" SelectedItem="{Binding EditorFontFamily, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="Tab Size" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding EditorTabSizes}" SelectedItem="{Binding EditorTabSize, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Left" Text="Font Size" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding EditorFontSize, StringFormat={}{0} px}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" Width="46" TextAlignment="Right" />
+                            <Slider Minimum="10" Maximum="24" Value="{Binding EditorFontSize, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1" />
+                        </DockPanel>
+                        <WrapPanel Margin="0,0,0,10">
+                            <CheckBox Content="IntelliSense / Autocomplete (. &amp; Ctrl+Space)" IsChecked="{Binding EnableAutocomplete}" Foreground="#D4D8E0" Margin="0,0,18,6" />
+                            <CheckBox Content="Auto-Close Brackets &amp; Quotes" IsChecked="{Binding EnableAutoCloseBrackets}" Foreground="#D4D8E0" Margin="0,0,18,6" />
+                            <CheckBox Content="Show Line Numbers" IsChecked="{Binding ShowLineNumbers}" Foreground="#D4D8E0" Margin="0,0,18,6" />
+                            <CheckBox Content="Highlight Current Line" IsChecked="{Binding HighlightCurrentLine}" Foreground="#D4D8E0" Margin="0,0,18,6" />
+                            <CheckBox Content="Word Wrap" IsChecked="{Binding WordWrap}" Foreground="#D4D8E0" Margin="0,0,18,6" />
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Save &amp; Apply Editor Settings" Command="{Binding SaveSettingsCommand}" Style="{StaticResource OrionPrimaryButton}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="+ Create Backup Snapshot" Command="{Binding CreateSaveBackupCommand}" Style="{StaticResource OrionPrimaryButton}" />
+                            <StackPanel>
+                                <TextBlock Text="SAVEGUARD BACKUPS (%APPDATA%\HelloGames\NMS)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" />
+                                <TextBlock Text="Automatic pre-restore safety snapshot enabled." FontSize="11" Foreground="{StaticResource Brush.TextDim}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding SaveBackups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#111317" BorderBrush="#262932" BorderThickness="1" Padding="10,8" Margin="0,0,0,6">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Restore" Command="{Binding DataContext.RestoreSaveBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Foreground="#4ADE80" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding BackupId}" FontFamily="{StaticResource Font.Code}" FontSize="12" />
+                                                <TextBlock Text="{Binding SizeFormatted}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Page 4: MCP Server & AI Integration (Clean Minimalist Layout) -->
+        <ScrollViewer Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
+                      Visibility="{Binding IsMcpPage, Converter={StaticResource BoolToVis}}" Padding="48,28">
+            <StackPanel MaxWidth="920">
+                <DockPanel Margin="0,0,0,12">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Test Handshake" Command="{Binding TestMcpServerCommand}" Style="{StaticResource OrionPrimaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Save Policy" Command="{Binding SaveMcpConfigCommand}" Style="{StaticResource OrionFlatButton}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="MCP Server" FontSize="20" />
+                        <TextBlock Text="1. Save orion_mcp.json   •   2. Select AI client &amp; Copy/Write JSON   •   3. Click Test Handshake"
+                                   FontSize="11.5" Foreground="{StaticResource Brush.TextMuted}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </DockPanel>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="1.25*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left Column: Policy & Compact Tools List -->
+                    <StackPanel Grid.Column="0">
+                        <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="SERVER POLICY" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,10" />
+                                <TextBlock Text="Server Name" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding McpServerName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Target Project Folder" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding McpTargetProjectDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" Margin="0,0,0,10" />
+
+                                <CheckBox Content="Read-Only Mode (block builds &amp; writes)" IsChecked="{Binding McpReadOnly}" Foreground="#D4D8E0" Margin="0,0,0,6" />
+                                <CheckBox Content="Allow Live NMS Runtime IPC" IsChecked="{Binding McpAllowLiveIpc}" Foreground="#D4D8E0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="14">
+                            <StackPanel>
+                                <TextBlock Text="ENABLED SDK TOOLS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding McpTools}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Category}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#7A808D" VerticalAlignment="Center" />
+                                                <CheckBox IsChecked="{Binding IsEnabled}" Content="{Binding Id}" Foreground="#D8DCE6" FontFamily="{StaticResource Font.Code}" FontSize="11.5" ToolTip="{Binding Description}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Right Column: Client Config Generator & Diagnostics -->
+                    <StackPanel Grid.Column="2">
+                        <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="14" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="Copy JSON" Click="OnCopyMcpJsonClick" Style="{StaticResource OrionFlatButton}" Margin="0,0,6,0" Padding="8,3" FontSize="11" />
+                                        <Button Content="Auto-Write" Command="{Binding WriteMcpClientConfigCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="10,3" FontSize="11" />
+                                    </StackPanel>
+                                    <TextBlock Text="CLIENT CONFIG" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+                                </DockPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <Button Content="Antigravity" Command="{Binding SelectMcpClientCommand}" CommandParameter="antigravity" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Content="Claude" Command="{Binding SelectMcpClientCommand}" CommandParameter="claude" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Content="Cursor" Command="{Binding SelectMcpClientCommand}" CommandParameter="cursor" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Content="VS Code" Command="{Binding SelectMcpClientCommand}" CommandParameter="vscode" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Content="JSON" Command="{Binding SelectMcpClientCommand}" CommandParameter="generic" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" />
+                                </StackPanel>
+
+                                <TextBlock Text="{Binding McpClientConfigPath}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#6B7280" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" />
+
+                                <TextBox Text="{Binding McpGeneratedJson, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                         TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Height="185" Background="#0F1116" Foreground="#A7F3D0" BorderBrush="#262932" BorderThickness="1"
+                                         FontFamily="{StaticResource Font.Code}" FontSize="11" Padding="8" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="STATUS" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" DockPanel.Dock="Left" />
+                                    <TextBlock Text="{Binding McpStatusMessage}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#4ADE80" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBox Text="{Binding McpTestOutput, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Height="96" Background="#0F1116" Foreground="#CBD5E1" BorderBrush="#262932" BorderThickness="1"
+                                         FontFamily="{StaticResource Font.Code}" FontSize="10.5" Padding="8" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,6 @@
+# Orion SDK & Offline Toolchain Python Dependencies
+# Install with: pip install -r requirements.txt
+pefile>=2024.8.26
+iced-x86>=1.22.0
+zstandard>=0.24.0
+pillow>=10.0.0

@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Subtle Orion Obsidian-Slate Palette -->
+    <Color x:Key="Color.Chrome">#101215</Color>
+    <Color x:Key="Color.Sidebar">#14161A</Color>
+    <Color x:Key="Color.Panel">#17191E</Color>
+    <Color x:Key="Color.Base">#1B1D22</Color>
+    <Color x:Key="Color.Surface">#22252B</Color>
+    <Color x:Key="Color.Hover">#2A2E36</Color>
+    <Color x:Key="Color.BorderSubtle">#272A32</Color>
+    <Color x:Key="Color.BorderStrong">#353944</Color>
+    <Color x:Key="Color.BrandRed">#D9383A</Color>
+    <Color x:Key="Color.CrimsonRow">#47121D</Color>
+    <Color x:Key="Color.PrimaryBlue">#2563EB</Color>
+    <Color x:Key="Color.TextMain">#ECEEF2</Color>
+    <Color x:Key="Color.TextMuted">#8B919E</Color>
+    <Color x:Key="Color.TextDim">#636875</Color>
+
+    <SolidColorBrush x:Key="Brush.Chrome" Color="{StaticResource Color.Chrome}" />
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="{StaticResource Color.Sidebar}" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
+    <SolidColorBrush x:Key="Brush.Base" Color="{StaticResource Color.Base}" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="{StaticResource Color.Surface}" />
+    <SolidColorBrush x:Key="Brush.Hover" Color="{StaticResource Color.Hover}" />
+    <SolidColorBrush x:Key="Brush.BorderSubtle" Color="{StaticResource Color.BorderSubtle}" />
+    <SolidColorBrush x:Key="Brush.BorderStrong" Color="{StaticResource Color.BorderStrong}" />
+    <SolidColorBrush x:Key="Brush.BrandRed" Color="{StaticResource Color.BrandRed}" />
+    <SolidColorBrush x:Key="Brush.CrimsonRow" Color="{StaticResource Color.CrimsonRow}" />
+    <SolidColorBrush x:Key="Brush.PrimaryBlue" Color="{StaticResource Color.PrimaryBlue}" />
+    <SolidColorBrush x:Key="Brush.TextMain" Color="{StaticResource Color.TextMain}" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="{StaticResource Color.TextMuted}" />
+    <SolidColorBrush x:Key="Brush.TextDim" Color="{StaticResource Color.TextDim}" />
+
+    <FontFamily x:Key="Font.UI">Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="Font.Code">Cascadia Code, Consolas, monospace</FontFamily>
+</ResourceDictionary>

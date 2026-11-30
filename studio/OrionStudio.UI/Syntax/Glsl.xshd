@@ -1,0 +1,15 @@
+<SyntaxDefinition name="Glsl" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
+    <Color name="Comment" foreground="#6A9955" fontStyle="italic" />
+    <Color name="Preprocessor" foreground="#C586C0" />
+    <Color name="Keyword" foreground="#569CD6" fontWeight="bold" />
+    <Color name="Type" foreground="#4EC9B0" />
+    <Color name="Number" foreground="#B5CEA8" />
+    <RuleSet>
+        <Span color="Preprocessor" begin="#" />
+        <Span color="Comment" begin="//" />
+        <Span color="Comment" begin="/\*" end="\*/" multiline="true" />
+        <Keywords color="Keyword"><Word>layout</Word><Word>location</Word><Word>binding</Word><Word>uniform</Word><Word>in</Word><Word>out</Word><Word>void</Word><Word>return</Word><Word>if</Word><Word>else</Word><Word>for</Word></Keywords>
+        <Keywords color="Type"><Word>vec2</Word><Word>vec3</Word><Word>vec4</Word><Word>mat4</Word><Word>float</Word><Word>int</Word><Word>sampler2D</Word></Keywords>
+        <Rule color="Number">\b\d+(\.\d+)?\b</Rule>
+    </RuleSet>
+</SyntaxDefinition>

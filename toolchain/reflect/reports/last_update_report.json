@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-11-27T04:47:54",
+  "build_id": "build_6B06F3B5",
+  "pe_timestamp": "0x6B06F3B5",
+  "image_size": "0x781F000",
+  "text_hash": "0xF5EFAE58C818E94C",
+  "compatibility_pct": 100.0,
+  "domains": {
+    "Player State": "VERIFIED",
+    "Environment State": "VERIFIED",
+    "Universe Address": "VERIFIED",
+    "UI Tracker": "VERIFIED",
+    "World Interact Hook": "VERIFIED",
+    "Ship Ownership Hook": "VERIFIED"
+  },
+  "symbols_resolved": 10,
+  "symbols_unresolved": [],
+  "offsets_derived": 16,
+  "invariants_passed": true,
+  "invariant_violations": [],
+  "hooks_disabled_safely": [],
+  "historical_diff": {
+    "old_timestamp": "0x6B06F3B5",
+    "new_timestamp": "0x6B06F3B5",
+    "rvas_unchanged": 10,
+    "rva_changes": {},
+    "offset_changes": {}
+  }
+}

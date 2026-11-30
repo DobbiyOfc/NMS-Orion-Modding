@@ -1,0 +1,2272 @@
+{
+  "total_textures": 9786,
+  "buckets": {
+    "textures/ui/frontend/icons": {
+      "count": 7313,
+      "samples": [
+        "textures/ui/frontend/icons/aliance/alliancecircle.dds",
+        "textures/ui/frontend/icons/aliance/allianceimage.dds",
+        "textures/ui/frontend/icons/aliance/background.dds",
+        "textures/ui/frontend/icons/aliance/banner.bg.dds",
+        "textures/ui/frontend/icons/aliance/banner.primary.dds",
+        "textures/ui/frontend/icons/aliance/banner.secondary.dds",
+        "textures/ui/frontend/icons/aliance/boardercolour.dds",
+        "textures/ui/frontend/icons/aliance/constat.activity.dds",
+        "textures/ui/frontend/icons/aliance/constat.members.dds",
+        "textures/ui/frontend/icons/aliance/constat.score.dds",
+        "textures/ui/frontend/icons/aliance/header.dds",
+        "textures/ui/frontend/icons/aliance/icon.alliance.dds"
+      ]
+    },
+    "textures/ui/hud/icons": {
+      "count": 714,
+      "samples": [
+        "textures/ui/hud/icons/buildings/arrowlarge.dds",
+        "textures/ui/hud/icons/buildings/arrowsmall.dds",
+        "textures/ui/hud/icons/buildings/battle.dds",
+        "textures/ui/hud/icons/buildings/bounty.dds",
+        "textures/ui/hud/icons/buildings/bounty1.dds",
+        "textures/ui/hud/icons/buildings/bounty2.dds",
+        "textures/ui/hud/icons/buildings/bounty3.dds",
+        "textures/ui/hud/icons/buildings/building.abandoned.dds",
+        "textures/ui/hud/icons/buildings/building.anomalstation.dds",
+        "textures/ui/hud/icons/buildings/building.atlasstation.dds",
+        "textures/ui/hud/icons/buildings/building.base.dds",
+        "textures/ui/hud/icons/buildings/building.beacon.dds"
+      ]
+    },
+    "textures/ui/frontend/intextbuttons": {
+      "count": 576,
+      "samples": [
+        "textures/ui/frontend/intextbuttons/actions/action.back.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.binoculars.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.build.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.changeweapon.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.forward.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.galacticmap.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.grenade.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.interact.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.jump.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.left.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.melee.dds",
+        "textures/ui/frontend/intextbuttons/actions/action.pickup.dds"
+      ]
+    },
+    "textures/ui/frontend/components": {
+      "count": 383,
+      "samples": [
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_backward_1.dds",
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_backward_2.dds",
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_backward_3.dds",
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_forward_1.dds",
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_forward_2.dds",
+        "textures/ui/frontend/components/animated/animatedarrows/animatedarrows_forward_3.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_0.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_1.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_1_8.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_2.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_2_8.dds",
+        "textures/ui/frontend/components/animated/animatedwheel/animatedwheel_3.dds"
+      ]
+    },
+    "textures/ui/hud/menus": {
+      "count": 140,
+      "samples": [
+        "textures/ui/hud/menus/actionicon.charge.dds",
+        "textures/ui/hud/menus/actionicon.dds",
+        "textures/ui/hud/menus/actionicon.fuel.dds",
+        "textures/ui/hud/menus/actionicon.masks.dds",
+        "textures/ui/hud/menus/actionicon.mineral.dds",
+        "textures/ui/hud/menus/actionicon.repair.dds",
+        "textures/ui/hud/menus/actionicon.special.dds",
+        "textures/ui/hud/menus/actionicon.tech.dds",
+        "textures/ui/hud/menus/actionicon.tradeable.dds",
+        "textures/ui/hud/menus/arrows.dds",
+        "textures/ui/hud/menus/atlasbar.dds",
+        "textures/ui/hud/menus/atlasblur.dds"
+      ]
+    },
+    "textures/ui/hud/spaceship": {
+      "count": 94,
+      "samples": [
+        "textures/ui/hud/spaceship/aimpoint.dds",
+        "textures/ui/hud/spaceship/bg.dds",
+        "textures/ui/hud/spaceship/bgscreenbasic.dds",
+        "textures/ui/hud/spaceship/bgscreenspeed.dds",
+        "textures/ui/hud/spaceship/bgtile.dds",
+        "textures/ui/hud/spaceship/boosticon.dds",
+        "textures/ui/hud/spaceship/boosticon.off.dds",
+        "textures/ui/hud/spaceship/boosticon.on.dds",
+        "textures/ui/hud/spaceship/centerscreen.dds",
+        "textures/ui/hud/spaceship/fartarget.dds",
+        "textures/ui/hud/spaceship/footer.dds",
+        "textures/ui/hud/spaceship/gizmos.dds"
+      ]
+    },
+    "textures/ui/frontend/backgrounds": {
+      "count": 77,
+      "samples": [
+        "textures/ui/frontend/backgrounds/alliancebg.dds",
+        "textures/ui/frontend/backgrounds/backgradient.dds",
+        "textures/ui/frontend/backgrounds/background.dds",
+        "textures/ui/frontend/backgrounds/bgcircleelement.dds",
+        "textures/ui/frontend/backgrounds/builderbg.dds",
+        "textures/ui/frontend/backgrounds/dinogradient.dds",
+        "textures/ui/frontend/backgrounds/discoverybg.dds",
+        "textures/ui/frontend/backgrounds/expedbg_full.dds",
+        "textures/ui/frontend/backgrounds/expedbg_half.dds",
+        "textures/ui/frontend/backgrounds/expeditionbg.dds",
+        "textures/ui/frontend/backgrounds/expeditionbg_01.dds",
+        "textures/ui/frontend/backgrounds/expeditionpartbg.dds"
+      ]
+    },
+    "textures/ui/frontend/systeminfo": {
+      "count": 30,
+      "samples": [
+        "textures/ui/frontend/systeminfo/conflict.high.dds",
+        "textures/ui/frontend/systeminfo/conflict.low.dds",
+        "textures/ui/frontend/systeminfo/conflict.medium.dds",
+        "textures/ui/frontend/systeminfo/conflict.notinstalled.dds",
+        "textures/ui/frontend/systeminfo/conflict.pirate.dds",
+        "textures/ui/frontend/systeminfo/econglow.fusion.dds",
+        "textures/ui/frontend/systeminfo/econglow.hightech.dds",
+        "textures/ui/frontend/systeminfo/econglow.manufacturing.dds",
+        "textures/ui/frontend/systeminfo/econglow.mining.dds",
+        "textures/ui/frontend/systeminfo/econglow.powergeneration.dds",
+        "textures/ui/frontend/systeminfo/econglow.scientific.dds",
+        "textures/ui/frontend/systeminfo/econglow.trading.dds"
+      ]
+    },
+    "textures/ui/dev/ecap": {
+      "count": 28,
+      "samples": [
+        "textures/ui/dev/ecap/atmos1_pmback.dds",
+        "textures/ui/dev/ecap/atmos1_pmfront.dds",
+        "textures/ui/dev/ecap/chk_pmback.dds",
+        "textures/ui/dev/ecap/chk_pmfront.dds",
+        "textures/ui/dev/ecap/desert_pmback.dds",
+        "textures/ui/dev/ecap/desert_pmfront.dds",
+        "textures/ui/dev/ecap/frozen_day_pmback.dds",
+        "textures/ui/dev/ecap/frozen_day_pmfront.dds",
+        "textures/ui/dev/ecap/frozen_night_pmback.dds",
+        "textures/ui/dev/ecap/frozen_night_pmfront.dds",
+        "textures/ui/dev/ecap/green-evening_pmback.dds",
+        "textures/ui/dev/ecap/green-evening_pmfront.dds"
+      ]
+    },
+    "textures/ui/frontend/refresh": {
+      "count": 23,
+      "samples": [
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_available.dds",
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_available_2x.dds",
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_blank.dds",
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_blank_2x.dds",
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_uploaded.dds",
+        "textures/ui/frontend/refresh/pagediscovery/beenhere_uploaded_2x.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_moon.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_planet.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_system.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_system_2x.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_systemwp.dds",
+        "textures/ui/frontend/refresh/pagediscovery/dui_systemwp_2x.dds"
+      ]
+    },
+    "textures/ui/frontend/inputbuttons": {
+      "count": 18,
+      "samples": [
+        "textures/ui/frontend/inputbuttons/psbutton.o.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.r3.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.square.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.square.disabled.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.triangle.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.x.dds",
+        "textures/ui/frontend/inputbuttons/psbutton.x.disabled.dds",
+        "textures/ui/frontend/inputbuttons/steambutton.a.dds",
+        "textures/ui/frontend/inputbuttons/steambutton.b.dds",
+        "textures/ui/frontend/inputbuttons/steambutton.x.dds",
+        "textures/ui/frontend/inputbuttons/steambutton.y.dds",
+        "textures/ui/frontend/inputbuttons/xboxbutton.a.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairs": {
+      "count": 12,
+      "samples": [
+        "textures/ui/hud/crosshairs/boltcaster.crosshair.dds",
+        "textures/ui/hud/crosshairs/boltcaster.dds",
+        "textures/ui/hud/crosshairs/boltcaster.dot.dds",
+        "textures/ui/hud/crosshairs/boltcaster.hitmarker.dds",
+        "textures/ui/hud/crosshairs/boltcaster.target.dds",
+        "textures/ui/hud/crosshairs/boltcaster.targetsmall.dds",
+        "textures/ui/hud/crosshairs/boltcaster.white.dds",
+        "textures/ui/hud/crosshairs/buildmode_selection.dds",
+        "textures/ui/hud/crosshairs/largetarget.dds",
+        "textures/ui/hud/crosshairs/ship/outercrosshairlarge.dds",
+        "textures/ui/hud/crosshairs/ship/outercrosshairsmall.dds",
+        "textures/ui/hud/crosshairs/ship/shipcrosshairs.dds"
+      ]
+    },
+    "textures/ui/imgui/ai": {
+      "count": 9,
+      "samples": [
+        "textures/ui/imgui/ai/decorator_inverse.dds",
+        "textures/ui/imgui/ai/decorator_success.dds",
+        "textures/ui/imgui/ai/decorator_successwitch.dds",
+        "textures/ui/imgui/ai/decorator_switch.dds",
+        "textures/ui/imgui/ai/leaf_node.dds",
+        "textures/ui/imgui/ai/selector_concurrent.dds",
+        "textures/ui/imgui/ai/selector_priority.dds",
+        "textures/ui/imgui/ai/selector_sequence.dds",
+        "textures/ui/imgui/ai/selector_stochastic.dds"
+      ]
+    },
+    "textures/ui/frontend/crossplay": {
+      "count": 8,
+      "samples": [
+        "textures/ui/frontend/crossplay/platform.dds",
+        "textures/ui/frontend/crossplay/platform.generic.dds",
+        "textures/ui/frontend/crossplay/platform.generickbm.dds",
+        "textures/ui/frontend/crossplay/platform.gog.dds",
+        "textures/ui/frontend/crossplay/platform.nintendo.dds",
+        "textures/ui/frontend/crossplay/platform.ps.dds",
+        "textures/ui/frontend/crossplay/platform.steam.dds",
+        "textures/ui/frontend/crossplay/platform.xbox.dds"
+      ]
+    },
+    "textures/ui/frontend/missions": {
+      "count": 8,
+      "samples": [
+        "textures/ui/frontend/missions/missionfaction.builder.dds",
+        "textures/ui/frontend/missions/missionfaction.explorerguild.dds",
+        "textures/ui/frontend/missions/missionfaction.gek.dds",
+        "textures/ui/frontend/missions/missionfaction.korvax.dds",
+        "textures/ui/frontend/missions/missionfaction.none.dds",
+        "textures/ui/frontend/missions/missionfaction.tradeguild.dds",
+        "textures/ui/frontend/missions/missionfaction.vykeen.dds",
+        "textures/ui/frontend/missions/missionfaction.warriorguild.dds"
+      ]
+    },
+    "textures/ui/hud/spacemap": {
+      "count": 7,
+      "samples": [
+        "textures/ui/hud/spacemap/centerscreenframe.dds",
+        "textures/ui/hud/spacemap/dot.dds",
+        "textures/ui/hud/spacemap/enemyship.dds",
+        "textures/ui/hud/spacemap/line.dds",
+        "textures/ui/hud/spacemap/plane.dds",
+        "textures/ui/hud/spacemap/planeoutline.dds",
+        "textures/ui/hud/spacemap/playership.dds"
+      ]
+    },
+    "textures/ui/frontend/galacticmap": {
+      "count": 6,
+      "samples": [
+        "textures/ui/frontend/galacticmap/bar.dds",
+        "textures/ui/frontend/galacticmap/galacticmap.dds",
+        "textures/ui/frontend/galacticmap/minimap.dds",
+        "textures/ui/frontend/galacticmap/minimapmarker.dds",
+        "textures/ui/frontend/galacticmap/systemcelestial.dds",
+        "textures/ui/frontend/galacticmap/visitedsystems.dds"
+      ]
+    },
+    "textures/ui/hud/lines": {
+      "count": 6,
+      "samples": [
+        "textures/ui/hud/lines/linecornerglow.dds",
+        "textures/ui/hud/lines/linecornersolid.dds",
+        "textures/ui/hud/lines/lineglow.dds",
+        "textures/ui/hud/lines/linesolid.dds",
+        "textures/ui/hud/lines/linevertglow.dds",
+        "textures/ui/hud/lines/linevertsolid.dds"
+      ]
+    },
+    "textures/ui/frontend/legal": {
+      "count": 3,
+      "samples": [
+        "textures/ui/frontend/legal/havoklogo.dds",
+        "textures/ui/frontend/legal/oodle_logo.dds",
+        "textures/ui/frontend/legal/theforge_logo.dds"
+      ]
+    },
+    "textures/ui": {
+      "count": 2,
+      "samples": [
+        "textures/ui/pbrmapback.dds",
+        "textures/ui/pbrmapfront.dds"
+      ]
+    },
+    "textures/ui/fonts/arrowleft.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/arrowleft.dds"
+      ]
+    },
+    "textures/ui/fonts/arrowright.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/arrowright.dds"
+      ]
+    },
+    "textures/ui/fonts/build.build.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.build.dds"
+      ]
+    },
+    "textures/ui/fonts/build.delete.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.delete.dds"
+      ]
+    },
+    "textures/ui/fonts/build.duplicate.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.duplicate.dds"
+      ]
+    },
+    "textures/ui/fonts/build.flipvertical.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.flipvertical.dds"
+      ]
+    },
+    "textures/ui/fonts/build.mirror.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.mirror.dds"
+      ]
+    },
+    "textures/ui/fonts/build.move.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.move.dds"
+      ]
+    },
+    "textures/ui/fonts/build.rotate.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.rotate.dds"
+      ]
+    },
+    "textures/ui/fonts/build.scale.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/build.scale.dds"
+      ]
+    },
+    "textures/ui/fonts/bulletpoint.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/bulletpoint.dds"
+      ]
+    },
+    "textures/ui/fonts/bulletpointunselected.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/bulletpointunselected.dds"
+      ]
+    },
+    "textures/ui/fonts/clock.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/clock.dds"
+      ]
+    },
+    "textures/ui/fonts/danger.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/danger.dds"
+      ]
+    },
+    "textures/ui/fonts/diamondbullet.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/diamondbullet.dds"
+      ]
+    },
+    "textures/ui/fonts/difficulty.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/difficulty.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.buried.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.buried.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.buriedfossil.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.buriedfossil.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.fauna.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.fauna.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.flora.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.flora.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.mineral.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.mineral.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.terrain.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.terrain.dds"
+      ]
+    },
+    "textures/ui/fonts/discotype.waypoint.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/discotype.waypoint.dds"
+      ]
+    },
+    "textures/ui/fonts/exclamation.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/exclamation.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.combat.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.combat.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.deepspace.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.deepspace.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.default.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.default.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.explore.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.explore.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.mining.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.mining.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.pirate.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.pirate.dds"
+      ]
+    },
+    "textures/ui/fonts/frigatetype.trade.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/frigatetype.trade.dds"
+      ]
+    },
+    "textures/ui/fonts/grid.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/grid.dds"
+      ]
+    },
+    "textures/ui/fonts/horizontal.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/horizontal.dds"
+      ]
+    },
+    "textures/ui/fonts/inv.cargo.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inv.cargo.dds"
+      ]
+    },
+    "textures/ui/fonts/inv.general.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inv.general.dds"
+      ]
+    },
+    "textures/ui/fonts/inv.tech.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inv.tech.dds"
+      ]
+    },
+    "textures/ui/fonts/inventory.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inventory.dds"
+      ]
+    },
+    "textures/ui/fonts/inventory.freighter.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inventory.freighter.dds"
+      ]
+    },
+    "textures/ui/fonts/inventory.ship.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/inventory.ship.dds"
+      ]
+    },
+    "textures/ui/fonts/missionnotick.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/missionnotick.dds"
+      ]
+    },
+    "textures/ui/fonts/missiontick.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/missiontick.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.ambient.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.ambient.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.asterisk.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.asterisk.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.atlas.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.atlas.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.creative.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.creative.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.custom.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.custom.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.locked.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.locked.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.permadeath.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.permadeath.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.relaxed.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.relaxed.dds"
+      ]
+    },
+    "textures/ui/fonts/mode.survival.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/mode.survival.dds"
+      ]
+    },
+    "textures/ui/fonts/nanites.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/nanites.dds"
+      ]
+    },
+    "textures/ui/fonts/nanitesmall.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/nanitesmall.dds"
+      ]
+    },
+    "textures/ui/fonts/networkplayer.0.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/networkplayer.0.dds"
+      ]
+    },
+    "textures/ui/fonts/networkplayer.1.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/networkplayer.1.dds"
+      ]
+    },
+    "textures/ui/fonts/networkplayer.2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/networkplayer.2.dds"
+      ]
+    },
+    "textures/ui/fonts/networkplayer.3.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/networkplayer.3.dds"
+      ]
+    },
+    "textures/ui/fonts/networkplayer.4.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/networkplayer.4.dds"
+      ]
+    },
+    "textures/ui/fonts/plus.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/plus.dds"
+      ]
+    },
+    "textures/ui/fonts/power.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/power.dds"
+      ]
+    },
+    "textures/ui/fonts/product.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/product.dds"
+      ]
+    },
+    "textures/ui/fonts/productsmall.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/productsmall.dds"
+      ]
+    },
+    "textures/ui/fonts/sentinel.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/sentinel.dds"
+      ]
+    },
+    "textures/ui/fonts/slash.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/slash.dds"
+      ]
+    },
+    "textures/ui/fonts/specials.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/specials.dds"
+      ]
+    },
+    "textures/ui/fonts/swarm.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/swarm.dds"
+      ]
+    },
+    "textures/ui/fonts/switch.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/switch.dds"
+      ]
+    },
+    "textures/ui/fonts/unitssmall.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/unitssmall.dds"
+      ]
+    },
+    "textures/ui/fonts/vertical.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/vertical.dds"
+      ]
+    },
+    "textures/ui/fonts/wheat.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/fonts/wheat.dds"
+      ]
+    },
+    "textures/ui/frontend/cursor.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/frontend/cursor.dds"
+      ]
+    },
+    "textures/ui/frontend/hazards": {
+      "count": 1,
+      "samples": [
+        "textures/ui/frontend/hazards/cornerhazard.dds"
+      ]
+    },
+    "textures/ui/frontend/modelrenderbackground.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/frontend/modelrenderbackground.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.danger.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.danger.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.fiend.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.fiend.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.generic.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.generic.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.mini.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.mini.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.scan.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.scan.dds"
+      ]
+    },
+    "textures/ui/hud/arrow.two.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrow.two.dds"
+      ]
+    },
+    "textures/ui/hud/arrowhiddendot.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrowhiddendot.dds"
+      ]
+    },
+    "textures/ui/hud/arrowwarning.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/arrowwarning.dds"
+      ]
+    },
+    "textures/ui/hud/atlasmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/atlasmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/basecircle.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/basecircle.dds"
+      ]
+    },
+    "textures/ui/hud/basestatus.disconnected.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/basestatus.disconnected.dds"
+      ]
+    },
+    "textures/ui/hud/basestatus.off.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/basestatus.off.dds"
+      ]
+    },
+    "textures/ui/hud/basestatus.on.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/basestatus.on.dds"
+      ]
+    },
+    "textures/ui/hud/binocblur.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocblur.dds"
+      ]
+    },
+    "textures/ui/hud/binocmissionscentrearrows.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocmissionscentrearrows.dds"
+      ]
+    },
+    "textures/ui/hud/binocmissionsreticule.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocmissionsreticule.dds"
+      ]
+    },
+    "textures/ui/hud/binocreticule.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocreticule.dds"
+      ]
+    },
+    "textures/ui/hud/binocularmission.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocularmission.dds"
+      ]
+    },
+    "textures/ui/hud/binocularpets.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binocularpets.dds"
+      ]
+    },
+    "textures/ui/hud/binoculars.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/binoculars.dds"
+      ]
+    },
+    "textures/ui/hud/blackholemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/blackholemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/blankmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/blankmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/bulleticon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/bulleticon.dds"
+      ]
+    },
+    "textures/ui/hud/capitalshipmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/capitalshipmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/chargearrow1.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/chargearrow1.dds"
+      ]
+    },
+    "textures/ui/hud/chargearrow2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/chargearrow2.dds"
+      ]
+    },
+    "textures/ui/hud/chaticon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/chaticon.dds"
+      ]
+    },
+    "textures/ui/hud/circle.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/circle.dds"
+      ]
+    },
+    "textures/ui/hud/colbert2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/colbert2.dds"
+      ]
+    },
+    "textures/ui/hud/collect.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/collect.dds"
+      ]
+    },
+    "textures/ui/hud/compassmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/compassmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/corner.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/corner.dds"
+      ]
+    },
+    "textures/ui/hud/corruptdronemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/corruptdronemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/creature.green.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/creature.green.dds"
+      ]
+    },
+    "textures/ui/hud/creature.red.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/creature.red.dds"
+      ]
+    },
+    "textures/ui/hud/creature.white.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/creature.white.dds"
+      ]
+    },
+    "textures/ui/hud/criticalhit.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/criticalhit.dds"
+      ]
+    },
+    "textures/ui/hud/criticalhitglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/criticalhitglow.dds"
+      ]
+    },
+    "textures/ui/hud/cross.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/cross.dds"
+      ]
+    },
+    "textures/ui/hud/crosshair.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshair.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairdot.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairdot.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairhiteffect.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairhiteffect.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairlaser.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairlaser.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairlasernoshoot.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairlasernoshoot.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairlazer.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairlazer.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairlazermiddle.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairlazermiddle.dds"
+      ]
+    },
+    "textures/ui/hud/crosshairtarget.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/crosshairtarget.dds"
+      ]
+    },
+    "textures/ui/hud/damage.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/damage.dds"
+      ]
+    },
+    "textures/ui/hud/damagedirection.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/damagedirection.dds"
+      ]
+    },
+    "textures/ui/hud/discoveryframe.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/discoveryframe.dds"
+      ]
+    },
+    "textures/ui/hud/dronedirection.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/dronedirection.dds"
+      ]
+    },
+    "textures/ui/hud/enemydisplaybase.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/enemydisplaybase.dds"
+      ]
+    },
+    "textures/ui/hud/eye.blue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.blue.dds"
+      ]
+    },
+    "textures/ui/hud/eye.combat.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.combat.dds"
+      ]
+    },
+    "textures/ui/hud/eye.creature.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.creature.dds"
+      ]
+    },
+    "textures/ui/hud/eye.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.dds"
+      ]
+    },
+    "textures/ui/hud/eye.fiend.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.fiend.dds"
+      ]
+    },
+    "textures/ui/hud/eye.hunting.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.hunting.dds"
+      ]
+    },
+    "textures/ui/hud/eye.pirate.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.pirate.dds"
+      ]
+    },
+    "textures/ui/hud/eye.police.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.police.dds"
+      ]
+    },
+    "textures/ui/hud/eye.red.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.red.dds"
+      ]
+    },
+    "textures/ui/hud/eye.repair.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.repair.dds"
+      ]
+    },
+    "textures/ui/hud/eye.scanning.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.scanning.dds"
+      ]
+    },
+    "textures/ui/hud/eye.summon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.summon.dds"
+      ]
+    },
+    "textures/ui/hud/eye.warning.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eye.warning.dds"
+      ]
+    },
+    "textures/ui/hud/eyeconfused.red.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyeconfused.red.dds"
+      ]
+    },
+    "textures/ui/hud/eyeexclaim.blue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyeexclaim.blue.dds"
+      ]
+    },
+    "textures/ui/hud/eyeexclaim.red.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyeexclaim.red.dds"
+      ]
+    },
+    "textures/ui/hud/eyehazardcold.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyehazardcold.dds"
+      ]
+    },
+    "textures/ui/hud/eyehazardhot.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyehazardhot.dds"
+      ]
+    },
+    "textures/ui/hud/eyehazardrad.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyehazardrad.dds"
+      ]
+    },
+    "textures/ui/hud/eyehazardtoxic.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyehazardtoxic.dds"
+      ]
+    },
+    "textures/ui/hud/eyequestion.blue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyequestion.blue.dds"
+      ]
+    },
+    "textures/ui/hud/eyequestion.red.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/eyequestion.red.dds"
+      ]
+    },
+    "textures/ui/hud/factionarrow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/factionarrow.dds"
+      ]
+    },
+    "textures/ui/hud/factionpirate.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/factionpirate.dds"
+      ]
+    },
+    "textures/ui/hud/factionpolice.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/factionpolice.dds"
+      ]
+    },
+    "textures/ui/hud/fadebar.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/fadebar.dds"
+      ]
+    },
+    "textures/ui/hud/fadebarhalf.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/fadebarhalf.dds"
+      ]
+    },
+    "textures/ui/hud/fadebarhalfwhite.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/fadebarhalfwhite.dds"
+      ]
+    },
+    "textures/ui/hud/fadebarhalfwhiteflip.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/fadebarhalfwhiteflip.dds"
+      ]
+    },
+    "textures/ui/hud/frigatemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/frigatemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/grenadeicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/grenadeicon.dds"
+      ]
+    },
+    "textures/ui/hud/hammercircle.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hammercircle.dds"
+      ]
+    },
+    "textures/ui/hud/hazardarrow1.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardarrow1.dds"
+      ]
+    },
+    "textures/ui/hud/hazardarrow2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardarrow2.dds"
+      ]
+    },
+    "textures/ui/hud/hazardarrow3.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardarrow3.dds"
+      ]
+    },
+    "textures/ui/hud/hazardborder.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardborder.dds"
+      ]
+    },
+    "textures/ui/hud/hazardcharge.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardcharge.dds"
+      ]
+    },
+    "textures/ui/hud/hazardexclamation.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardexclamation.dds"
+      ]
+    },
+    "textures/ui/hud/hazardexclamationglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardexclamationglow.dds"
+      ]
+    },
+    "textures/ui/hud/hazardexclamationglowextreme.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/hazardexclamationglowextreme.dds"
+      ]
+    },
+    "textures/ui/hud/healthbarbase.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthbarbase.dds"
+      ]
+    },
+    "textures/ui/hud/healthbarhp.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthbarhp.dds"
+      ]
+    },
+    "textures/ui/hud/healthborders.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthborders.dds"
+      ]
+    },
+    "textures/ui/hud/healthicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthicon.dds"
+      ]
+    },
+    "textures/ui/hud/healthicon.off.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthicon.off.dds"
+      ]
+    },
+    "textures/ui/hud/healthiconbg.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthiconbg.dds"
+      ]
+    },
+    "textures/ui/hud/healthiconempty.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthiconempty.dds"
+      ]
+    },
+    "textures/ui/hud/healthiconemptyship.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthiconemptyship.dds"
+      ]
+    },
+    "textures/ui/hud/healthiconship.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthiconship.dds"
+      ]
+    },
+    "textures/ui/hud/healthiconship.off.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/healthiconship.off.dds"
+      ]
+    },
+    "textures/ui/hud/iconcirclebg.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/iconcirclebg.dds"
+      ]
+    },
+    "textures/ui/hud/iconexclamation.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/iconexclamation.dds"
+      ]
+    },
+    "textures/ui/hud/iconglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/iconglow.dds"
+      ]
+    },
+    "textures/ui/hud/installicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/installicon.dds"
+      ]
+    },
+    "textures/ui/hud/installiconglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/installiconglow.dds"
+      ]
+    },
+    "textures/ui/hud/lasericon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/lasericon.dds"
+      ]
+    },
+    "textures/ui/hud/lifebar.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/lifebar.dds"
+      ]
+    },
+    "textures/ui/hud/linehorizontal.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/linehorizontal.dds"
+      ]
+    },
+    "textures/ui/hud/linehorizontalend.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/linehorizontalend.dds"
+      ]
+    },
+    "textures/ui/hud/linehorizontalthick.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/linehorizontalthick.dds"
+      ]
+    },
+    "textures/ui/hud/linevertical.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/linevertical.dds"
+      ]
+    },
+    "textures/ui/hud/loadingcircles.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/loadingcircles.dds"
+      ]
+    },
+    "textures/ui/hud/mechmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/mechmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/missilicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/missilicon.dds"
+      ]
+    },
+    "textures/ui/hud/missionbox.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/missionbox.dds"
+      ]
+    },
+    "textures/ui/hud/missionhex.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/missionhex.dds"
+      ]
+    },
+    "textures/ui/hud/missionslash.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/missionslash.dds"
+      ]
+    },
+    "textures/ui/hud/missionslashsmall.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/missionslashsmall.dds"
+      ]
+    },
+    "textures/ui/hud/molecules.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/molecules.dds"
+      ]
+    },
+    "textures/ui/hud/molecules.id.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/molecules.id.dds"
+      ]
+    },
+    "textures/ui/hud/molecules.masks.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/molecules.masks.dds"
+      ]
+    },
+    "textures/ui/hud/molecules.normal.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/molecules.normal.dds"
+      ]
+    },
+    "textures/ui/hud/newarrow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/newarrow.dds"
+      ]
+    },
+    "textures/ui/hud/newarrowglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/newarrowglow.dds"
+      ]
+    },
+    "textures/ui/hud/nosave.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/nosave.dds"
+      ]
+    },
+    "textures/ui/hud/notificationframe.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/notificationframe.dds"
+      ]
+    },
+    "textures/ui/hud/notificationframesquare.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/notificationframesquare.dds"
+      ]
+    },
+    "textures/ui/hud/notifictionline.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/notifictionline.dds"
+      ]
+    },
+    "textures/ui/hud/notifictionlineminimal.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/notifictionlineminimal.dds"
+      ]
+    },
+    "textures/ui/hud/painside.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/painside.dds"
+      ]
+    },
+    "textures/ui/hud/paintop.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/paintop.dds"
+      ]
+    },
+    "textures/ui/hud/piratemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/piratemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/poicompasspoint.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poicompasspoint.dds"
+      ]
+    },
+    "textures/ui/hud/poicompasspointoutline.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poicompasspointoutline.dds"
+      ]
+    },
+    "textures/ui/hud/poidiamondcolour.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poidiamondcolour.dds"
+      ]
+    },
+    "textures/ui/hud/poidiamondframe.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poidiamondframe.dds"
+      ]
+    },
+    "textures/ui/hud/poishipcolour.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poishipcolour.dds"
+      ]
+    },
+    "textures/ui/hud/poitextbox.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poitextbox.dds"
+      ]
+    },
+    "textures/ui/hud/poitextboxship.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/poitextboxship.dds"
+      ]
+    },
+    "textures/ui/hud/policemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/policemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/power.in.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/power.in.dds"
+      ]
+    },
+    "textures/ui/hud/power.out.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/power.out.dds"
+      ]
+    },
+    "textures/ui/hud/quadmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/quadmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/restoreinventoryicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/restoreinventoryicon.dds"
+      ]
+    },
+    "textures/ui/hud/restoremessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/restoremessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/screenl1.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/screenl1.dds"
+      ]
+    },
+    "textures/ui/hud/screenl2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/screenl2.dds"
+      ]
+    },
+    "textures/ui/hud/screenr1.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/screenr1.dds"
+      ]
+    },
+    "textures/ui/hud/scrollcode02.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/scrollcode02.dds"
+      ]
+    },
+    "textures/ui/hud/seasonalrewardframe.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/seasonalrewardframe.dds"
+      ]
+    },
+    "textures/ui/hud/sectormessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/sectormessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/shieldbar.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/shieldbar.dds"
+      ]
+    },
+    "textures/ui/hud/shieldside.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/shieldside.dds"
+      ]
+    },
+    "textures/ui/hud/shieldtop.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/shieldtop.dds"
+      ]
+    },
+    "textures/ui/hud/signalmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/signalmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/slotblur.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/slotblur.dds"
+      ]
+    },
+    "textures/ui/hud/solid.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/solid.dds"
+      ]
+    },
+    "textures/ui/hud/space_bg.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/space_bg.dds"
+      ]
+    },
+    "textures/ui/hud/spidermessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/spidermessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/surveying.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/surveying.dds"
+      ]
+    },
+    "textures/ui/hud/surveyreticule.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/surveyreticule.dds"
+      ]
+    },
+    "textures/ui/hud/swarmdronemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/swarmdronemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/swarmhivemessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/swarmhivemessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/tabarrowboth.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/tabarrowboth.dds"
+      ]
+    },
+    "textures/ui/hud/tabarrowleft.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/tabarrowleft.dds"
+      ]
+    },
+    "textures/ui/hud/tabarrowright.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/tabarrowright.dds"
+      ]
+    },
+    "textures/ui/hud/thickslash.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/thickslash.dds"
+      ]
+    },
+    "textures/ui/hud/thickslashglow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/thickslashglow.dds"
+      ]
+    },
+    "textures/ui/hud/thumbnail.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/thumbnail.dds"
+      ]
+    },
+    "textures/ui/hud/topbar.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/topbar.dds"
+      ]
+    },
+    "textures/ui/hud/walkermessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/walkermessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/wantedicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantedicon.dds"
+      ]
+    },
+    "textures/ui/hud/wantediconactive.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantediconactive.dds"
+      ]
+    },
+    "textures/ui/hud/wantediconbg.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantediconbg.dds"
+      ]
+    },
+    "textures/ui/hud/wantediconsentinel.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantediconsentinel.dds"
+      ]
+    },
+    "textures/ui/hud/wantedmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantedmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/wantedmessageiconalt.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wantedmessageiconalt.dds"
+      ]
+    },
+    "textures/ui/hud/weapondot.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/weapondot.dds"
+      ]
+    },
+    "textures/ui/hud/weapondot.off.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/weapondot.off.dds"
+      ]
+    },
+    "textures/ui/hud/weapondot.on.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/weapondot.on.dds"
+      ]
+    },
+    "textures/ui/hud/weaponslash01.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/weaponslash01.dds"
+      ]
+    },
+    "textures/ui/hud/weaponslash02.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/weaponslash02.dds"
+      ]
+    },
+    "textures/ui/hud/wordmessageicon.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wordmessageicon.dds"
+      ]
+    },
+    "textures/ui/hud/wordmessageiconalt.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/hud/wordmessageiconalt.dds"
+      ]
+    },
+    "textures/ui/imgui/close.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/close.dds"
+      ]
+    },
+    "textures/ui/imgui/cursor.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/cursor.dds"
+      ]
+    },
+    "textures/ui/imgui/directory.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/directory.dds"
+      ]
+    },
+    "textures/ui/imgui/down.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/down.dds"
+      ]
+    },
+    "textures/ui/imgui/file.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/file.dds"
+      ]
+    },
+    "textures/ui/imgui/geometryfile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/geometryfile.dds"
+      ]
+    },
+    "textures/ui/imgui/gridview.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/gridview.dds"
+      ]
+    },
+    "textures/ui/imgui/hybridview.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/hybridview.dds"
+      ]
+    },
+    "textures/ui/imgui/listview.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/listview.dds"
+      ]
+    },
+    "textures/ui/imgui/materialfile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/materialfile.dds"
+      ]
+    },
+    "textures/ui/imgui/metadatafile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/metadatafile.dds"
+      ]
+    },
+    "textures/ui/imgui/modelfile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/modelfile.dds"
+      ]
+    },
+    "textures/ui/imgui/pause.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/pause.dds"
+      ]
+    },
+    "textures/ui/imgui/play.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/play.dds"
+      ]
+    },
+    "textures/ui/imgui/shaderfile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/shaderfile.dds"
+      ]
+    },
+    "textures/ui/imgui/step.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/step.dds"
+      ]
+    },
+    "textures/ui/imgui/texturefile.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/texturefile.dds"
+      ]
+    },
+    "textures/ui/imgui/textview.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/textview.dds"
+      ]
+    },
+    "textures/ui/imgui/up.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/imgui/up.dds"
+      ]
+    },
+    "textures/ui/loading/eula_da.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_da.dds"
+      ]
+    },
+    "textures/ui/loading/eula_de.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_de.dds"
+      ]
+    },
+    "textures/ui/loading/eula_en.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_en.dds"
+      ]
+    },
+    "textures/ui/loading/eula_fi.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_fi.dds"
+      ]
+    },
+    "textures/ui/loading/eula_fr.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_fr.dds"
+      ]
+    },
+    "textures/ui/loading/eula_it.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_it.dds"
+      ]
+    },
+    "textures/ui/loading/eula_nl.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_nl.dds"
+      ]
+    },
+    "textures/ui/loading/eula_no.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_no.dds"
+      ]
+    },
+    "textures/ui/loading/eula_pl.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_pl.dds"
+      ]
+    },
+    "textures/ui/loading/eula_proxy.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_proxy.dds"
+      ]
+    },
+    "textures/ui/loading/eula_pt.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_pt.dds"
+      ]
+    },
+    "textures/ui/loading/eula_ru.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_ru.dds"
+      ]
+    },
+    "textures/ui/loading/eula_sp.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_sp.dds"
+      ]
+    },
+    "textures/ui/loading/eula_sw.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_sw.dds"
+      ]
+    },
+    "textures/ui/loading/eula_tr.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/eula_tr.dds"
+      ]
+    },
+    "textures/ui/loading/hglogoblackbgsmall.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/hglogoblackbgsmall.dds"
+      ]
+    },
+    "textures/ui/loading/largebackdrop.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/largebackdrop.dds"
+      ]
+    },
+    "textures/ui/loading/middlewarepair.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/middlewarepair.dds"
+      ]
+    },
+    "textures/ui/loading/nmstitle.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/nmstitle.dds"
+      ]
+    },
+    "textures/ui/loading/sieplaceholder.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/loading/sieplaceholder.dds"
+      ]
+    },
+    "textures/ui/ngui/cursor_nesw.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/ngui/cursor_nesw.dds"
+      ]
+    },
+    "textures/ui/ngui/cursor_ns.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/ngui/cursor_ns.dds"
+      ]
+    },
+    "textures/ui/ngui/cursor_nwse.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/ngui/cursor_nwse.dds"
+      ]
+    },
+    "textures/ui/ngui/cursor_we.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/ngui/cursor_we.dds"
+      ]
+    },
+    "textures/ui/scan/daplo.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/daplo.dds"
+      ]
+    },
+    "textures/ui/scan/darkbg.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/darkbg.dds"
+      ]
+    },
+    "textures/ui/scan/darkbg2.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/darkbg2.dds"
+      ]
+    },
+    "textures/ui/scan/deer.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/deer.dds"
+      ]
+    },
+    "textures/ui/scan/glow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/glow.dds"
+      ]
+    },
+    "textures/ui/scan/mask.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/mask.dds"
+      ]
+    },
+    "textures/ui/scan/resource.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/scan/resource.dds"
+      ]
+    },
+    "textures/ui/weapon/gunscreen.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/gunscreen.dds"
+      ]
+    },
+    "textures/ui/weapon/gunscreenatlas.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/gunscreenatlas.dds"
+      ]
+    },
+    "textures/ui/weapon/gunscreenblue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/gunscreenblue.dds"
+      ]
+    },
+    "textures/ui/weapon/gunscreenyellow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/gunscreenyellow.dds"
+      ]
+    },
+    "textures/ui/weapon/laserscreen.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/laserscreen.dds"
+      ]
+    },
+    "textures/ui/weapon/laserscreenatlas.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/laserscreenatlas.dds"
+      ]
+    },
+    "textures/ui/weapon/laserscreenblue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/laserscreenblue.dds"
+      ]
+    },
+    "textures/ui/weapon/laserscreenyellow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/laserscreenyellow.dds"
+      ]
+    },
+    "textures/ui/weapon/terrainscreen.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/terrainscreen.dds"
+      ]
+    },
+    "textures/ui/weapon/terrainscreenatlas.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/terrainscreenatlas.dds"
+      ]
+    },
+    "textures/ui/weapon/terrainscreenblue.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/terrainscreenblue.dds"
+      ]
+    },
+    "textures/ui/weapon/terrainscreenyellow.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/weapon/terrainscreenyellow.dds"
+      ]
+    },
+    "textures/ui/world/hud_16_9.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/hud_16_9.dds"
+      ]
+    },
+    "textures/ui/world/hudship_16_9.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/hudship_16_9.dds"
+      ]
+    },
+    "textures/ui/world/ui_16_9.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/ui_16_9.dds"
+      ]
+    },
+    "textures/ui/world/ui_16_9_split.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/ui_16_9_split.dds"
+      ]
+    },
+    "textures/ui/world/ui_compass.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/ui_compass.dds"
+      ]
+    },
+    "textures/ui/world/ui_ontop_16_9.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/ui_ontop_16_9.dds"
+      ]
+    },
+    "textures/ui/world/ui_quickmenu.dds": {
+      "count": 1,
+      "samples": [
+        "textures/ui/world/ui_quickmenu.dds"
+      ]
+    }
+  }
+}
