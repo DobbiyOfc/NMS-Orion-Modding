@@ -99,11 +99,13 @@ def cmd_new(args: argparse.Namespace) -> int:
         main_src = (
             "--!strict\n"
             "--!native\n"
-            "local orion = require(\"@orion/v1\")\n\n"
+            "local nms = require(\"@orion/v1\")\n"
+            "local RunService = nms:GetService(\"RunService\")\n"
+            "local HudService = nms:GetService(\"HudService\")\n\n"
             "local Mod = {}\n\n"
             "function Mod.onBoot()\n"
-            "    orion.runtime.log(\"INFO\", \"Gameplay mod booted\")\n"
-            "    orion.scheduler.onFrame(function(dt: number, frameTick: number)\n"
+            "    HudService:Notify(\"" + mod_name + "\", \"Gameplay mod booted\", \"info\", 3)\n"
+            "    RunService.Heartbeat:Connect(function(dt: number, frameTick: number)\n"
             "        -- Budgeted per-frame gameplay logic\n"
             "    end)\n"
             "end\n\n"
@@ -112,12 +114,14 @@ def cmd_new(args: argparse.Namespace) -> int:
     else:
         main_src = (
             "--!strict\n"
-            "local orion = require(\"@orion/v1\")\n\n"
+            "local nms = require(\"@orion/v1\")\n"
+            "local HudService = nms:GetService(\"HudService\")\n"
+            "local Environment = nms:GetService(\"Environment\")\n\n"
             "local Mod = {}\n\n"
             "function Mod.onBoot()\n"
-            "    orion.runtime.log(\"INFO\", \"HUD mod booted\")\n"
-            "    orion.events.on(\"LOCATION_CHANGED\", function(ev)\n"
-            "        orion.runtime.log(\"INFO\", \"Location: \" .. tostring(ev.location))\n"
+            "    HudService:Notify(\"" + mod_name + "\", \"HUD mod booted\", \"success\", 3)\n"
+            "    Environment.BiomeChanged:Connect(function(biome: string)\n"
+            "        HudService:Notify(\"" + mod_name + "\", \"Biome: \" .. biome, \"info\", 3)\n"
             "    end)\n"
             "end\n\n"
             "return Mod\n"
@@ -142,8 +146,8 @@ def _validate_manifest_schema(data: dict, mpath: Path, cmd_name: str) -> bool:
     if not re.match(r"^[a-z0-9_]+$", data["id"]):
         print(f"[orion {cmd_name}] Manifest 'id' must match ^[a-z0-9_]+$: {data['id']}", file=sys.stderr)
         return False
-    if data["api_version"] not in ("1.0", "2.0"):
-        print(f"[orion {cmd_name}] Unsupported api_version '{data['api_version']}' (expected '1.0' or '2.0')", file=sys.stderr)
+    if data["api_version"] != "1.0":
+        print(f"[orion {cmd_name}] Unsupported api_version '{data['api_version']}' (expected '1.0')", file=sys.stderr)
         return False
     if "max_frame_budget_ms" in data:
         v = data["max_frame_budget_ms"]

@@ -1,7 +1,7 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
 #include "native/luau/OrionScreenBuiltin.h"
-#include "native/luau/OrionV2Builtin.h"
+#include "native/luau/OrionBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>
@@ -18,15 +18,15 @@ namespace orion::luau {
 using namespace internal;
 
 int OrionLuauHost::RequireModule(LuauModInstance* mod, lua_State* L, const std::string& name) {
-    if (name == "@orion/v1" || name == "@orion") {
-        auto it = mod->require_cache.find("@orion/v1");
+    if (name == "@orion/_native") {
+        auto it = mod->require_cache.find("@orion/_native");
         if (it != mod->require_cache.end()) {
             lua_getref(L, it->second);
             return 1;
         }
         PushOrionV1Api(mod, L);
         lua_pushvalue(L, -1);
-        mod->require_cache["@orion/v1"] = lua_ref(L, -1);
+        mod->require_cache["@orion/_native"] = lua_ref(L, -1);
         lua_pop(L, 1);
         return 1;
     }
@@ -56,8 +56,8 @@ int OrionLuauHost::RequireModule(LuauModInstance* mod, lua_State* L, const std::
         return 1;
     }
 
-    if (name == "@orion/v2") {
-        auto it = mod->require_cache.find("@orion/v2");
+    if (name == "@orion/v1" || name == "@orion") {
+        auto it = mod->require_cache.find("@orion/v1");
         if (it != mod->require_cache.end()) {
             lua_getref(L, it->second);
             return 1;
@@ -65,18 +65,18 @@ int OrionLuauHost::RequireModule(LuauModInstance* mod, lua_State* L, const std::
         Luau::CompileOptions opts;
         opts.optimizationLevel = 2;
         opts.debugLevel = 1;
-        std::string bc = Luau::compile(kOrionV2BuiltinSource, opts);
+        std::string bc = Luau::compile(kOrionBuiltinSource, opts);
         if (!bc.empty() && bc[0] == '\0') {
-            luaL_error(L, "Compile error in @orion/v2: %s", bc.substr(1).c_str());
+            luaL_error(L, "Compile error in @orion/v1: %s", bc.substr(1).c_str());
         }
-        if (luau_load(L, "@orion/v2", bc.data(), bc.size(), 0) != 0) {
+        if (luau_load(L, "@orion/v1", bc.data(), bc.size(), 0) != 0) {
             lua_error(L);
         }
         if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
             lua_error(L);
         }
         lua_pushvalue(L, -1);
-        mod->require_cache["@orion/v2"] = lua_ref(L, -1);
+        mod->require_cache["@orion/v1"] = lua_ref(L, -1);
         lua_pop(L, 1);
         return 1;
     }

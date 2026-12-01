@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "orion_mod.json",
                   R"({"id":"sandbox_test","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory"]})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 assert(io == nil, "io must not exist in sandbox")
@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
         // Now approve unsafe and verify access works
         host.ApproveUnsafeForMod("sandbox_test", true);
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 assert(orion.unsafe ~= nil, "orion.unsafe should exist when approved")
@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "orion_mod.json",
                   R"({"id":"sched_test","version":"1.0.0","api_version":"1.0","entry":"main","max_frame_budget_ms":1.0})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 orion.scheduler.spawn("steps", function()
@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "orion_mod.json",
                   R"({"id":"cap_test","version":"1.0.0","api_version":"1.0","entry":"main"})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 assert(orion.capabilities.has("game.awardNanites") == false)
@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "assets" / "custom.spv", "SPV_MOCK_BYTES");
         WriteFile(mod_dir / "src" / "main.luau", R"(
             --!native
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 -- Assets + In-Memory Audio + Vulkan Shader Override
@@ -308,7 +308,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "orion_mod.json",
                   R"({"id":"full_parity","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory","unsafe.hooks"]})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             local sawUnits = false
             local sawStorm = false
@@ -446,7 +446,7 @@ int main(int argc, char** argv) {
         WriteFile(mod_dir / "orion_mod.json",
                   R"({"id":"v2_expansion","version":"2.0.0","api_version":"1.0","entry":"main"})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 -- Phase 1: Shader Uniforms, Extended Input, Camera/Transform, Notifications
@@ -598,7 +598,7 @@ int main(int argc, char** argv) {
         WriteFile(mem_dir / "orion_mod.json",
                   R"({"id":"iso_mem","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory"]})");
         WriteFile(mem_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 assert(orion.unsafe ~= nil, "unsafe table must exist for unsafe.memory")
@@ -625,7 +625,7 @@ int main(int argc, char** argv) {
         WriteFile(hooks_dir / "orion_mod.json",
                   R"({"id":"iso_hooks","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory","unsafe.hooks"]})");
         WriteFile(hooks_dir / "src" / "main.luau", R"(
-            local orion = require("@orion/v1")
+            local orion = require("@orion/_native")
             local Mod = {}
             function Mod.onBoot()
                 assert(orion.unsafe ~= nil, "unsafe table must exist for unsafe.hooks")
@@ -689,16 +689,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    std::cout << "[TEST 14] @orion/v2 NMS Service-Oriented API (Exosuit, Starship, Exocraft, World, Environment, HudService, SaveService, TweenService, GameGlobals)...\n";
+    std::cout << "[TEST 14] @orion/v1 NMS Service-Oriented API (Exosuit, Starship, Exocraft, World, Environment, HudService, SaveService, TweenService, GameGlobals)...\n";
     {
         orion::contract::MockOrionApiV1 api;
-        orion::luau::OrionLuauHost host(&api, tmp_root / "storage_v2");
+        orion::luau::OrionLuauHost host(&api, tmp_root / "storage_v1");
 
-        auto mod_dir = tmp_root / "orion_v2_nms_mod";
+        auto mod_dir = tmp_root / "orion_v1_nms_mod";
         WriteFile(mod_dir / "orion_mod.json",
-                  R"({"id":"orion_v2_nms","version":"2.0.0","api_version":"2.0","entry":"main"})");
+                  R"({"id":"orion_v1_nms","version":"1.0.0","api_version":"1.0","entry":"main"})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
-            local nms = require("@orion/v2")
+            local nms = require("@orion/v1")
             local Player = nms:GetService("Player")
             local Exosuit = nms:GetService("Exosuit")
             local Starship = nms:GetService("Starship")
@@ -729,7 +729,7 @@ int main(int argc, char** argv) {
             local debrisDestroyed = false
 
             function Mod.onBoot()
-                assert(nms.Version == "2.0.0")
+                assert(nms.Version == "1.0.0")
                 assert(nms.Exosuit == Exosuit)
                 assert(#nms:ListServices() >= 18)
 
@@ -824,7 +824,7 @@ int main(int argc, char** argv) {
 
                 Debris:AddItem({ Destroy = function() debrisDestroyed = true end }, 0.04)
 
-                nms.v1.runtime.log("INFO", "V2_BOOT_OK")
+                require("@orion/_native").runtime.log("INFO", "V2_BOOT_OK")
             end
 
             function Mod.onUnload()
@@ -834,7 +834,7 @@ int main(int argc, char** argv) {
                 assert(delayedRan == true, "task.delay must have executed")
                 assert(debrisDestroyed == true, "Debris must have destroyed item")
                 nms:Shutdown()
-                nms.v1.runtime.log("INFO", "V2_SHUTDOWN_OK")
+                require("@orion/_native").runtime.log("INFO", "V2_SHUTDOWN_OK")
             end
 
             return Mod
@@ -845,11 +845,11 @@ int main(int argc, char** argv) {
             std::cerr << "LoadDevMod error: " << err << "\n";
             for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
         }
-        assert(err.empty() && "@orion/v2 mod must load cleanly");
+        assert(err.empty() && "@orion/v1 mod must load cleanly");
         for (int i = 1; i <= 6; ++i) {
             host.StepOnce(0.016, i);
         }
-        host.UnloadMod("orion_v2_nms");
+        host.UnloadMod("orion_v1_nms");
 
         bool saw_boot = false, saw_shutdown = false;
         for (const auto& l : api.logs_) {
@@ -858,10 +858,10 @@ int main(int argc, char** argv) {
         }
         if (!saw_boot || !saw_shutdown) {
             for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
-            std::cerr << "[FAIL] @orion/v2 full lifecycle did not pass!\n";
+            std::cerr << "[FAIL] @orion/v1 full lifecycle did not pass!\n";
             return 1;
         }
-        assert(saw_boot && saw_shutdown && "@orion/v2 full lifecycle must pass");
+        assert(saw_boot && saw_shutdown && "@orion/v1 full lifecycle must pass");
     }
 
     fs::remove_all(tmp_root);

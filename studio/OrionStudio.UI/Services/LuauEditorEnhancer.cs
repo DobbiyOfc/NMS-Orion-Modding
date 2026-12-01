@@ -173,15 +173,21 @@ public static partial class LuauEditorEnhancer
     private static readonly Dictionary<string, List<OrionCompletionItem>> SnapshotTypes = BuildDefaultSnapshots();
     private static readonly Dictionary<string, string> MethodReturnType = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["orion.game.getPlayer"] = "PlayerSnapshot",
-        ["orion.player.get"] = "PlayerSnapshot",
-        ["orion.player.getCombat"] = "CombatSnapshot",
-        ["orion.game.getTelemetry"] = "TelemetrySnapshot",
-        ["orion.environment.get"] = "TelemetrySnapshot",
-        ["orion.environment.getBiome"] = "BiomeSnapshot",
-        ["orion.universe.get"] = "UniverseSnapshot",
-        ["orion.world.get"] = "WorldSnapshot",
+        ["Player:GetTelemetry"] = "PlayerSnapshot",
+        ["Player:GetCombat"] = "CombatSnapshot",
+        ["Environment:GetTelemetry"] = "TelemetrySnapshot",
+        ["Environment:GetBiome"] = "BiomeSnapshot",
+        ["UniverseService:Get"] = "UniverseSnapshot",
+        ["World:Get"] = "WorldSnapshot",
     };
+
+    private static readonly string[] ServiceNames =
+    [
+        "Player", "Exosuit", "Starship", "Exocraft", "Camera", "Scanner", "GravityGun",
+        "World", "Environment", "RunService", "InputService", "SoundService", "TweenService",
+        "HudService", "SaveService", "ShaderService", "BuildingService", "UniverseService",
+        "InventoryService", "CollectionService", "Debris", "GameGlobals",
+    ];
 
     private static readonly Dictionary<string, List<(string Field, string TypeInfo)>> NmsGlobals = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<(string Name, string Desc)> NmsEvents =
@@ -223,8 +229,8 @@ public static partial class LuauEditorEnhancer
     {
         ["nms"] =
         [
-            new("GetService", "(serviceName: string) -> Service", "Retrieve an @orion/v2 NMS service (Exosuit, Starship, Exocraft, World, Environment, HudService, ...)"),
-            new("ListServices", "() -> { string }", "List all available @orion/v2 services"),
+            new("GetService", "(serviceName: string) -> Service", "Retrieve an @orion/v1 NMS service (Exosuit, Starship, Exocraft, World, Environment, HudService, ...)"),
+            new("ListServices", "() -> { string }", "List all available @orion/v1 services"),
             new("BindToClose", "(fn: () -> ()) -> ()", "Register cleanup callback invoked on mod unload"),
             new("Shutdown", "() -> ()", "Restore all modified NMS globals and run close hooks"),
             new("Player", "PlayerService", "Traveler telemetry, teleport, Multi-Tool & currencies", CompletionKind.Namespace),
@@ -309,104 +315,70 @@ public static partial class LuauEditorEnhancer
             new("ClearStorm", "() -> boolean", "Immediately clear active storm"),
             new("FreezeTime", "(frozen: boolean) -> boolean", "Freeze or resume day/night cycle"),
         ],
-        ["orion"] =
+        ["Starship"] =
         [
-            new("audio", "namespace", "Audio playback, Wwise mute & low-pass muffle", CompletionKind.Namespace),
-            new("events", "namespace", "Frame ticks, input hooks & cross-mod events", CompletionKind.Namespace),
-            new("game", "namespace", "Live player & planet telemetry", CompletionKind.Namespace),
-            new("player", "namespace", "Player stats, health, shield & currencies", CompletionKind.Namespace),
-            new("environment", "namespace", "Temperature, toxicity, radiation, storm & biome", CompletionKind.Namespace),
-            new("universe", "namespace", "Galactic coordinates & 12-glyph portal address", CompletionKind.Namespace),
-            new("world", "namespace", "World load state & [E] interact tokens", CompletionKind.Namespace),
-            new("ui", "namespace", "Native NGUI layers & button bindings", CompletionKind.Namespace),
-            new("hud", "namespace", "On-screen HUD toast notifications", CompletionKind.Namespace),
-            new("overlay", "namespace", "Immediate-mode 2D Vulkan overlay", CompletionKind.Namespace),
-            new("globals", "namespace", "Read/write live NMS Gc*Globals structs", CompletionKind.Namespace),
-            new("domains", "namespace", "Curated NMS live gameplay recipes", CompletionKind.Namespace),
-            new("shaders", "namespace", "Vulkan SPIR-V post-process shaders", CompletionKind.Namespace),
-            new("storage", "namespace", "Persistent per-mod key-value storage", CompletionKind.Namespace),
-            new("services", "namespace", "Cross-mod sandboxed RPC", CompletionKind.Namespace),
-            new("assets", "namespace", "Read files bundled inside .orionmod", CompletionKind.Namespace),
-            new("runtime", "namespace", "Logging & runtime diagnostics", CompletionKind.Namespace),
+            new("HoverMaxSpeed", "number", "Live GcSpaceshipGlobals.HoverMaxSpeed", CompletionKind.Property),
+            new("ThrustForce", "number", "Live GcSpaceshipGlobals.ThrustForce", CompletionKind.Property),
+            new("BoostThrustForce", "number", "Live GcSpaceshipGlobals.BoostThrustForce", CompletionKind.Property),
+            new("PulseDriveSpeed", "number", "Live GcSpaceshipGlobals.MiniWarpSpeed", CompletionKind.Property),
+            new("LaunchCost", "number", "Live GcSpaceshipGlobals.LaunchThrusterCost", CompletionKind.Property),
+            new("Summon", "(pos?: Vector3) -> boolean", "Summon starship to position"),
+            new("ResetAll", "() -> number", "Restore all modified Starship globals to vanilla"),
         ],
-        ["orion.audio"] =
+        ["GameGlobals"] =
         [
-            new("playAsset", "(relPath, volume?, loop?) -> number", "Play bundled audio asset from mod"),
-            new("play", "(path, volume?, loop?) -> number", "Play audio file from disk"),
-            new("play3D", "(path, x, y, z, volume?, loop?) -> number", "Play spatialized 3D audio"),
-            new("stop", "(soundId) -> ()", "Stop active sound"),
-            new("setVolume", "(soundId, volume) -> boolean", "Set sound volume (0..1)"),
-            new("isPlaying", "(soundId) -> boolean", "Check if sound is still playing"),
-            new("muteVanillaMusic", "(mute: boolean) -> boolean", "Mute/unmute vanilla NMS Wwise BGM"),
-            new("setMuffle", "(amount: number) -> boolean", "Set low-pass UI muffle (0..1)"),
-            new("playNativeSFX", "(eventName, gameObjId?) -> number", "Trigger native NMS Wwise SFX"),
+            new("Get", "(globalClass: string, fieldName: string) -> any", "Read a live NMS Gc*Globals field"),
+            new("Set", "(globalClass: string, fieldName: string, value: any) -> boolean", "Write a live NMS Gc*Globals field"),
+            new("Restore", "(globalClass: string, fieldName: string) -> boolean", "Restore original NMS global value"),
+            new("Watch", "(globalClass: string, fieldName: string, cb: (newVal, oldVal) -> ()) -> OrionConnection", "Watch a live NMS global field for changes"),
+            new("Search", "(query: string, limit?: number) -> table", "Search live NMS globals by keyword"),
         ],
-        ["orion.events"] =
+        ["InputService"] =
         [
-            new("onFrame", "(fn: (dt: number) -> ())", "Run callback every frame"),
-            new("on", "(eventName: string, fn: (payload) -> ())", "Subscribe to an Orion/NMS event"),
-            new("emit", "(eventName: string, payload?)", "Emit a cross-mod event"),
+            new("InputBegan", "OrionSignal<keyName, gameProcessed>", "Fires when a key or mouse button is pressed", CompletionKind.NmsEvent),
+            new("InputEnded", "OrionSignal<keyName, gameProcessed>", "Fires when a key or mouse button is released", CompletionKind.NmsEvent),
+            new("IsKeyDown", "(key: KeyCode | string) -> boolean", "Check whether a key is currently held"),
+            new("BindAction", "(name: string, key: KeyCode | string, fn: () -> ()) -> OrionConnection", "Bind a named hotkey callback"),
         ],
-        ["orion.game"] =
+        ["SoundService"] =
         [
-            new("getPlayer", "() -> PlayerSnapshot", "Read live player snapshot"),
-            new("getTelemetry", "() -> TelemetrySnapshot", "Read live planet/weather telemetry"),
+            new("PlayAsset", "(relPath: string, volume?: number, loop?: boolean) -> number", "Play bundled audio asset from mod"),
+            new("Play3D", "(path: string, pos: Vector3, volume?: number, loop?: boolean) -> number", "Play spatialized 3D audio"),
+            new("Stop", "(soundId: number) -> ()", "Stop active sound"),
+            new("MuteVanillaMusic", "(mute: boolean) -> boolean", "Mute/unmute vanilla NMS Wwise BGM"),
+            new("SetMuffle", "(amount: number) -> boolean", "Set low-pass UI muffle (0..1)"),
+            new("PlayNativeSFX", "(eventName: string, gameObjId?: number) -> number", "Trigger native NMS Wwise SFX"),
         ],
-        ["orion.player"] =
+        ["Vector3"] =
         [
-            new("get", "() -> PlayerSnapshot", "Read live player health, shield & currencies"),
-            new("getCombat", "() -> CombatSnapshot", "Read combat & sentinel wanted level"),
-            new("awardUnits", "(amount: number) -> boolean", "Award Units via native cGcPlayerState::AwardUnits"),
-            new("awardNanites", "(amount: number) -> boolean", "Award Nanites via native cGcPlayerState::AwardNanites"),
-            new("setHealth", "(value: number) -> boolean", "Write player health safely"),
-            new("setShield", "(value: number) -> boolean", "Write player shield safely"),
+            new("new", "(x?: number, y?: number, z?: number) -> Vector3", "Create a new Vector3"),
+            new("zero", "Vector3", "Vector3(0, 0, 0)", CompletionKind.Property),
+            new("one", "Vector3", "Vector3(1, 1, 1)", CompletionKind.Property),
         ],
-        ["orion.environment"] =
+        ["Color3"] =
         [
-            new("get", "() -> TelemetrySnapshot", "Read temperature, toxicity, radiation & storm"),
-            new("getBiome", "() -> BiomeSnapshot", "Read current planet GcBiomeType & subBiomeId"),
+            new("new", "(r?: number, g?: number, b?: number) -> Color3", "Create a Color3 from 0..1 floats"),
+            new("fromRGB", "(r: number, g: number, b: number) -> Color3", "Create a Color3 from 0..255 RGB"),
+            new("fromHex", "(hex: string) -> Color3", "Create a Color3 from #RRGGBB hex"),
         ],
-        ["orion.universe"] =
+        ["TweenInfo"] =
         [
-            new("get", "() -> UniverseSnapshot", "Read galaxy, portal address & voxel coords"),
+            new("new", "(time?: number, style?: EasingStyle, direction?: EasingDirection, repeatCount?: number, reverses?: boolean) -> TweenInfo", "Create a TweenInfo"),
         ],
-        ["orion.world"] =
+        ["Enum"] =
         [
-            new("get", "() -> WorldSnapshot", "Read current system, planet & biome"),
-            new("registerInteractToken", "(tag, token) -> ()", "Register world [E] interact trigger"),
+            new("KeyCode", "EnumGroup", "Keyboard & gamepad key codes (F1..F12, Space, E, ...)", CompletionKind.Namespace),
+            new("EasingStyle", "EnumGroup", "Linear, Quad, Cubic, Sine, Back, Bounce, Elastic", CompletionKind.Namespace),
+            new("EasingDirection", "EnumGroup", "In, Out, InOut", CompletionKind.Namespace),
+            new("NotifyKind", "EnumGroup", "Info, Success, Warning, Error", CompletionKind.Namespace),
         ],
-        ["orion.ui"] =
+        ["task"] =
         [
-            new("registerLayer", "(name, mbinPath, opts?) -> boolean", "Register a native NGUI layer"),
-            new("setVisible", "(name, visible: boolean) -> ()", "Show or hide a registered layer"),
-            new("setText", "(layer, elementId, text) -> ()", "Update text on an NGUI element"),
-            new("bindButton", "(layer, elementId, cb) -> ()", "Bind click callback to NGUI button"),
-        ],
-        ["orion.hud"] =
-        [
-            new("toast", "(message: string, durationSec?) -> ()", "Show a HUD toast notification"),
-        ],
-        ["orion.globals"] =
-        [
-            new("get", "(globalClass, fieldName) -> any", "Read a live NMS Gc*Globals field"),
-            new("set", "(globalClass, fieldName, value) -> boolean", "Write a live NMS Gc*Globals field"),
-            new("restore", "(globalClass, fieldName) -> boolean", "Restore original NMS global value"),
-            new("search", "(query, limit?) -> table", "Search live NMS globals by keyword"),
-        ],
-        ["orion.domains"] =
-        [
-            new("recipe", "(name, enabled?, arg?) -> boolean", "Apply a curated NMS gameplay recipe"),
-            new("list", "() -> { string }", "List available domain recipes"),
-        ],
-        ["orion.shaders"] =
-        [
-            new("load", "(relSpvPath: string) -> boolean", "Load Vulkan SPIR-V fragment shader"),
-            new("setUniform", "(name: string, value: number) -> boolean", "Update shader uniform live"),
-        ],
-        ["orion.storage"] =
-        [
-            new("get", "(key: string, defaultVal?) -> any", "Read persisted value"),
-            new("set", "(key: string, value: any) -> ()", "Save persisted value"),
+            new("spawn", "(fn: (...any) -> (), ...any) -> thread", "Run function on next scheduler step"),
+            new("delay", "(seconds: number, fn: (...any) -> (), ...any) -> thread", "Schedule function after delay"),
+            new("defer", "(fn: (...any) -> (), ...any) -> thread", "Defer function to end of frame"),
+            new("wait", "(seconds?: number) -> number", "Yield for duration"),
+            new("cancel", "(handle: thread) -> ()", "Cancel scheduled task"),
         ],
         ["math"] =
         [
@@ -518,53 +490,56 @@ public static partial class LuauEditorEnhancer
                 try
                 {
                     var lines = File.ReadAllLines(dLuau);
-                    string? curNs = null;
-                    string? curSnap = null;
+                    string? curType = null;
                     foreach (var raw in lines)
                     {
                         var line = raw.Trim();
                         var snapMatch = SnapshotDeclRegex().Match(line);
                         if (snapMatch.Success)
                         {
-                            curSnap = snapMatch.Groups[1].Value;
-                            SnapshotTypes.TryAdd(curSnap, []);
-                            continue;
-                        }
-                        var nsMatch = NamespaceDeclRegex().Match(line);
-                        if (nsMatch.Success)
-                        {
-                            curNs = "orion." + nsMatch.Groups[1].Value;
-                            ApiByNamespace.TryAdd(curNs, []);
+                            curType = snapMatch.Groups[1].Value;
+                            // Map Service types (e.g. ExosuitService -> Exosuit, HudService -> HudService) into ApiByNamespace
+                            string nsKey = curType.EndsWith("Service", StringComparison.Ordinal) && curType != "RunService" && curType != "InputService" && curType != "SoundService" && curType != "TweenService" && curType != "HudService" && curType != "SaveService" && curType != "ShaderService" && curType != "BuildingService" && curType != "UniverseService" && curType != "InventoryService" && curType != "CollectionService"
+                                ? curType[..^"Service".Length]
+                                : curType;
+                            ApiByNamespace.TryAdd(nsKey, []);
+                            SnapshotTypes.TryAdd(curType, []);
                             continue;
                         }
                         if (line.StartsWith("}"))
                         {
-                            curNs = null;
-                            curSnap = null;
+                            curType = null;
                             continue;
                         }
-                        if (curNs is not null)
+                        if (curType is not null)
                         {
+                            string nsKey = curType.EndsWith("Service", StringComparison.Ordinal) && curType != "RunService" && curType != "InputService" && curType != "SoundService" && curType != "TweenService" && curType != "HudService" && curType != "SaveService" && curType != "ShaderService" && curType != "BuildingService" && curType != "UniverseService" && curType != "InventoryService" && curType != "CollectionService"
+                                ? curType[..^"Service".Length]
+                                : curType;
                             var fnMatch = MethodDeclRegex().Match(line);
                             if (fnMatch.Success)
                             {
                                 string name = fnMatch.Groups[1].Value;
                                 string sig = $"({fnMatch.Groups[2].Value})";
-                                var list = ApiByNamespace[curNs];
+                                var list = ApiByNamespace[nsKey];
                                 if (!list.Any(x => x.Text == name))
-                                    list.Add(new(name, sig, $"@orion/v1 {curNs}.{name}", CompletionKind.Method));
+                                    list.Add(new(name, sig, $"@orion/v1 {nsKey}:{name}", CompletionKind.Method));
                             }
-                        }
-                        else if (curSnap is not null)
-                        {
-                            var propMatch = PropDeclRegex().Match(line);
-                            if (propMatch.Success)
+                            else
                             {
-                                string pname = propMatch.Groups[1].Value;
-                                string ptype = propMatch.Groups[2].Value.TrimEnd(',');
-                                var list = SnapshotTypes[curSnap];
-                                if (!list.Any(x => x.Text == pname))
-                                    list.Add(new(pname, ptype, $"{curSnap}.{pname}: {ptype}", CompletionKind.Property));
+                                var propMatch = PropDeclRegex().Match(line);
+                                if (propMatch.Success)
+                                {
+                                    string pname = propMatch.Groups[1].Value;
+                                    string ptype = propMatch.Groups[2].Value.TrimEnd(',');
+                                    var kind = ptype.Contains("OrionSignal", StringComparison.Ordinal) ? CompletionKind.NmsEvent : CompletionKind.Property;
+                                    var nsList = ApiByNamespace[nsKey];
+                                    if (!nsList.Any(x => x.Text == pname))
+                                        nsList.Add(new(pname, ptype, $"{nsKey}.{pname}: {ptype}", kind));
+                                    var snapList = SnapshotTypes[curType];
+                                    if (!snapList.Any(x => x.Text == pname))
+                                        snapList.Add(new(pname, ptype, $"{curType}.{pname}: {ptype}", kind));
+                                }
                             }
                         }
                     }
@@ -740,27 +715,40 @@ public static partial class LuauEditorEnhancer
                     ShowStyledCompletion(nsItems);
                     return;
                 }
-                // Local variable type inference (e.g. `local tel = orion.game.getTelemetry()` -> `tel.`)
-                string inferredType = InferVariableType(editor.Text, prefix);
-                if (!string.IsNullOrEmpty(inferredType) && SnapshotTypes.TryGetValue(inferredType, out var snapItems))
+                if (prefix.StartsWith("nms.", StringComparison.Ordinal))
                 {
-                    ShowStyledCompletion(snapItems);
-                    return;
+                    string sub = prefix["nms.".Length..];
+                    if (ApiByNamespace.TryGetValue(sub, out var subItems))
+                    {
+                        ShowStyledCompletion(subItems);
+                        return;
+                    }
+                }
+                // Local variable type inference (e.g. `local nms = require("@orion/v1")`, `local Exosuit = nms:GetService("Exosuit")`)
+                string inferredType = InferVariableType(editor.Text, prefix);
+                if (!string.IsNullOrEmpty(inferredType))
+                {
+                    if (ApiByNamespace.TryGetValue(inferredType, out var svcItems))
+                    {
+                        ShowStyledCompletion(svcItems);
+                        return;
+                    }
+                    if (SnapshotTypes.TryGetValue(inferredType, out var snapItems))
+                    {
+                        ShowStyledCompletion(snapItems);
+                        return;
+                    }
                 }
             }
             else if (e.Text == "\"")
             {
-                // String literal context completion for NMS Globals, Events & Recipes!
+                // String literal context completion for GetService, NMS Globals, Events & Recipes!
                 int lineStart = editor.Document.GetLineByOffset(editor.CaretOffset).Offset;
                 string before = editor.Document.GetText(lineStart, editor.CaretOffset - lineStart);
 
-                if (before.Contains("orion.events.on(", StringComparison.Ordinal) || before.Contains("orion.events.emit(", StringComparison.Ordinal))
+                if (before.Contains(":GetService(", StringComparison.Ordinal))
                 {
-                    ShowStyledCompletion(NmsEvents.Select(ev => new OrionCompletionItem(ev.Name, "NMS Event", ev.Desc, CompletionKind.NmsEvent)));
-                }
-                else if (before.Contains("orion.domains.recipe(", StringComparison.Ordinal))
-                {
-                    ShowStyledCompletion(NmsRecipes.Select(r => new OrionCompletionItem(r.Recipe, "Recipe", r.Desc, CompletionKind.NmsGlobal)));
+                    ShowStyledCompletion(ServiceNames.Select(s => new OrionCompletionItem(s, "NMS Service", $"@orion/v1 {s} service", CompletionKind.Namespace)));
                 }
                 else
                 {
@@ -777,9 +765,10 @@ public static partial class LuauEditorEnhancer
                             }
                         }
                     }
-                    if (before.Contains("orion.globals.get(", StringComparison.Ordinal) ||
-                        before.Contains("orion.globals.set(", StringComparison.Ordinal) ||
-                        before.Contains("orion.globals.restore(", StringComparison.Ordinal))
+                    if (before.Contains("GameGlobals:Get(", StringComparison.Ordinal) ||
+                        before.Contains("GameGlobals:Set(", StringComparison.Ordinal) ||
+                        before.Contains("GameGlobals:Restore(", StringComparison.Ordinal) ||
+                        before.Contains("GameGlobals:Watch(", StringComparison.Ordinal))
                     {
                         lock (NmsGlobals)
                         {
@@ -828,9 +817,9 @@ public static partial class LuauEditorEnhancer
         var list = new List<OrionCompletionItem>();
         foreach (var (word, ins, desc) in LuauKeywords)
             list.Add(new(word, "keyword", desc, CompletionKind.Keyword, ins));
-        list.Add(new("orion", "namespace", "Orion @orion/v1 root API", CompletionKind.Namespace));
-        foreach (var it in ApiByNamespace["orion"])
-            list.Add(new($"orion.{it.Text}", it.SignatureHint, it.Description.ToString() ?? "", CompletionKind.Namespace));
+        list.Add(new("nms", "OrionRuntime", "Orion @orion/v1 Service-Oriented root API", CompletionKind.Namespace));
+        foreach (var svc in ServiceNames)
+            list.Add(new(svc, "NMS Service", $"@orion/v1 {svc} service", CompletionKind.Namespace));
         list.Add(new("math", "stdlib", "Luau math library", CompletionKind.Namespace));
         list.Add(new("string", "stdlib", "Luau string library", CompletionKind.Namespace));
         list.Add(new("table", "stdlib", "Luau table library", CompletionKind.Namespace));
@@ -840,7 +829,16 @@ public static partial class LuauEditorEnhancer
     private static string InferVariableType(string fullCode, string varName)
     {
         if (string.IsNullOrWhiteSpace(varName)) return string.Empty;
-        var m = Regex.Match(fullCode, $@"local\s+{Regex.Escape(varName)}\s*=\s*(orion\.[a-zA-Z0-9_\.]+)\s*\(");
+        var reqMatch = Regex.Match(fullCode, $@"local\s+{Regex.Escape(varName)}\s*=\s*require\(\s*""@orion(?:/v1)?""\s*\)");
+        if (reqMatch.Success)
+            return "nms";
+        var svcMatch = Regex.Match(fullCode, $@"local\s+{Regex.Escape(varName)}\s*=\s*[a-zA-Z_][a-zA-Z0-9_]*:GetService\(\s*""([A-Za-z0-9_]+)""\s*\)");
+        if (svcMatch.Success)
+            return svcMatch.Groups[1].Value;
+        var propSvcMatch = Regex.Match(fullCode, $@"local\s+{Regex.Escape(varName)}\s*=\s*[a-zA-Z_][a-zA-Z0-9_]*\.([A-Za-z0-9_]+)");
+        if (propSvcMatch.Success && ApiByNamespace.ContainsKey(propSvcMatch.Groups[1].Value))
+            return propSvcMatch.Groups[1].Value;
+        var m = Regex.Match(fullCode, $@"local\s+{Regex.Escape(varName)}\s*=\s*([a-zA-Z0-9_]+:[a-zA-Z0-9_]+)\s*\(");
         if (m.Success && MethodReturnType.TryGetValue(m.Groups[1].Value, out var snapType))
             return snapType;
         return string.Empty;
@@ -911,6 +909,6 @@ public static partial class LuauEditorEnhancer
     [GeneratedRegex(@"^([a-zA-Z_][a-zA-Z0-9_]*):\s*([^,;]+),?$")]
     private static partial Regex PropDeclRegex();
 
-    [GeneratedRegex(@"orion\.globals\.(?:get|set|restore)\(\s*""([^""]+)""\s*,\s*""$")]
+    [GeneratedRegex(@"GameGlobals:(?:Get|Set|Restore|Watch)\(\s*""([^""]+)""\s*,\s*""$")]
     private static partial Regex GlobalSecondArgRegex();
 }

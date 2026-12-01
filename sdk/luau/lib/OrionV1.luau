@@ -1,11 +1,11 @@
 --!strict
 -- ============================================================================
--- NMS Orion API v2 (@orion/v2) — Unified Service-Oriented Modding API
+-- NMS Orion API v1 (@orion/v1) — Unified Service-Oriented Modding API
 -- Designed specifically for No Man's Sky offline & single-player modding.
--- Built on top of OrionCore (@orion/v1), @orion/screen & 34 Live NMS Singletons.
+-- Built on top of OrionCore native bindings, @orion/screen & 34 Live NMS Singletons.
 --
 -- Quick Start:
---   local nms = require("@orion/v2")
+--   local nms = require("@orion/v1")
 --   local Exosuit = nms:GetService("Exosuit")
 --   local Starship = nms:GetService("Starship")
 --   local HudService = nms:GetService("HudService")
@@ -16,7 +16,7 @@
 --   HudService:Notify("MyMod", "Speed boosted!", "success", 3)
 -- ============================================================================
 
-local orion = require("@orion/v1")
+local orion = require("@orion/_native")
 
 -- ============================================================================
 -- 1. Core Math & Value Types (Vector3, Color3, TweenInfo, Enum)
@@ -280,7 +280,7 @@ function SignalClass:Fire(...: any)
 		if c.Connected then
 			local ok, err = pcall(c._fn, ...)
 			if not ok then
-				orion.runtime.log("ERROR", "[@orion/v2 Signal] Callback error: " .. tostring(err))
+				orion.runtime.log("ERROR", "[@orion/v1 Signal] Callback error: " .. tostring(err))
 			end
 		end
 	end
@@ -492,7 +492,7 @@ local function stepInternalFrame(dt: number, tick: number)
 		for i = #due, 1, -1 do
 			local ok, err = pcall(due[i].fn)
 			if not ok then
-				orion.runtime.log("ERROR", "[@orion/v2 task] Error: " .. tostring(err))
+				orion.runtime.log("ERROR", "[@orion/v1 task] Error: " .. tostring(err))
 			end
 		end
 	end
@@ -587,7 +587,7 @@ local function stepInternalFrame(dt: number, tick: number)
 	for i = 1, #renderStepBindings do
 		local ok, err = pcall(renderStepBindings[i].fn, dt)
 		if not ok then
-			orion.runtime.log("ERROR", "[@orion/v2 BindToRenderStep] " .. tostring(err))
+			orion.runtime.log("ERROR", "[@orion/v1 BindToRenderStep] " .. tostring(err))
 		end
 	end
 	RenderSteppedSignal:Fire(dt, tick)
@@ -605,7 +605,7 @@ local taskLib = {}
 function taskLib.spawn(fn: (...any) -> (), ...: any): any
 	local args = { ... }
 	local ok, err = pcall(function() fn(table.unpack(args)) end)
-	if not ok then orion.runtime.log("ERROR", "[@orion/v2 task.spawn] " .. tostring(err)) end
+	if not ok then orion.runtime.log("ERROR", "[@orion/v1 task.spawn] " .. tostring(err)) end
 	return nil
 end
 function taskLib.defer(fn: (...any) -> (), ...: any): any
@@ -1195,7 +1195,7 @@ local HudService = createGlobalBackedObject("HudService", {
 		if ok and OrionScreen and OrionScreen.create then
 			return OrionScreen.create(name, options)
 		end
-		orion.runtime.log("WARN", "[@orion/v2 HudService] @orion/screen unavailable")
+		orion.runtime.log("WARN", "[@orion/v1 HudService] @orion/screen unavailable")
 		return nil
 	end,
 	-- Immediate-mode Vulkan 2D Overlay drawing (works natively with zero .MBIN)
@@ -1471,7 +1471,7 @@ local closeCallbacks: { () -> () } = {}
 local nms: any = {
 	ClassName = "OrionRuntime",
 	Name = "NoMansSky",
-	Version = "2.0.0",
+	Version = "1.0.0",
 
 	Vector3 = Vector3Class,
 	Color3 = Color3Class,
@@ -1479,15 +1479,12 @@ local nms: any = {
 	Enum = Enum,
 	task = taskLib,
 	Signal = { new = createSignal },
-
-	-- Direct escape hatch to low-level @orion/v1
-	v1 = orion,
 }
 
 function nms:GetService(serviceName: string): any
 	local svc = services[serviceName]
 	if not svc then
-		error("[@orion/v2] Unknown service '" .. tostring(serviceName) .. "'")
+		error("[@orion/v1] Unknown service '" .. tostring(serviceName) .. "'")
 	end
 	return svc
 end

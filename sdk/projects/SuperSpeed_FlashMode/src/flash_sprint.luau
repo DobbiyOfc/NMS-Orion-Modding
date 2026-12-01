@@ -1,9 +1,9 @@
 --!strict
 --!native
--- SuperSpeed_FlashMode — Upgraded to Orion API v2 (@orion/v2)
+-- SuperSpeed_FlashMode — Upgraded to Orion API v2 (@orion/v1)
 -- Hold Shift for smooth Flash Super-Speed, press F8 to toggle.
 
-local nms = require("@orion/v2")
+local nms = require("@orion/v1")
 local Exosuit = nms:GetService("Exosuit")
 local InputService = nms:GetService("InputService")
 local RunService = nms:GetService("RunService")
@@ -37,7 +37,7 @@ local function restoreNormalSpeed()
 end
 
 function FlashSprint.onBoot()
-	nms.v1.runtime.log("INFO", "Flash Sprint (@orion/v2) loaded — Hold Shift for SuperSpeed, F8 to toggle")
+	nms.v1.runtime.log("INFO", "Flash Sprint (@orion/v1) loaded — Hold Shift for SuperSpeed, F8 to toggle")
 	InputService:BindAction("ToggleFlashSprint", Enum.KeyCode.F8, function()
 		modEnabled = not modEnabled
 		if not modEnabled and isActive then

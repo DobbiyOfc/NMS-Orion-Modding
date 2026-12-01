@@ -1,11 +1,11 @@
 --!strict
 -- ============================================================================
--- Orion API v2 (@orion/v2) — No Man's Sky Showcase Mod
+-- Orion API v2 (@orion/v1) — No Man's Sky Showcase Mod
 -- Hold Left Shift for smooth Flash Super-Speed + Dynamic FOV Tween!
 -- Press F8 to toggle Super-Mode (Infinite Sprint + Jetpack + Fast Ship Hover).
 -- ============================================================================
 
-local nms = require("@orion/v2")
+local nms = require("@orion/v1")
 local Exosuit = nms:GetService("Exosuit")
 local Starship = nms:GetService("Starship")
 local World = nms:GetService("World")

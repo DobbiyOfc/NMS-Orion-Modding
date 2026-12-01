@@ -1228,9 +1228,10 @@ public sealed partial class AnimationEditorViewModel : DocumentViewModelBase
         var sceneName = string.IsNullOrWhiteSpace(ScenePath) ? "MODEL.SCENE.MBIN" : Path.GetFileName(ScenePath);
         LuauSnippet =
             $"-- Orion Animation Integration: {sceneName}\n" +
-            $"local orion = require(\"@orion/v1\")\n" +
+            $"local nms = require(\"@orion/v1\")\n" +
+            $"local World = nms:GetService(\"World\")\n" +
             $"-- Play '{clipName}' on spawned node:\n" +
-            $"orion.anim.play(spawnId, \"{clipName}\", {{ loop = {(SelectedClip?.AnimType == "OneShot" ? "false" : "true")}, speed = 1.0 }})\n";
+            $"World:PlayAnimation(spawnId, \"{clipName}\", {(SelectedClip?.AnimType == "OneShot" ? "false" : "true")}, 1.0)\n";
     }
 
     [RelayCommand]

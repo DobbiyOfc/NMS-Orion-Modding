@@ -1,8 +1,8 @@
 --!strict
--- Pilot Mod: NaniteHud upgraded to Orion API v2 (@orion/v2)
+-- Pilot Mod: NaniteHud upgraded to Orion API v2 (@orion/v1)
 -- Uses Vulkan Overlay HUD (zero .MBIN required) + persistent SaveService storage.
 
-local nms = require("@orion/v2")
+local nms = require("@orion/v1")
 local Player = nms:GetService("Player")
 local HudService = nms:GetService("HudService")
 local InputService = nms:GetService("InputService")
@@ -46,7 +46,7 @@ function Mod.onBoot()
 		HudService:BeginFrame()
 		HudService:DrawRect(32, 32, 300, 96, bg)
 		HudService:DrawRect(32, 32, 300, 3, accent)
-		HudService:DrawText(46, 46, "NANITE TERMINAL (@orion/v2)", accent, 1.0)
+		HudService:DrawText(46, 46, "NANITE TERMINAL (@orion/v1)", accent, 1.0)
 		HudService:DrawText(46, 72, "Location: " .. tostring(Player.Location), textCol, 0.9)
 		HudService:DrawText(46, 94, "Total Claimed: " .. tostring(totalClaimed) .. "  [K] Claim", textCol, 0.9)
 		HudService:EndFrame()

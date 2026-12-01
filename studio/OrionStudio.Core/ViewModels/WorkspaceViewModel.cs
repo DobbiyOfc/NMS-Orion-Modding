@@ -64,7 +64,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private int _liveConflictCount;
     [ObservableProperty] private int _activeOutputTabIndex; // 0 = Output (Unified), 1 = Tests, 2 = Console / REPL
     [ObservableProperty] private LiveTelemetrySnapshot _liveTelemetry = new();
-    [ObservableProperty] private string _replInput = "return orion.player.get().units";
+    [ObservableProperty] private string _replInput = "return nms:GetService(\"Player\"):GetUnits()";
     public ObservableCollection<string> ReplHistory { get; } = [];
     public ObservableCollection<TestLogLine> TestLogs { get; } = [];
     [ObservableProperty] private string _testStatusSummary = "Ready";
@@ -907,8 +907,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             snippet =
                 $"\n-- Spawn {SelectedFileInfo.FileName} via Explorer Registry\n" +
                 $"local Assets = require(\"orion_assets\")\n" +
-                $"local p = orion.player.get()\n" +
-                $"local nodeId = {sym}.Spawn(p.x + 4, p.y, p.z + 4, 1.0)\n" +
+                $"local nodeId = {sym}.SpawnNearPlayer(4, 0, 4, 1.0)\n" +
                 $"{sym}.PlayAnim(nodeId, \"IDLE\", true, 1.0)\n";
         }
         else if (SelectedFileInfo.EngineClass == "AnimationClip")
@@ -917,7 +916,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         }
         else if (SelectedFileInfo.EngineClass == "AudioAsset")
         {
-            snippet = $"\n-- Play Audio '{SelectedFileInfo.FileName}'\nlocal Assets = require(\"orion_assets\")\norion.audio.play({sym})\n";
+            snippet = $"\n-- Play Audio '{SelectedFileInfo.FileName}'\nlocal nms = require(\"@orion/v1\")\nlocal Assets = require(\"orion_assets\")\nnms:GetService(\"SoundService\"):PlayAsset({sym})\n";
         }
         else
         {
@@ -1431,9 +1430,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
                 """,
             _ => $$"""
                 --!strict
-                local orion = require("@orion/v1")
+                local nms = require("@orion/v1")
+                local HudService = nms:GetService("HudService")
 
-                orion.log.info("[{{stem}}] Loaded")
+                HudService:Notify("{{stem}}", "Loaded", "info", 3)
                 """
         };
 

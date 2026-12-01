@@ -1,8 +1,8 @@
-# Orion API v2 (`@orion/v2`) — Service-Oriented Modding API for No Man's Sky
+# Orion API v1 (`@orion/v1`) — Service-Oriented Modding API for No Man's Sky
 
-`@orion/v2` is a built-in, service-oriented Luau API embedded directly inside `OrionCore.dll`. It is designed specifically for **No Man's Sky offline & single-player modding**, giving direct live-RAM property access to **34 NMS global singletons (5,241+ fields)** with automatic per-mod backup and rollback on unload.
+`@orion/v1` is a built-in, service-oriented Luau API embedded directly inside `OrionCore.dll`. It is designed specifically for **No Man's Sky offline & single-player modding**, giving direct live-RAM property access to **34 NMS global singletons (5,241+ fields)** with automatic per-mod backup and rollback on unload.
 
-> `@orion/v2` is 100% backward-compatible with `@orion/v1` (low-level bindings remain accessible via `nms.v1`).
+> `@orion/v1` is 100% backward-compatible with `@orion/v1` (low-level bindings remain accessible via `nms.v1`).
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```lua
 --!strict
-local nms = require("@orion/v2")
+local nms = require("@orion/v1")
 local Exosuit = nms:GetService("Exosuit")
 local Starship = nms:GetService("Starship")
 local TweenService = nms:GetService("TweenService")

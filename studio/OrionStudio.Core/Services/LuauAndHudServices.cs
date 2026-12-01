@@ -22,22 +22,26 @@ public sealed partial class LuauAnalysisService
         if (!string.IsNullOrEmpty(dLuauPath) && File.Exists(dLuauPath))
         {
             var lines = File.ReadAllLines(dLuauPath);
-            string? currentNs = null;
+            string? currentType = null;
             foreach (var raw in lines)
             {
                 var trimmed = raw.Trim();
-                var nsMatch = NamespaceRegex().Match(trimmed);
-                if (nsMatch.Success && !trimmed.Contains("->"))
+                if (trimmed.StartsWith("export type ", StringComparison.Ordinal) && trimmed.EndsWith("{", StringComparison.Ordinal))
                 {
-                    currentNs = nsMatch.Groups[1].Value;
+                    currentType = trimmed["export type ".Length..].Split('=')[0].Trim();
+                    if (currentType.EndsWith("Service", StringComparison.Ordinal) &&
+                        currentType is not ("RunService" or "InputService" or "SoundService" or "TweenService" or "HudService" or "SaveService" or "ShaderService" or "BuildingService" or "UniverseService" or "InventoryService" or "CollectionService"))
+                    {
+                        currentType = currentType[..^"Service".Length];
+                    }
                     continue;
                 }
-                if (currentNs is not null && trimmed == "},")
+                if (currentType is not null && trimmed == "}")
                 {
-                    currentNs = null;
+                    currentType = null;
                     continue;
                 }
-                if (currentNs is not null)
+                if (currentType is not null)
                 {
                     var fnMatch = MethodRegex().Match(trimmed);
                     if (fnMatch.Success)
@@ -45,9 +49,9 @@ public sealed partial class LuauAnalysisService
                         var fn = fnMatch.Groups[1].Value;
                         items.Add(new ApiNamespaceItem
                         {
-                            Namespace = $"orion.{currentNs}.{fn}()",
+                            Namespace = $"{currentType}:{fn}()",
                             Signature = trimmed.TrimEnd(','),
-                            Snippet = $"orion.{currentNs}.{fn}()"
+                            Snippet = $"{currentType}:{fn}()"
                         });
                     }
                 }
@@ -56,32 +60,28 @@ public sealed partial class LuauAnalysisService
 
         if (items.Count == 0)
         {
-            // Built-in standalone @orion/v1 catalog so Studio works without an SDK folder
+            // Built-in standalone @orion/v1 Service-Oriented catalog so Studio works without an SDK folder
             items.AddRange([
-                new ApiNamespaceItem { Namespace = "orion.runtime.log()", Signature = "(level: string, message: string) -> ()", Snippet = "orion.runtime.log(\"INFO\", \"Hello NMS\")" },
-                new ApiNamespaceItem { Namespace = "orion.scheduler.onFrame()", Signature = "(cb: (dt: number, tick: number) -> ()) -> ()", Snippet = "orion.scheduler.onFrame(function(dt, tick)\nend)" },
-                new ApiNamespaceItem { Namespace = "orion.events.on()", Signature = "(eventName: string, cb: (ev: any) -> ()) -> ()", Snippet = "orion.events.on(\"LOCATION_CHANGED\", function(ev)\nend)" },
-                new ApiNamespaceItem { Namespace = "orion.input.bindHotkey()", Signature = "(key: number, cb: () -> ()) -> ()", Snippet = "orion.input.bindHotkey(orion.input.Keys.F9, function()\nend)" },
-                new ApiNamespaceItem { Namespace = "orion.ui.registerLayer()", Signature = "(id: string, mbin: string, opts: any) -> ()", Snippet = "orion.ui.registerLayer(\"HUD_CUSTOM\", \"UI/HUD_CUSTOM.MBIN\", { captureMouse = false })" },
-                new ApiNamespaceItem { Namespace = "orion.ui.setText()", Signature = "(layer: string, element: string, text: string) -> ()", Snippet = "orion.ui.setText(\"HUD_CUSTOM\", \"TITLE_TXT\", \"ORION\")" },
-                new ApiNamespaceItem { Namespace = "orion.ui.bindButton()", Signature = "(layer: string, id: string, rect: any, cb: () -> ()) -> ()", Snippet = "orion.ui.bindButton(\"HUD_CUSTOM\", \"BTN_1\", { x = 0.4, y = 0.5, w = 0.2, h = 0.08 }, function()\nend)" },
-                new ApiNamespaceItem { Namespace = "orion.shaders.registerOverride()", Signature = "(name: string, spvPath: string) -> ()", Snippet = "orion.shaders.registerOverride(\"CEL_PASS\", \"shaders/cel.spv\")" },
-                new ApiNamespaceItem { Namespace = "orion.shaders.setUniform()", Signature = "(name: string, x: number, y?: number, z?: number, w?: number) -> boolean", Snippet = "orion.shaders.setUniform(\"rt_params\", 1.25, 1.0, 0.85, 0.8)" },
-                new ApiNamespaceItem { Namespace = "orion.input.isComboDown()", Signature = "(vkCodes: { number }) -> boolean", Snippet = "orion.input.isComboDown({ orion.input.Keys.CONTROL, orion.input.Keys.F6 })" },
-                new ApiNamespaceItem { Namespace = "orion.input.getGamepad()", Signature = "(index?: number) -> GamepadState", Snippet = "local gp = orion.input.getGamepad(0)" },
-                new ApiNamespaceItem { Namespace = "orion.camera.worldToScreen()", Signature = "(x: number, y: number, z: number) -> ScreenProjection", Snippet = "local p = orion.camera.worldToScreen(0, 2, 15)" },
-                new ApiNamespaceItem { Namespace = "orion.transform.getPlayer()", Signature = "() -> TransformSnapshot", Snippet = "local tf = orion.transform.getPlayer()" },
-                new ApiNamespaceItem { Namespace = "orion.notifications.show()", Signature = "(title: string, body?: string, durationSec?: number, style?: string) -> ()", Snippet = "orion.notifications.show(\"Orion\", \"Active\", 4.0, \"success\")" },
-                new ApiNamespaceItem { Namespace = "orion.inventory.addItem()", Signature = "(container: string, itemId: string, amount: number) -> boolean", Snippet = "orion.inventory.addItem(\"exosuit\", \"GOLD\", 250)" },
-                new ApiNamespaceItem { Namespace = "orion.ship.get()", Signature = "() -> ShipSnapshot", Snippet = "local sh = orion.ship.get()" },
-                new ApiNamespaceItem { Namespace = "orion.multitool.get()", Signature = "() -> MultiToolSnapshot", Snippet = "local mt = orion.multitool.get()" },
-                new ApiNamespaceItem { Namespace = "orion.entities.list()", Signature = "(kindFilter?: string, maxRange?: number) -> { WorldEntity }", Snippet = "local ents = orion.entities.list(\"sentinel\", 100)" },
-                new ApiNamespaceItem { Namespace = "orion.physics.raycast()", Signature = "(ox, oy, oz, dx, dy, dz, maxDist?) -> RaycastHit", Snippet = "local hit = orion.physics.raycast(0, 1.7, 0, 0, 0, 1, 50)" },
-                new ApiNamespaceItem { Namespace = "orion.environment.setTimeOfDay()", Signature = "(hour0To24: number) -> boolean", Snippet = "orion.environment.setTimeOfDay(18.5)" },
-                new ApiNamespaceItem { Namespace = "orion.base.getPowerStats()", Signature = "(baseId: string) -> BasePowerStats", Snippet = "local pwr = orion.base.getPowerStats(\"base_home_01\")" },
-                new ApiNamespaceItem { Namespace = "orion.render.getTargetInfo()", Signature = "() -> RenderTargetInfo", Snippet = "local rt = orion.render.getTargetInfo()" },
-                new ApiNamespaceItem { Namespace = "orion.audio.play2D()", Signature = "(assetPath: string, volume: number?) -> ()", Snippet = "orion.audio.play2D(\"resources/audio/sfx.ogg\", 0.8)" },
-                new ApiNamespaceItem { Namespace = "orion.storage.save()", Signature = "(key: string, data: any) -> ()", Snippet = "orion.storage.save(\"state\", { ok = true })" }
+                new ApiNamespaceItem { Namespace = "nms:GetService()", Signature = "(serviceName: string) -> Service", Snippet = "local Exosuit = nms:GetService(\"Exosuit\")" },
+                new ApiNamespaceItem { Namespace = "Exosuit:SetSpeedProfile()", Signature = "(run, walk?, jetMax?, jetFill?) -> boolean", Snippet = "Exosuit:SetSpeedProfile(24, 10, 28, 3.0)" },
+                new ApiNamespaceItem { Namespace = "Exosuit:EnableInfiniteSprint()", Signature = "(enabled: boolean) -> ()", Snippet = "Exosuit:EnableInfiniteSprint(true)" },
+                new ApiNamespaceItem { Namespace = "Exosuit:EnableInfiniteJetpack()", Signature = "(enabled: boolean) -> ()", Snippet = "Exosuit:EnableInfiniteJetpack(true)" },
+                new ApiNamespaceItem { Namespace = "Starship:Summon()", Signature = "(pos?: Vector3) -> boolean", Snippet = "Starship:Summon()" },
+                new ApiNamespaceItem { Namespace = "RunService.Heartbeat:Connect()", Signature = "(fn: (dt: number, tick: number) -> ()) -> OrionConnection", Snippet = "RunService.Heartbeat:Connect(function(dt, tick)\nend)" },
+                new ApiNamespaceItem { Namespace = "InputService:BindAction()", Signature = "(name: string, key: KeyCode, fn: () -> ()) -> OrionConnection", Snippet = "InputService:BindAction(\"Toggle\", nms.Enum.KeyCode.F7, function()\nend)" },
+                new ApiNamespaceItem { Namespace = "HudService:CreateScreen()", Signature = "(name: string, opts?: any) -> Screen", Snippet = "local screen = HudService:CreateScreen(\"MyHud\", { title = \"Orion\", x = 0.05, y = 0.1, width = 0.25, height = 0.2 })" },
+                new ApiNamespaceItem { Namespace = "HudService:Notify()", Signature = "(title: string, body: string, style?: string, duration?: number) -> ()", Snippet = "HudService:Notify(\"Orion\", \"Mod active!\", \"success\", 3)" },
+                new ApiNamespaceItem { Namespace = "Environment.StormChanged:Connect()", Signature = "(fn: (active: boolean) -> ()) -> OrionConnection", Snippet = "Environment.StormChanged:Connect(function(active)\nend)" },
+                new ApiNamespaceItem { Namespace = "Environment:SetStorm()", Signature = "(active: boolean, intensity?: number) -> boolean", Snippet = "Environment:SetStorm(false)" },
+                new ApiNamespaceItem { Namespace = "World:SpawnScene()", Signature = "(scenePath: string, pos: Vector3, scale?: number) -> any", Snippet = "World:SpawnScene(\"MODELS/COMMON/PLAYER/PLAYERCHARACTER/PLAYERCHARACTER.SCENE.MBIN\", Exosuit:GetPosition(), 1.0)" },
+                new ApiNamespaceItem { Namespace = "World:Raycast()", Signature = "(origin: Vector3, dir: Vector3, maxDist?: number) -> RaycastHit", Snippet = "local hit = World:Raycast(Exosuit:GetPosition(), nms.Vector3.new(0, 0, 1), 50)" },
+                new ApiNamespaceItem { Namespace = "TweenService:Create()", Signature = "(target: any, info: TweenInfo, goals: table) -> Tween", Snippet = "TweenService:Create(Exosuit, nms.TweenInfo.new(1.0), { RunSpeed = 24 }):Play()" },
+                new ApiNamespaceItem { Namespace = "SoundService:PlayAsset()", Signature = "(relPath: string, volume?: number, loop?: boolean) -> number", Snippet = "SoundService:PlayAsset(\"assets/sfx.ogg\", 0.8, false)" },
+                new ApiNamespaceItem { Namespace = "SoundService:MuteVanillaMusic()", Signature = "(mute: boolean) -> boolean", Snippet = "SoundService:MuteVanillaMusic(true)" },
+                new ApiNamespaceItem { Namespace = "ShaderService:Load()", Signature = "(spvPath: string) -> boolean", Snippet = "ShaderService:Load(\"shaders/cel.spv\")" },
+                new ApiNamespaceItem { Namespace = "InventoryService:AddItem()", Signature = "(container: string, itemId: string, amount: number) -> boolean", Snippet = "InventoryService:AddItem(\"exosuit\", \"GOLD\", 250)" },
+                new ApiNamespaceItem { Namespace = "SaveService:Set()", Signature = "(key: string, value: any) -> ()", Snippet = "SaveService:Set(\"state\", { ok = true })" },
+                new ApiNamespaceItem { Namespace = "GameGlobals:Set()", Signature = "(globalClass: string, fieldName: string, value: any) -> boolean", Snippet = "GameGlobals:Set(\"GcPlayerGlobals\", \"GroundRunSpeed\", 20)" }
             ]);
         }
 
@@ -210,13 +210,14 @@ public sealed partial class HudCodeParserService
 {
     public bool IsHudScript(string? code) =>
         !string.IsNullOrWhiteSpace(code) &&
-        (code.Contains("orion.ui.", StringComparison.Ordinal) ||
-         code.Contains("orion.hud.", StringComparison.Ordinal) ||
-         code.Contains("orion.overlay.", StringComparison.Ordinal) ||
-         code.Contains("registerLayer", StringComparison.Ordinal) ||
+        (code.Contains("HudService", StringComparison.Ordinal) ||
+         code.Contains("CreateScreen", StringComparison.Ordinal) ||
+         code.Contains("AddLabel", StringComparison.Ordinal) ||
+         code.Contains("AddButton", StringComparison.Ordinal) ||
+         code.Contains("DrawRect", StringComparison.Ordinal) ||
+         code.Contains("DrawText", StringComparison.Ordinal) ||
          code.Contains("addLabel", StringComparison.Ordinal) ||
          code.Contains("addButton", StringComparison.Ordinal) ||
-         code.Contains("setText(", StringComparison.Ordinal) ||
          code.Contains("OrionScreen", StringComparison.Ordinal));
 
     public HudPreviewModel ParseFromLuau(string code, string scriptName, string? filePath = null)

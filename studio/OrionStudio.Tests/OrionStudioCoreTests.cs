@@ -11,18 +11,19 @@ public class OrionStudioCoreTests
     {
         var parser = new HudCodeParserService();
         const string code = """
-            local orion = require("@orion/v1")
-            orion.ui.registerLayer("HUD_TEST", "UI/HUD_TEST.MBIN", { captureMouse = true })
-            orion.ui.setText("HUD_TEST", "TITLE_TXT", "ORION SCANNER")
-            orion.ui.bindButton("HUD_TEST", "SCAN_BTN", { x = 0.3, y = 0.5, w = 0.2, h = 0.1 }, function() end)
+            local nms = require("@orion/v1")
+            local HudService = nms:GetService("HudService")
+            local screen = HudService:CreateScreen("HUD_TEST", { x = 0.1, y = 0.1, width = 0.3, height = 0.4 })
+            screen:addPanel("MAIN", 0.1, 0.1, 0.3, 0.4)
+            screen:addLabel("TITLE_TXT", "ORION SCANNER", 0.12, 0.14)
+            screen:addActionButton("SCAN_BTN", "SCAN", 0.3, 0.5, 0.2, 0.1, function() end)
             """;
 
         Assert.True(parser.IsHudScript(code));
         var parsed = parser.ParseFromLuau(code, "HUD_Test.luau");
-        Assert.Equal("HUD_TEST", parsed.LayerName);
-        Assert.Equal("ORION SCANNER", parsed.Title);
-        Assert.Contains("TITLE_TXT", parsed.ElementIds);
-        Assert.Contains("SCAN_BTN (bindButton)", parsed.ElementIds);
+        Assert.Equal("HUD_TEST", parsed.Title);
+        Assert.Contains("TITLE_TXT (label)", parsed.ElementIds);
+        Assert.Contains("SCAN_BTN (button)", parsed.ElementIds);
     }
 
     [Fact]
@@ -53,8 +54,8 @@ public class OrionStudioCoreTests
         var svc = new LuauAnalysisService(cli);
         var catalog = svc.LoadApiCatalog();
         Assert.NotEmpty(catalog);
-        Assert.Contains(catalog, item => item.Namespace.StartsWith("orion.actors."));
-        Assert.Contains(catalog, item => item.Namespace.StartsWith("orion.ui."));
+        Assert.Contains(catalog, item => item.Namespace.StartsWith("Exosuit:"));
+        Assert.Contains(catalog, item => item.Namespace.StartsWith("HudService:"));
     }
 
     [Fact]

@@ -761,28 +761,29 @@ public sealed class AdvancedTestRunnerService
         }
 
         var sw = Stopwatch.StartNew();
-        // Verify API namespaces used in Luau against known @orion/v1 namespaces
-        var knownNamespaces = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        // Verify service names used in Luau against known @orion/v1 services
+        var knownServices = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "log", "player", "world", "events", "audio", "storage", "ui", "hud", "input",
-            "net", "time", "math", "render", "shader", "scene", "anim", "mbin", "data",
-            "ship", "weapon", "inventory", "camera", "mod", "timers", "hooks", "memory"
+            "Player", "Exosuit", "Starship", "Exocraft", "Camera", "Scanner", "GravityGun",
+            "World", "Environment", "RunService", "InputService", "SoundService", "TweenService",
+            "HudService", "SaveService", "ShaderService", "BuildingService", "UniverseService",
+            "InventoryService", "CollectionService", "Debris", "GameGlobals"
         };
 
         var unknownApis = new List<string>();
         try
         {
             var lines = await File.ReadAllLinesAsync(mainLuau, ct);
-            var apiRx = new Regex(@"\borion\.([a-zA-Z_][a-zA-Z0-9_]*)\b");
+            var svcRx = new Regex(@":GetService\(\s*""([A-Za-z0-9_]+)""\s*\)");
             for (int i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
                 if (line.TrimStart().StartsWith("--")) continue;
-                foreach (Match m in apiRx.Matches(line))
+                foreach (Match m in svcRx.Matches(line))
                 {
-                    var ns = m.Groups[1].Value;
-                    if (!knownNamespaces.Contains(ns))
-                        unknownApis.Add($"{Path.GetFileName(mainLuau)}:{i + 1}: unknown 'orion.{ns}'");
+                    var svc = m.Groups[1].Value;
+                    if (!knownServices.Contains(svc))
+                        unknownApis.Add($"{Path.GetFileName(mainLuau)}:{i + 1}: unknown service '{svc}'");
                 }
             }
         }
