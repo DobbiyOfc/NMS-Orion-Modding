@@ -1,0 +1,10 @@
+{
+  "id": "example_inventory_save",
+  "name": "Example: Inventory & Save",
+  "version": "1.0.0",
+  "author": "Orion SDK",
+  "api_version": "1.0",
+  "profile": "luau",
+  "entry": "main",
+  "permissions": []
+}

@@ -2,7 +2,7 @@
 
 `@orion/v1` is a built-in, service-oriented Luau API embedded directly inside `OrionCore.dll`. It is designed specifically for **No Man's Sky offline & single-player modding**, giving direct live-RAM property access to **34 NMS global singletons (5,241+ fields)** with automatic per-mod backup and rollback on unload.
 
-> `@orion/v1` is 100% backward-compatible with `@orion/v1` (low-level bindings remain accessible via `nms.v1`).
+> `@orion/v1` follows Semantic Versioning (`1.x` backward-compatible across `1.0`–`1.x.y`; see [VERSIONING.md](../VERSIONING.md)). Low-level bindings remain accessible via `nms.v1` and are classified by stability tier in [api-schema.json](../../api/api-schema.json).
 
 ---
 
@@ -68,8 +68,8 @@ return Mod
 
 No Man's Sky has **two distinct UI pipelines**. Choosing the right one avoids silent failures:
 
-### A. Vulkan Overlay UI (Recommended — Zero `.MBIN` Required, Always Works)
-Rendered directly onto the game's Vulkan swapchain by `OrionCore.dll`. Works immediately in any mod:
+### A. Vulkan Overlay UI (Zero `.MBIN` Required — Experimental)
+Rendered directly onto the game's Vulkan swapchain by `OrionCore.dll`. Vulkan overlay rendering is supported on validated runtime configurations; compatibility may change after game or graphics-driver updates.
 
 1. **Toast Notifications & 3D Waypoints:**
    ```lua
@@ -101,3 +101,22 @@ Rendered directly onto the game's Vulkan swapchain by `OrionCore.dll`. Works imm
 - **Property Change Signals:** `Exosuit:GetPropertyChangedSignal("RunSpeed"):Connect(function(v) ... end)`
 - **Smooth Tweens:** `TweenService:Create(Exosuit, nms.TweenInfo.new(0.35, nms.Enum.EasingStyle.Quad, nms.Enum.EasingDirection.Out), { RunSpeed = 42 }):Play()`
 - **Safe Unload:** Always call `nms:Shutdown()` in `Mod.onUnload()` to restore every modified NMS global cleanly.
+
+---
+
+## 5. Stability Tiers & Service Metadata
+
+Every service and low-level namespace is classified in [`api/api-schema.json`](../../api/api-schema.json) across three tiers:
+
+- **Tier 1 — `stable`:** Default APIs (`RunService`, `TweenService`, `SaveService`, `InputService`, `SoundService`, `CollectionService`, `Debris`, `Exosuit`, `Starship`, `Exocraft`, `Player`).
+- **Tier 2 — `experimental`:** Opt-in / subject to validation after NMS or GPU driver updates (`HudService`, `ShaderService`, `World`, `Environment`, `BuildingService`, `UniverseService`, `InventoryService`, `GameGlobals`).
+- **Tier 3 — `unsafe`:** Privileged capabilities requiring explicit Mod Guard approval (`orion.prober`, `orion.unsafe` with `unsafe.memory`, `unsafe.hooks`, `native.extension`).
+
+| Service | Tier | Required Permission | Validation Level | NMS Compat |
+|---|---|---|---|---|
+| `Player`, `Exosuit`, `Starship`, `Exocraft` | `stable` | None (auto-rollback on unload) | Headless + Reflect | NMS 7.x |
+| `RunService`, `TweenService`, `SaveService`, `InputService`, `SoundService`, `CollectionService`, `Debris` | `stable` | None | Headless | All / Windows x64 |
+| `World`, `Environment`, `BuildingService`, `UniverseService`, `InventoryService`, `GameGlobals` | `experimental` | None | Headless + Reflect | NMS 7.x |
+| `HudService`, `ShaderService` | `experimental` | None | Headless + Vulkan Smoke | NMS 7.x (Vulkan) |
+| `orion.rtti` (`hookVTable`, `intercept`) / `orion.prober` | `unsafe` | `unsafe.hooks` | Headless + Native Tests | NMS 7.x |
+| `orion.unsafe` / Native C++ Extensions | `unsafe` | `unsafe.memory` / `native.extension` | Headless + Native Tests | Windows x64 |

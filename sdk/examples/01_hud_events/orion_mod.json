@@ -1,0 +1,10 @@
+{
+  "id": "example_hud_events",
+  "name": "Example: HUD & Events",
+  "version": "1.0.0",
+  "author": "Orion SDK",
+  "api_version": "1.0",
+  "profile": "luau",
+  "entry": "main",
+  "permissions": []
+}

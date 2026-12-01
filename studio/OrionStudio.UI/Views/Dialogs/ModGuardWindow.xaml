@@ -16,6 +16,8 @@
         <Border Grid.Row="0" Background="#14161B" BorderBrush="#262A34" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,0,0,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ApprovePkgButton" Content="Approve .orionmod" Click="OnApproveSelectedPackageClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Foreground="#38BDF8" BorderBrush="#1E3A5F" Margin="0,0,8,0" ToolTip="Inspect SHA-256, Ed25519 signature, sandbox risk, and approve privileged capabilities" />
+                    <Button Content="API &amp; Bridges" Click="OnInspectApiAndBridgesClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" ToolTip="Inspect @orion/v1 capability tiers and external bridge compatibility" />
                     <Button Content="Re-Audit" Click="OnRefreshClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" ToolTip="Re-scan all mods, conflicts, and game build compatibility" />
                     <Button Content="Disable All" Click="OnDisableAllClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Foreground="#FCA5A5" BorderBrush="#7F1D1D" Margin="0,0,8,0" ToolTip="Disable every mod across all backends (Safe Boot)" />
                     <Button Content="Enable All" Click="OnEnableAllClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Foreground="#86EFAC" BorderBrush="#1F4A31" Margin="0,0,8,0" ToolTip="Re-enable all listed mods" />
@@ -50,7 +52,7 @@
                         <TextBlock Text="Installed Mods (Orion • NMS.py • AMUMSS • Nexus)" FontSize="12.5" FontWeight="SemiBold" Foreground="#F1F5F9" />
                         <TextBlock Text="Use the checkbox on any mod to enable or disable it without deleting files." FontSize="10.5" Foreground="#94A3B8" Margin="0,2,0,0" />
                     </StackPanel>
-                    <ListBox x:Name="ModsListBox" Grid.Row="1" Background="#0F1116" BorderBrush="#222630" BorderThickness="1" HorizontalContentAlignment="Stretch">
+                    <ListBox x:Name="ModsListBox" Grid.Row="1" SelectionChanged="OnModSelectionChanged" Background="#0F1116" BorderBrush="#222630" BorderThickness="1" HorizontalContentAlignment="Stretch">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="#161922" BorderBrush="#262B36" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="3,3">

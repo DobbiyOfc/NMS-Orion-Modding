@@ -1,26 +1,15 @@
 --!strict
--- Universal Field Terminal (Luau @orion/v1)
--- Trigger: Hotkey K or [E] on UT_FIELDTERM / TERMINAL DE CAMPO
+-- Universal Field Terminal (@orion/v1)
+-- Trigger: Hotkey K
 -- 4 Tabs: OVERVIEW, ANALYSIS (async scan), STORAGE (persisted), SETTINGS (diagnostics, calibration, 2-step reset)
 
-local orion = require("@orion/v1")
-
-local LAYER = "ut_terminal"
-local MBIN_PATH = "UI/HUD/UT_FIELD_TERMINAL.MBIN"
-
-local TAB_PANELS = {
-    OVERVIEW = "TAB_P_OVERVIEW",
-    ANALYSIS = "TAB_P_ANALYSIS",
-    STORAGE = "TAB_P_STORAGE",
-    SETTINGS = "TAB_P_SETTINGS",
-}
-
-local TAB_BTN_PREFIX = {
-    OVERVIEW = "BTN_OV_",
-    ANALYSIS = "BTN_AN_",
-    STORAGE = "BTN_ST_",
-    SETTINGS = "BTN_SE_",
-}
+local nms = require("@orion/v1")
+local SaveService = nms:GetService("SaveService")
+local InputService = nms:GetService("InputService")
+local HudService = nms:GetService("HudService")
+local Environment = nms:GetService("Environment")
+local ShaderService = nms:GetService("ShaderService")
+local RunService = nms:GetService("RunService")
 
 local STORAGE_CAPACITIES = {
     Balanced = 250,
@@ -28,7 +17,7 @@ local STORAGE_CAPACITIES = {
     HighCapacity = 500,
 }
 
-local saved = orion.storage.load("ut_state", {
+local saved = SaveService:Read("ut_state", {
     storageMode = "Balanced",
     calibrationLevel = 0,
 })
@@ -36,19 +25,18 @@ local saved = orion.storage.load("ut_state", {
 local visible = false
 local activeTab = "OVERVIEW"
 local storageMode: string = tostring(saved.storageMode or "Balanced")
-local pendingStorageMode: string = storageMode
 local calibrationLevel: number = tonumber(saved.calibrationLevel) or 0
 local scanning = false
 local resetConfirmPending = false
+local screen: any = nil
+local elapsed = 0
 
 local function syncUI()
-    for tab, panel in pairs(TAB_PANELS) do
-        orion.ui.setElementVisible(LAYER, panel, tab == activeTab)
-    end
-    orion.ui.setActiveButtonPrefix(LAYER, TAB_BTN_PREFIX[activeTab] or "")
-    orion.ui.setText(LAYER, "TXT_STATUS", scanning and "SCANNING" or "READY")
-    orion.ui.setText(LAYER, "TXT_STORAGE_MODE", storageMode .. " (" .. tostring(STORAGE_CAPACITIES[storageMode] or 250) .. ")")
-    orion.ui.setText(LAYER, "TXT_CALIBRATION", "Calib: " .. tostring(calibrationLevel))
+    if not screen then return end
+    screen:setText("TXT_STATUS", scanning and "SCANNING" or "READY")
+    screen:setText("TXT_STORAGE_MODE", storageMode .. " (" .. tostring(STORAGE_CAPACITIES[storageMode] or 250) .. ")")
+    screen:setText("TXT_CALIBRATION", "Calib: " .. tostring(calibrationLevel))
+    screen:setText("TXT_TAB", "Tab: " .. activeTab)
 end
 
 local function switchTab(tab: string)
@@ -59,7 +47,9 @@ end
 
 local function setTerminalVisible(v: boolean)
     visible = v
-    orion.ui.setVisible(LAYER, visible)
+    if screen then
+        screen:setVisible(visible)
+    end
     if visible then
         syncUI()
     end
@@ -68,99 +58,71 @@ end
 local Mod = {}
 
 function Mod.onBoot()
-    if not orion.capabilities.has("ui.nativeLayers") then
-        orion.runtime.log("WARN", "UniversalFieldTerminal: ui.nativeLayers unavailable")
-        return
-    end
-
-    orion.ui.registerLayer(LAYER, MBIN_PATH, { captureMouse = true })
-    orion.world.registerInteractToken("UT_FIELDTERM", "UT_FIELDTERM")
-    orion.world.registerInteractToken("UT_FIELDTERM", "TERMINAL DE CAMPO")
-
-    orion.events.on("WORLD_INTERACT", function(ev)
-        if ev.tag == "UT_FIELDTERM" then
-            setTerminalVisible(not visible)
-        end
-    end)
-
-    orion.input.bindHotkey(orion.input.Keys.K, function()
-        setTerminalVisible(not visible)
-    end)
-    orion.input.bindHotkey(orion.input.Keys.ESCAPE, function()
-        if visible then setTerminalVisible(false) end
-    end)
-    orion.input.bindHotkey(orion.input.Keys.TAB, function()
-        if visible then setTerminalVisible(false) end
-    end)
-    orion.input.bindHotkey(orion.input.Keys.RBUTTON, function()
-        if visible then setTerminalVisible(false) end
-    end)
-
-    -- Tab buttons
-    orion.ui.bindButton(LAYER, "BTN_TAB_OVERVIEW", { x = 8, y = 22, w = 18, h = 5 }, function() switchTab("OVERVIEW") end)
-    orion.ui.bindButton(LAYER, "BTN_TAB_ANALYSIS", { x = 28, y = 22, w = 18, h = 5 }, function() switchTab("ANALYSIS") end)
-    orion.ui.bindButton(LAYER, "BTN_TAB_STORAGE",  { x = 48, y = 22, w = 18, h = 5 }, function() switchTab("STORAGE") end)
-    orion.ui.bindButton(LAYER, "BTN_TAB_SETTINGS", { x = 68, y = 22, w = 18, h = 5 }, function() switchTab("SETTINGS") end)
-
-    -- Function A: Planet Scan (distributed async coroutine)
-    orion.ui.bindButton(LAYER, "BTN_AN_SCAN", { x = 15, y = 40, w = 25, h = 6 }, function()
+    screen = HudService:CreateScreen("ut_terminal", { title = "UNIVERSAL FIELD TERMINAL", x = 0.08, y = 0.14, width = 0.42, height = 0.48 })
+    screen:addPanel("BG", 0.08, 0.14, 0.42, 0.48)
+    screen:addLabel("TXT_TAB", "Tab: OVERVIEW", 0.10, 0.17)
+    screen:addLabel("TXT_STATUS", "READY", 0.10, 0.22)
+    screen:addLabel("TXT_LOC", Environment.BiomeName, 0.10, 0.26)
+    screen:addLabel("TXT_STORAGE_MODE", storageMode, 0.10, 0.30)
+    screen:addLabel("TXT_CALIBRATION", "Calib: " .. tostring(calibrationLevel), 0.10, 0.34)
+    screen:addLabel("TXT_DIAG", "Ready", 0.10, 0.38)
+    screen:addActionButton("BTN_SCAN", "SCAN PLANET", 0.10, 0.44, 0.18, 0.05, function()
         if scanning then return end
         scanning = true
         syncUI()
-        orion.scheduler.spawn("planet_scan", function()
-            for step = 1, 10 do
-                orion.ui.setElementWidth(LAYER, "BAR_SCAN", step * 10.0)
-                orion.scheduler.yield()
-            end
+        nms.task.delay(0.6, function()
             scanning = false
             syncUI()
-            orion.events.emit("UT_SCAN_COMPLETE", { status = "COMPLETE" })
+            HudService:Notify("UniversalFieldTerminal", "Planet scan complete", "success", 2.5)
         end)
     end)
-
-    -- Function B: Diagnostics + Function C: Calibration + Function D: 2-step Reset
-    orion.ui.bindButton(LAYER, "BTN_SE_DIAG", { x = 15, y = 40, w = 22, h = 6 }, function()
-        local d = orion.game.getDiagnostics()
-        orion.ui.setText(LAYER, "TXT_DIAG", tostring(d.width) .. "x" .. tostring(d.height) .. (d.audioReady and " AUDIO:OK" or " AUDIO:OFF"))
-    end)
-    orion.ui.bindButton(LAYER, "BTN_SE_CALIB", { x = 40, y = 40, w = 22, h = 6 }, function()
+    screen:addActionButton("BTN_CALIB", "CALIBRATE", 0.30, 0.44, 0.18, 0.05, function()
         calibrationLevel += 1
-        orion.storage.save("ut_state", { storageMode = storageMode, calibrationLevel = calibrationLevel })
+        SaveService:Write("ut_state", { storageMode = storageMode, calibrationLevel = calibrationLevel })
         syncUI()
     end)
-    orion.ui.bindButton(LAYER, "BTN_SE_RESET", { x = 65, y = 40, w = 22, h = 6 }, function()
+    screen:addActionButton("BTN_DIAG", "DIAGNOSTICS", 0.10, 0.51, 0.18, 0.05, function()
+        local rt = ShaderService:GetRenderTargetInfo()
+        screen:setText("TXT_DIAG", tostring(rt.width or 1920) .. "x" .. tostring(rt.height or 1080))
+    end)
+    screen:addActionButton("BTN_RESET", "RESET", 0.30, 0.51, 0.18, 0.05, function()
         if not resetConfirmPending then
             resetConfirmPending = true
-            orion.ui.setText(LAYER, "TXT_STATUS", "CONFIRM RESET")
+            screen:setText("TXT_STATUS", "CONFIRM RESET")
         else
             resetConfirmPending = false
             calibrationLevel = 0
             storageMode = "Balanced"
-            pendingStorageMode = "Balanced"
-            orion.storage.save("ut_state", { storageMode = storageMode, calibrationLevel = calibrationLevel })
+            SaveService:Write("ut_state", { storageMode = storageMode, calibrationLevel = calibrationLevel })
             syncUI()
         end
     end)
+    screen:setVisible(false)
 
-    -- Storage Apply
-    orion.ui.bindButton(LAYER, "BTN_ST_HIGH", { x = 15, y = 40, w = 22, h = 6 }, function()
-        pendingStorageMode = "HighCapacity"
-        storageMode = pendingStorageMode
-        orion.storage.save("ut_state", { storageMode = storageMode, calibrationLevel = calibrationLevel })
-        syncUI()
+    InputService:BindAction("UT_Toggle", nms.Enum.KeyCode.K, function()
+        setTerminalVisible(not visible)
+    end)
+    InputService:BindAction("UT_CloseEsc", nms.Enum.KeyCode.Escape, function()
+        if visible then setTerminalVisible(false) end
+    end)
+    InputService:BindAction("UT_Tab1", nms.Enum.KeyCode.F6, function()
+        switchTab("ANALYSIS")
     end)
 
-    -- Interval telemetry refresh only when terminal is visible
-    orion.scheduler.every(0.5, function()
-        if visible then
-            local tel = orion.game.getTelemetry()
-            orion.ui.setText(LAYER, "TXT_LOC", tel.locationName)
-        end
+    RunService.Heartbeat:Connect(function(dt: number)
+        if not visible then return end
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+        local tel = Environment:GetTelemetry()
+        screen:setText("TXT_LOC", tostring(tel.locationName or Environment.BiomeName))
     end)
 end
 
 function Mod.onUnload()
-    orion.ui.setVisible(LAYER, false)
+    if screen then
+        screen:setVisible(false)
+    end
 end
 
 return Mod

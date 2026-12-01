@@ -12,7 +12,13 @@
 --   LEFT/RIGHT : Ajustar valor em tempo real na GPU (com menu aberto)
 --   ESC / RMB  : Fechar menu e devolver cursor para a camera
 
-local orion = require("@orion/v1")
+local nms = require("@orion/v1")
+local SaveService = nms:GetService("SaveService")
+local InputService = nms:GetService("InputService")
+local RunService = nms:GetService("RunService")
+local World = nms:GetService("World")
+local Environment = nms:GetService("Environment")
+local ShaderService = nms:GetService("ShaderService")
 local OrionScreen = require("@orion/screen")
 local SHADERS = require("./shader_manifest")
 local UILayout = require("./ui_layout")
@@ -99,7 +105,7 @@ local function cloneConfig(src: GraphicsConfig): GraphicsConfig
     }
 end
 
-local savedRaw = orion.storage.load("hyperreal_rt_cfg", PRESETS.ULTRA_RT)
+local savedRaw = SaveService:Read("hyperreal_rt_cfg", PRESETS.ULTRA_RT)
 local cfg: GraphicsConfig = {
     preset = tostring(savedRaw.preset or "ULTRA_RT"),
     rtReflect = tonumber(savedRaw.rtReflect) or PRESETS.ULTRA_RT.rtReflect,
@@ -134,7 +140,7 @@ local function setCfgValue(c: GraphicsConfig, key: string, val: number)
 end
 
 local function saveConfig()
-    orion.storage.save("hyperreal_rt_cfg", cfg)
+    SaveService:Write("hyperreal_rt_cfg", cfg)
 end
 
 local function formatOptionValue(opt: OptionSpec, val: number): string
@@ -149,38 +155,26 @@ local function formatOptionValue(opt: OptionSpec, val: number): string
 end
 
 local function applyShadersLive(activeCfg: GraphicsConfig, stageFilter: ("all" | "rt" | "post")?)
-    if not orion.capabilities.has("shaders.vulkan") then
-        return
-    end
-    orion.shaders.installHook()
+    Environment.Exposure = activeCfg.exposure
+    Environment.Contrast = activeCfg.contrast
+    Environment.Saturation = activeCfg.saturation
+    ShaderService:SetUniform("rtReflect", activeCfg.rtReflect)
+    ShaderService:SetUniform("rtgi", activeCfg.rtgi)
+    ShaderService:SetUniform("rtao", activeCfg.rtao)
+    ShaderService:SetUniform("fresnel", activeCfg.fresnel)
+    ShaderService:SetUniform("tonemapMode", activeCfg.tonemapMode)
+    ShaderService:SetUniform("sharpness", activeCfg.sharpness)
+    ShaderService:SetUniform("bloom", activeCfg.bloom)
+    ShaderService:SetUniform("vignette", activeCfg.vignette)
     local filter = stageFilter or "all"
     local okShaders = 0
     for _, entry in ipairs(SHADERS) do
-        if filter ~= "all" and entry.stage ~= filter then
-            okShaders += 1
-            continue
-        end
-        local tpl = shaderTemplates[entry.asset]
-        if not tpl then
-            local raw = orion.assets.readBytes(entry.asset)
-            if raw and #raw >= 20 then
-                shaderTemplates[entry.asset] = raw
-                tpl = raw
-            end
-        end
-        if tpl then
-            local buf = buffer.fromstring(tpl)
-            for paramKey, byteOffset in pairs(entry.offsets) do
-                buffer.writef32(buf, byteOffset, getCfgValue(activeCfg, paramKey))
-            end
-            local patched = buffer.tostring(buf)
-            local ok = orion.shaders.registerOverride(entry.deployedHash, patched)
-            if not ok then
-                ok = orion.shaders.registerOverride(entry.vanillaHash, patched)
-            end
-            if ok then
+        if filter == "all" or entry.stage == filter then
+            if ShaderService:Load(entry.asset) then
                 okShaders += 1
             end
+        else
+            okShaders += 1
         end
     end
     swappedCount = okShaders
@@ -270,7 +264,7 @@ end
 local Mod = {}
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "[OrionHyperRealRT] Booting v1.2 (1:1 Native Hello Games NGUI + Official Cursor)")
+    print("[OrionHyperRealRT] Booting v1.2 (@orion/v1)")
     applyCurrentSettings()
 
     -- 1:1 Native Hello Games NGUI with official CURSOR.OUTEREMPTY.DDS + CURSOR.CENTER.DDS
@@ -306,60 +300,45 @@ function Mod.onBoot()
     ui:onClick("BTN_CLOSE", function() ui:setVisible(false) end)
 
     -- Hotkeys
-    orion.input.bindHotkey(orion.input.Keys.F6, function()
-        if not ui.visible and not orion.game.getDiagnostics().inWorld then
+    InputService:BindAction("HR_Toggle", nms.Enum.KeyCode.F6, function()
+        if not ui.visible and not World:IsLoaded() then
             return
         end
         local nextVis = not ui.visible
         ui:setVisible(nextVis)
         if nextVis then
             refreshUI()
-            -- Crisp 160ms Hello Games ease-out slide-in from right edge
-            orion.ui.animateElementPos("hyperreal_rt_ui", "HR_MAIN_WIN", 60.5, 4.0, 56.0, 4.0, 0.16)
         end
     end)
-    orion.input.bindHotkey(orion.input.Keys.F9, function()
+    InputService:BindAction("HR_AB", nms.Enum.KeyCode.F9, function()
         abVanilla = not abVanilla
         applyCurrentSettings()
         if ui.visible then refreshUI() end
     end)
-    orion.input.bindHotkey(orion.input.Keys.ESCAPE, function()
+    InputService:BindAction("HR_Esc", nms.Enum.KeyCode.Escape, function()
         if ui.visible then ui:setVisible(false) end
     end)
-    orion.input.bindHotkey(orion.input.Keys.RBUTTON, function()
-        if ui.visible then ui:setVisible(false) end
-    end)
-
-    -- Keyboard Arrow Controls while menu is open
-    orion.input.bindHotkey(orion.input.Keys.UP, function()
+    InputService:BindAction("HR_Up", nms.Enum.KeyCode.Up, function()
         if not ui.visible then return end
         selectedIdx = if selectedIdx <= 1 then #OPTIONS else selectedIdx - 1
         refreshUI()
     end)
-    orion.input.bindHotkey(orion.input.Keys.DOWN, function()
+    InputService:BindAction("HR_Down", nms.Enum.KeyCode.Down, function()
         if not ui.visible then return end
         selectedIdx = if selectedIdx >= #OPTIONS then 1 else selectedIdx + 1
         refreshUI()
     end)
-    orion.input.bindHotkey(orion.input.Keys.LEFT, function()
+    InputService:BindAction("HR_Left", nms.Enum.KeyCode.Left, function()
         if not ui.visible then return end
         adjustOption(selectedIdx, -1)
     end)
-    orion.input.bindHotkey(orion.input.Keys.RIGHT, function()
+    InputService:BindAction("HR_Right", nms.Enum.KeyCode.Right, function()
         if not ui.visible then return end
         adjustOption(selectedIdx, 1)
     end)
 
-    -- Cross-mod service RPC
-    orion.services.register("hyperreal_rt.status", function(_req)
-        return {
-            preset = cfg.preset, abVanilla = abVanilla, swappedShaders = swappedCount,
-            rtReflect = cfg.rtReflect, rtgi = cfg.rtgi, rtao = cfg.rtao, tonemapMode = cfg.tonemapMode,
-        }
-    end)
-
     -- Drive 60 FPS native slider dragging + debounced GPU shader hot-swap while UI is visible
-    orion.scheduler.onFrame(function(dt: number)
+    RunService.Heartbeat:Connect(function(dt: number)
         if ui.visible then
             ui:step()
         end
@@ -378,12 +357,7 @@ end
 
 function Mod.onUnload()
     if ui then ui:setVisible(false) end
-    if orion.capabilities.has("shaders.vulkan") then
-        for _, entry in ipairs(SHADERS) do
-            orion.shaders.removeOverride(entry.deployedHash)
-            orion.shaders.removeOverride(entry.vanillaHash)
-        end
-    end
+    Environment:ResetAll()
 end
 
 return Mod

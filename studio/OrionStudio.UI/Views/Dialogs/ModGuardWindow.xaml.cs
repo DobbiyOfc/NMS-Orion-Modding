@@ -8,6 +8,8 @@ namespace OrionStudio.UI.Views.Dialogs;
 public partial class ModGuardWindow : Window
 {
     private readonly ModGuardService _guard = new();
+    private readonly ModApprovalStore _approvalStore = new();
+    private readonly CapabilityInspectorService _capInspector = new();
     private readonly string _nmsGameDir;
     private readonly string? _orionRepoRoot;
     private readonly ObservableCollection<UniversalModEntry> _mods = [];
@@ -82,6 +84,86 @@ public partial class ModGuardWindow : Window
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RunAudit();
+
+    private void OnModSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ModsListBox.SelectedItem is not UniversalModEntry entry) return;
+        if (!entry.FullPath.EndsWith(".orionmod", StringComparison.OrdinalIgnoreCase) &&
+            !entry.FullPath.EndsWith(".orionmod.disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            FooterStatus.Text = $"[{entry.Backend}] {entry.Name} — {entry.LocationHint}";
+            return;
+        }
+        try
+        {
+            var info = _approvalStore.InspectPackage(entry.FullPath);
+            var sigText = info.IsSigned ? $"Signed ({info.PublisherPubKey[..Math.Min(12, info.PublisherPubKey.Length)]}...)" : "Unsigned";
+            var appText = info.IsApprovedForCurrentHash ? "Approved" : "Approval Required";
+            FooterStatus.Text = $"{info.Category} • {sigText} • {appText} • {info.SandboxWarningBanner}";
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = $"⚠ Could not inspect package: {ex.Message}";
+        }
+    }
+
+    private void OnApproveSelectedPackageClick(object sender, RoutedEventArgs e)
+    {
+        if (ModsListBox.SelectedItem is not UniversalModEntry entry ||
+            (!entry.FullPath.EndsWith(".orionmod", StringComparison.OrdinalIgnoreCase) &&
+             !entry.FullPath.EndsWith(".orionmod.disabled", StringComparison.OrdinalIgnoreCase)))
+        {
+            FooterStatus.Text = "Select a .orionmod package in the list first.";
+            return;
+        }
+
+        try
+        {
+            var info = _approvalStore.InspectPackage(entry.FullPath);
+            var perms = info.RequestedPermissions.Count > 0 ? string.Join(", ", info.RequestedPermissions) : "(none)";
+            var sigLabel = info.IsSigned ? $"SIGNED ({info.PublisherPubKey[..Math.Min(16, info.PublisherPubKey.Length)]}...)" : "UNSIGNED";
+            var prompt =
+                $"Mod: {info.ModId} ({info.Category})\n" +
+                $"API: v{info.ApiVersion} | Signature: {sigLabel}\n" +
+                $"SHA-256: {info.PackageSha256}\n" +
+                $"Requested Capabilities: {perms}\n\n" +
+                $"{info.SandboxWarningBanner}\n\n" +
+                "Approve these capabilities for this exact SHA-256 hash?";
+
+            if (MessageBox.Show(this, prompt, "Mod Guard — Capability Approval", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            {
+                _approvalStore.SaveApproval(info.ModId, info.PackageSha256, info.ApiVersion, info.RequestedPermissions);
+                FooterStatus.Text = $"✓ Approved {info.ModId} for SHA-256 {info.PackageSha256[..12]}...";
+            }
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = $"✕ Approval failed: {ex.Message}";
+        }
+    }
+
+    private void OnInspectApiAndBridgesClick(object sender, RoutedEventArgs e)
+    {
+        _issues.Clear();
+        foreach (var b in BridgeHealthService.GetTestedCompatibilityTable())
+        {
+            _issues.Add(new ModAuditIssue("INFO", "BRIDGE", $"{b.BridgeName} ({b.TestedVersion})",
+                $"{b.ExecutionMode} • {b.BackupPolicy} • {b.SupportBoundary}", "#38BDF8"));
+        }
+
+        var schemaPath = string.IsNullOrEmpty(_orionRepoRoot)
+            ? string.Empty
+            : System.IO.Path.Combine(_orionRepoRoot, "api", "api-schema.json");
+        if (!string.IsNullOrEmpty(schemaPath) && System.IO.File.Exists(schemaPath))
+        {
+            var diags = _capInspector.Inspect(schemaPath, Array.Empty<string>(), "1.0", allowExperimental: true);
+            foreach (var d in diags.Where(x => !x.IsAvailable || x.Tier == "unsafe"))
+            {
+                _issues.Add(new ModAuditIssue("WARN", "API", $"{d.Kind}: {d.Name} [{d.Tier}]", d.Reason, "#FBBF24"));
+            }
+        }
+        FooterStatus.Text = "✓ Loaded bridge compatibility table and @orion/v1 capability diagnostics.";
+    }
 
     private void OnCopyAllClick(object sender, RoutedEventArgs e)
     {

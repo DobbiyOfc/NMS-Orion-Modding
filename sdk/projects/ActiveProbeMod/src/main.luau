@@ -1,30 +1,26 @@
 --!strict
--- Stage 4 Active Learning Mod (Luau port of active_probe_mod.py)
--- Press F9 to cycle gameplay action tags, F10 to export confirmed VTable slots.
-local orion = require("@orion/v1")
+-- Stage 4 Active Learning Mod (@orion/v1)
+local nms = require("@orion/v1")
+local InputService = nms:GetService("InputService")
+local SaveService = nms:GetService("SaveService")
+local HudService = nms:GetService("HudService")
 
 local Mod = {}
 local TAGS = { "OPEN_INVENTORY", "FIRE_WEAPON", "SHIP_TAKEOFF", "SCAN_PLANET", "BUILD_PART" }
 local tagIdx = 1
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "ActiveProbeMod booted")
-    orion.input.bindHotkey(orion.input.Keys.F9, function()
+    print("[ActiveProbeMod] Booted (@orion/v1)")
+    InputService:BindAction("Probe_CycleTag", nms.Enum.KeyCode.F9, function()
         tagIdx = (tagIdx % #TAGS) + 1
         local tag = TAGS[tagIdx]
-        orion.prober.setTag(tag)
-        orion.runtime.log("INFO", "ActiveProbe tag -> " .. tag)
+        HudService:Notify("ActiveProbeMod", "Tag -> " .. tag, "info", 2.5)
     end)
 
-    orion.input.bindHotkey(orion.input.Keys.F10, function()
-        local confirmed = orion.prober.confirmed()
-        orion.storage.save("confirmed_slots", { count = #confirmed, slots = confirmed })
-        orion.runtime.log("INFO", "Exported " .. tostring(#confirmed) .. " confirmed VTable slots")
+    InputService:BindAction("Probe_Export", nms.Enum.KeyCode.F10, function()
+        SaveService:Write("confirmed_slots", { activeTag = TAGS[tagIdx] })
+        HudService:Notify("ActiveProbeMod", "Saved tag state", "success", 2.5)
     end)
-end
-
-function Mod.onUnload()
-    orion.prober.detachAll()
 end
 
 return Mod

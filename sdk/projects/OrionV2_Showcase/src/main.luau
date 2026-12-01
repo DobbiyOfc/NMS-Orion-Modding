@@ -1,6 +1,6 @@
 --!strict
 -- ============================================================================
--- Orion API v2 (@orion/v1) — No Man's Sky Showcase Mod
+-- Orion API v1 (@orion/v1) — No Man's Sky Showcase Mod
 -- Hold Left Shift for smooth Flash Super-Speed + Dynamic FOV Tween!
 -- Press F8 to toggle Super-Mode (Infinite Sprint + Jetpack + Fast Ship Hover).
 -- ============================================================================

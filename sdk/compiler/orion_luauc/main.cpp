@@ -140,6 +140,20 @@ int main(int argc, char** argv) {
         return 3;
     }
 
+    {
+        auto dot = parsed.api_version.find('.');
+        bool ver_ok = (dot != std::string::npos && dot > 0);
+        for (size_t i = 0; ver_ok && i < dot; ++i) {
+            if (parsed.api_version[i] < '0' || parsed.api_version[i] > '9') ver_ok = false;
+        }
+        int major = ver_ok ? std::atoi(parsed.api_version.substr(0, dot).c_str()) : -1;
+        if (major != 1) {
+            std::cerr << "[orion_luauc] Unsupported api_version '" << parsed.api_version
+                      << "' (expected major 1.x, e.g. 1.0 or 1.2.0)\n";
+            return 3;
+        }
+    }
+
     Luau::CompileOptions opts;
     opts.optimizationLevel = debug_mode ? 1 : 2;
     opts.debugLevel = debug_mode ? 2 : 0; // Strip local names & line info in closed release builds!

@@ -1,0 +1,10 @@
+{
+  "id": "example_ipc_bridge",
+  "name": "Example: Inter-Mod IPC",
+  "version": "1.0.0",
+  "author": "Orion SDK",
+  "api_version": "1.0",
+  "profile": "luau",
+  "entry": "main",
+  "permissions": []
+}

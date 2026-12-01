@@ -29,6 +29,7 @@ OrionLuauHost::OrionLuauHost(orion::contract::IOrionApiV1* api, std::filesystem:
     telemetry_dir_ = storage_root_.parent_path() / "telemetry";
     globals_.AutoLoadCache(storage_root_);
     rtti_.AutoLoad(storage_root_);
+    ReloadApprovals();
 }
 
 std::vector<std::string> OrionLuauHost::LoadedModIds() const {
@@ -348,6 +349,7 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
     lua_pushcfunction(L, l_prober_setTag, "setTag");       lua_setfield(L, -2, "setTag");
     lua_pushcfunction(L, l_prober_ingest, "ingest");       lua_setfield(L, -2, "ingest");
     lua_pushcfunction(L, l_prober_confirmed, "confirmed"); lua_setfield(L, -2, "confirmed");
+    lua_pushcfunction(L, l_prober_detachOwn, "detachOwn"); lua_setfield(L, -2, "detachOwn");
     lua_pushcfunction(L, l_prober_detachAll, "detachAll"); lua_setfield(L, -2, "detachAll");
     lua_setfield(L, -2, "prober");
 

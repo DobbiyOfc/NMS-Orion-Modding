@@ -831,6 +831,12 @@ local Player: any = setmetatable({
 	AwardNanites = function(_self: any, amount: number): boolean
 		return if orion.player and orion.player.awardNanites then orion.player.awardNanites(amount) else false
 	end,
+	GetSnapshot = function(_self: any): any
+		return if orion.player and orion.player.getSnapshot then orion.player.getSnapshot() else {}
+	end,
+	GetCombat = function(_self: any): any
+		return if orion.player and orion.player.getCombat then orion.player.getCombat() else {}
+	end,
 }, {
 	__index = function(self: any, key: string): any
 		local snap = orion.player.getSnapshot()
@@ -925,9 +931,27 @@ local World = createGlobalBackedObject("World", {
 				Normal = newVector3(hit.nx or 0, hit.ny or 1, hit.nz or 0),
 				Distance = hit.distance or 0,
 				EntityId = hit.entityId or 0,
+				Surface = hit.surface or "",
 			}
 		end
 		return nil
+	end,
+	IsLoaded = function(_self: any): boolean
+		if orion.world and orion.world.get then
+			local w = orion.world.get()
+			if type(w) == "table" and w.isLoaded ~= nil then return w.isLoaded == true end
+		end
+		local p = if orion.player and orion.player.getSnapshot then orion.player.getSnapshot() else nil
+		return p ~= nil and p.valid == true and (p.isOnPlanet == true or p.isInSpace == true)
+	end,
+	GetInfo = function(_self: any): any
+		return if orion.world and orion.world.get then orion.world.get() else {}
+	end,
+	GetFrontendState = function(_self: any): number
+		if orion.game and orion.game.getFrontendState then
+			return tonumber(orion.game.getFrontendState()) or 0
+		end
+		return 0
 	end,
 	SpawnScene = function(_self: any, mbinPath: string, pos: any, rot: any?): number
 		if orion.entities and orion.entities.spawnScene then
@@ -977,6 +1001,12 @@ local Environment = createGlobalBackedObject("Environment", {
 	end,
 	SetFog = function(_self: any, density: number): boolean
 		return if orion.environment and orion.environment.setFog then orion.environment.setFog(density) else false
+	end,
+	GetTelemetry = function(_self: any): any
+		return if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else {}
+	end,
+	GetBiome = function(_self: any): any
+		return if orion.biome and orion.biome.getSnapshot then orion.biome.getSnapshot() else {}
 	end,
 	FreezeTime = function(_self: any, frozen: boolean): boolean
 		return if orion.environment and orion.environment.freezeTime then orion.environment.freezeTime(frozen) else false
@@ -1095,6 +1125,12 @@ local SoundService = createGlobalBackedObject("SoundService", {
 	end,
 	PlayNativeSFX = function(_self: any, eventName: string, gameObjId: number?): number
 		return orion.audio.playNativeSFX(eventName, gameObjId)
+	end,
+	GetMusicVolume = function(_self: any): number?
+		if orion.audio and orion.audio.getMusicVolume then
+			return orion.audio.getMusicVolume()
+		end
+		return nil
 	end,
 }, nil, {
 	MuteVanillaMusic = function(_self: any, muted: boolean) orion.audio.muteVanillaMusic(muted == true) end,

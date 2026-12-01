@@ -5,14 +5,26 @@
 // 4. Closed .orionmod bytecode loading & SHA-256 tamper rejection
 // 5. NaniteHud pilot mod end-to-end simulation (hotkey -> button -> nanites -> storage)
 
-#include <cassert>
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <string>
+#include <vector>
 
+#include "OrionTestAssert.h"
+#include "Luau/Compiler.h"
 #include "native/api_contract/MockOrionApiV1.h"
+#include "native/bootstrap/InjectorValidation.h"
+#include "native/extensions/NativeExtensionHost.h"
 #include "native/luau/OrionLuauHost.h"
+#include "native/luau/OrionLuauJson.h"
+#include "native/luau/OrionStrictJson.h"
+#include "native/luau/host/OrionLuauInternal.h"
 #include "native/reflection/OrionOffsetsConfig.h"
 
 namespace fs = std::filesystem;
@@ -23,10 +35,126 @@ static void WriteFile(const fs::path& p, const std::string& content) {
     f << content;
 }
 
+static fs::path GetExecutableDir() {
+    wchar_t buf[MAX_PATH]{};
+    DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return fs::current_path();
+    return fs::path(std::wstring(buf, n)).parent_path();
+}
+
+static void SetTestEnvVar(const wchar_t* name, const wchar_t* value) {
+    SetEnvironmentVariableW(name, value);
+}
+
+struct TestZipEntry {
+    std::string name;
+    std::vector<uint8_t> data;
+    uint32_t crc = 0;
+    uint32_t local_offset = 0;
+};
+
+static bool BuildSelfContainedOrionMod(
+    const fs::path& out_orionmod,
+    const nlohmann::json& base_manifest,
+    const std::vector<std::pair<std::string, std::string>>& luau_sources,
+    const std::vector<std::pair<std::string, std::vector<uint8_t>>>& assets = {})
+{
+    Luau::CompileOptions opts;
+    opts.optimizationLevel = 2;
+    opts.debugLevel = 0;
+
+    std::vector<TestZipEntry> entries;
+    nlohmann::json sha_tree = nlohmann::json::object();
+
+    for (const auto& [mod_name, src] : luau_sources) {
+        std::string bc = Luau::compile(src, opts);
+        if (!bc.empty() && bc[0] == '\0') {
+            std::cerr << "Luau compile error in " << mod_name << ": " << bc.substr(1) << "\n";
+            return false;
+        }
+        std::string rel = "bytecode/" + mod_name + ".luauc";
+        std::vector<uint8_t> bytes(bc.begin(), bc.end());
+        sha_tree[rel] = orion::luau::ComputeSha256Hex(bytes.data(), bytes.size());
+        entries.push_back(TestZipEntry{rel, std::move(bytes), 0, 0});
+    }
+
+    for (const auto& [asset_rel, bytes] : assets) {
+        std::string rel = "assets/" + asset_rel;
+        sha_tree[rel] = orion::luau::ComputeSha256Hex(bytes.data(), bytes.size());
+        entries.push_back(TestZipEntry{rel, bytes, 0, 0});
+    }
+
+    nlohmann::json manifest = base_manifest;
+    manifest["sha256_tree"] = sha_tree;
+    std::string manifest_str = manifest.dump(2);
+    entries.insert(entries.begin(), TestZipEntry{
+        "manifest.json",
+        std::vector<uint8_t>(manifest_str.begin(), manifest_str.end()),
+        0, 0
+    });
+
+    fs::create_directories(out_orionmod.parent_path());
+    std::ofstream f(out_orionmod, std::ios::binary | std::ios::trunc);
+    if (!f.is_open()) return false;
+
+    auto w16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
+    auto w32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
+
+    for (auto& e : entries) {
+        e.crc = orion::luau::ComputeCrc32(e.data.data(), e.data.size());
+        e.local_offset = static_cast<uint32_t>(f.tellp());
+        w32(0x04034B50U);
+        w16(20);
+        w16(0);
+        w16(0);
+        w16(0); w16(0);
+        w32(e.crc);
+        w32(static_cast<uint32_t>(e.data.size()));
+        w32(static_cast<uint32_t>(e.data.size()));
+        w16(static_cast<uint16_t>(e.name.size()));
+        w16(0);
+        f.write(e.name.data(), static_cast<std::streamsize>(e.name.size()));
+        if (!e.data.empty()) {
+            f.write(reinterpret_cast<const char*>(e.data.data()), static_cast<std::streamsize>(e.data.size()));
+        }
+    }
+
+    uint32_t cd_offset = static_cast<uint32_t>(f.tellp());
+    for (const auto& e : entries) {
+        w32(0x02014B50U);
+        w16(20); w16(20);
+        w16(0); w16(0);
+        w16(0); w16(0);
+        w32(e.crc);
+        w32(static_cast<uint32_t>(e.data.size()));
+        w32(static_cast<uint32_t>(e.data.size()));
+        w16(static_cast<uint16_t>(e.name.size()));
+        w16(0); w16(0); w16(0); w16(0);
+        w32(0);
+        w32(e.local_offset);
+        f.write(e.name.data(), static_cast<std::streamsize>(e.name.size()));
+    }
+    uint32_t cd_size = static_cast<uint32_t>(f.tellp()) - cd_offset;
+
+    w32(0x06054B50U);
+    w16(0); w16(0);
+    w16(static_cast<uint16_t>(entries.size()));
+    w16(static_cast<uint16_t>(entries.size()));
+    w32(cd_size);
+    w32(cd_offset);
+    w16(0);
+    return f.good();
+}
+
 int main(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
     fs::path tmp_root = fs::temp_directory_path() / "orion_luau_test_run";
     fs::remove_all(tmp_root);
     fs::create_directories(tmp_root);
+    SetTestEnvVar(L"ORION_APPROVALS_PATH", nullptr);
+
+    try {
 
     std::cout << "[TEST 1] Sandbox & orion.unsafe opt-in enforcement...\n";
     {
@@ -50,7 +178,7 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err) && "Sandbox mod should load");
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err) && "Sandbox mod should load");
         bool saw_ok = false;
         for (const auto& l : api.logs_) {
             if (l.find("SANDBOX_OK") != std::string::npos) saw_ok = true;
@@ -58,10 +186,9 @@ int main(int argc, char** argv) {
         if (!saw_ok) {
             for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
         }
-        assert(saw_ok && "Sandbox checks must pass");
+        ORION_TEST_ASSERT(saw_ok && "Sandbox checks must pass");
 
         // Now approve unsafe and verify access works
-        host.ApproveUnsafeForMod("sandbox_test", true);
         WriteFile(mod_dir / "src" / "main.luau", R"(
             local orion = require("@orion/_native")
             local Mod = {}
@@ -73,10 +200,11 @@ int main(int argc, char** argv) {
             end
             return Mod
         )");
-        assert(host.ReloadMod("sandbox_test", err));
+        ORION_TEST_ASSERT(host.ApproveModPackage(mod_dir, {"unsafe.memory", "unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.ReloadMod("sandbox_test", err));
         bool saw_unsafe = false;
         for (const auto& l : api.logs_) if (l.find("UNSAFE_APPROVED_OK") != std::string::npos) saw_unsafe = true;
-        assert(saw_unsafe && "Approved unsafe access must succeed");
+        ORION_TEST_ASSERT(saw_unsafe && "Approved unsafe access must succeed");
     }
 
     std::cout << "[TEST 2] Budgeted Scheduler (async coroutine + CPU watchdog)...\n";
@@ -105,12 +233,12 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err));
         host.StepOnce(0.016, 1);
         host.StepOnce(0.016, 2);
 
         const auto* st = host.GetModStats("sched_test");
-        assert(st != nullptr && st->budget_overruns >= 1 && "Watchdog must catch runaway infinite loop");
+        ORION_TEST_ASSERT(st != nullptr && st->budget_overruns >= 1 && "Watchdog must catch runaway infinite loop");
     }
 
     std::cout << "[TEST 3] Version-independent API & Capability Degradation...\n";
@@ -134,51 +262,78 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err));
-        assert(api.player_.nanites == 250 && "Nanites must not change when capability unavailable");
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err));
+        ORION_TEST_ASSERT(api.player_.nanites == 250 && "Nanites must not change when capability unavailable");
     }
 
-    if (argc >= 2 && fs::exists(argv[1])) {
-        std::cout << "[TEST 4] Closed .orionmod pilot (NaniteHud.orionmod)...\n";
+    std::cout << "[TEST 4] Self-contained closed .orionmod pilot & SHA-256 tamper rejection...\n";
+    {
+        fs::path pilot_pkg = tmp_root / "nanite_hud_self.orionmod";
+        nlohmann::json manifest = {
+            {"id", "nanite_hud"},
+            {"name", "NaniteHud Pilot"},
+            {"version", "1.0.0"},
+            {"api_version", "1.0"},
+            {"entry", "main"}
+        };
+        std::string src = R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            local total = 0
+            function Mod.onBoot()
+                orion.ui.registerLayer("nanite_hud", "UI/NANITE_HUD.MBIN")
+                orion.ui.setVisible("nanite_hud", false)
+                orion.input.bindHotkey(0x4C, function()
+                    orion.ui.setVisible("nanite_hud", true)
+                end)
+                orion.ui.bindButton("nanite_hud", "BTN_NANITES", { x = 10, y = 10, w = 20, h = 5 }, function(_clicks)
+                    if orion.game.awardNanites(1000) then
+                        total += 1000
+                        orion.ui.setText("nanite_hud", "TXT_TOTAL", "Total: " .. tostring(total))
+                        orion.storage.save("state", { total = total })
+                    end
+                end)
+            end
+            return Mod
+        )";
+        ORION_TEST_ASSERT(BuildSelfContainedOrionMod(pilot_pkg, manifest, {{"main", src}}));
+
         orion::contract::MockOrionApiV1 api;
         orion::luau::OrionLuauHost host(&api, tmp_root / "storage4");
 
         std::string err;
-        assert(host.LoadClosedMod(argv[1], err) && "Closed NaniteHud.orionmod must load and pass SHA-256");
+        ORION_TEST_ASSERT(host.LoadClosedMod(pilot_pkg, err) && "Closed .orionmod must load and pass SHA-256");
 
-        // Simulate hotkey L -> layer visible
         api.SimulateHotkey(0x4C);
         host.StepOnce(0.016, 1);
-        assert(api.layers_["nanite_hud"].visible == true);
+        ORION_TEST_ASSERT(api.layers_["nanite_hud"].visible == true);
 
-        // Simulate clicking BTN_NANITES -> awards 1000 nanites + saves storage
         api.SimulateButtonClick("nanite_hud", "BTN_NANITES");
         host.StepOnce(0.016, 2);
-        assert(api.player_.nanites == 1250 && "NaniteHud should award 1000 nanites");
-        assert(api.layer_texts_["nanite_hud::TXT_TOTAL"] == "Total: 1000");
+        ORION_TEST_ASSERT(api.player_.nanites == 1250 && "NaniteHud should award 1000 nanites");
+        ORION_TEST_ASSERT(api.layer_texts_["nanite_hud::TXT_TOTAL"] == "Total: 1000");
 
         // Verify SHA-256 / CRC32 tamper rejection on modified copy
         fs::path tampered = tmp_root / "tampered.orionmod";
-        fs::copy_file(argv[1], tampered, fs::copy_options::overwrite_existing);
+        fs::copy_file(pilot_pkg, tampered, fs::copy_options::overwrite_existing);
         {
             std::fstream tf(tampered, std::ios::in | std::ios::out | std::ios::binary);
             tf.seekg(0, std::ios::end);
             auto fsz = tf.tellg();
-            assert(fsz > 80);
+            ORION_TEST_ASSERT(fsz > 80);
             tf.seekp(fsz / 2, std::ios::beg);
             char junk = 0x55;
             tf.write(&junk, 1);
         }
         std::string tamper_err;
-        orion::luau::OrionLuauHost host2(&api, tmp_root / "storage5");
-        assert(!host2.LoadClosedMod(tampered, tamper_err) && "Tampered .orionmod MUST be rejected");
+        orion::luau::OrionLuauHost host2(&api, tmp_root / "storage4_tamper");
+        ORION_TEST_ASSERT(!host2.LoadClosedMod(tampered, tamper_err) && "Tampered .orionmod MUST be rejected");
     }
 
     std::cout << "[TEST 5] Full v1 Parity (3D audio, shaders, assets, diagnostics, mod stats, unsafe pointer chain)...\n";
     {
         orion::contract::MockOrionApiV1 api;
         orion::luau::OrionLuauHost host(&api, tmp_root / "storage5");
-        host.ApproveUnsafeForMod("parity_test", true);
 
         auto mod_dir = tmp_root / "parity_mod";
         WriteFile(mod_dir / "orion_mod.json",
@@ -263,21 +418,72 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err) && "Parity mod must load and pass all v1 checks");
-        assert(api.shader_overrides_[123456] == 14 && "Shader override must be registered");
+        ORION_TEST_ASSERT(host.ApproveModPackage(mod_dir, {"unsafe.memory", "unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err) && "Parity mod must load and pass all v1 checks");
+        ORION_TEST_ASSERT(api.shader_overrides_[123456] == 14 && "Shader override must be registered");
     }
 
-    // TEST 6: Load ALL closed .orionmod packages in mods/ simultaneously
-    if (argc >= 3 && fs::is_directory(argv[2])) {
-        std::cout << "[TEST 6] Multi-mod closed .orionmod discovery & live simulation (" << argv[2] << ")...\n";
+    std::cout << "[TEST 6] Multi-mod closed .orionmod discovery & live simulation...\n";
+    {
+        fs::path mods_dir = tmp_root / "mods6";
+        ORION_TEST_ASSERT(BuildSelfContainedOrionMod(
+            mods_dir / "nanite_hud.orionmod",
+            {{"id", "nanite_hud"}, {"version", "1.0.0"}, {"api_version", "1.0"}, {"entry", "main"}},
+            {{"main", R"(
+                local orion = require("@orion/_native")
+                local Mod = {}
+                function Mod.onBoot()
+                    orion.ui.registerLayer("nanite_hud", "UI/NANITE.MBIN")
+                    orion.ui.setVisible("nanite_hud", false)
+                    orion.input.bindHotkey(0x4C, function()
+                        orion.ui.setVisible("nanite_hud", true)
+                    end)
+                end
+                return Mod
+            )"}}));
+
+        ORION_TEST_ASSERT(BuildSelfContainedOrionMod(
+            mods_dir / "ut_terminal.orionmod",
+            {{"id", "ut_terminal"}, {"version", "1.0.0"}, {"api_version", "1.0"}, {"entry", "main"}},
+            {{"main", R"(
+                local orion = require("@orion/_native")
+                local Mod = {}
+                function Mod.onBoot()
+                    orion.ui.registerLayer("ut_terminal", "UI/TERMINAL.MBIN")
+                    orion.ui.setVisible("ut_terminal", false)
+                    orion.input.bindHotkey(0x4B, function()
+                        orion.ui.setVisible("ut_terminal", true)
+                    end)
+                    orion.ui.bindButton("ut_terminal", "BTN_AN_SCAN", { x = 10, y = 10, w = 20, h = 5 }, function(_c)
+                        orion.game.awardUnits(250)
+                    end)
+                end
+                return Mod
+            )"}}));
+
+        ORION_TEST_ASSERT(BuildSelfContainedOrionMod(
+            mods_dir / "turret_hud.orionmod",
+            {{"id", "turret_hud"}, {"version", "1.0.0"}, {"api_version", "1.0"}, {"entry", "main"}},
+            {{"main", R"(
+                local orion = require("@orion/_native")
+                local Mod = {}
+                function Mod.onBoot()
+                    orion.events.on("TURRET_TARGET_DETECTED", function(ev)
+                        if ev.x == 10 then
+                            orion.runtime.log("INFO", "TURRET_EVENT_OK")
+                        end
+                    end)
+                end
+                return Mod
+            )"}}));
+
         orion::contract::MockOrionApiV1 api;
         orion::luau::OrionLuauHost host(&api, tmp_root / "storage6");
-        int loaded = host.DiscoverMods(argv[2]);
+        int loaded = host.DiscoverMods(mods_dir);
         std::cout << "  -> Loaded " << loaded << " closed .orionmod packages\n";
-        assert(loaded == 7 && "Expected all 7 migrated .orionmod packages to load cleanly");
+        ORION_TEST_ASSERT(loaded == 3 && "Expected all 3 self-contained .orionmod packages to load cleanly");
 
-        // Trigger hotkeys across all 7 mods simultaneously (L, K, F6, F7, F8, F9, F10, F12)
-        for (int vk : {0x4C, 0x4B, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7B}) {
+        for (int vk : {0x4C, 0x4B, 0x75}) {
             api.SimulateHotkey(vk);
         }
         api.PushEvent("TURRET_TARGET_DETECTED", R"({"x":10,"y":5,"z":20})");
@@ -285,15 +491,15 @@ int main(int argc, char** argv) {
         for (int f = 1; f <= 12; ++f) {
             host.StepOnce(0.016, f);
         }
-        assert(api.layers_["nanite_hud"].visible == true);
-        assert(api.layers_["ut_terminal"].visible == true);
-        // Ensure zero ERROR logs across all 7 mods
+        ORION_TEST_ASSERT(api.layers_["nanite_hud"].visible == true);
+        ORION_TEST_ASSERT(api.layers_["ut_terminal"].visible == true);
+        ORION_TEST_ASSERT(api.player_.units == 5250);
+        bool saw_turret = false;
         for (const auto& l : api.logs_) {
-            if (l.find("[ERROR]") != std::string::npos) {
-                std::cerr << "Unexpected mod error: " << l << "\n";
-                assert(false && "No errors allowed across all 7 migrated mods");
-            }
+            if (l.find("TURRET_EVENT_OK") != std::string::npos) saw_turret = true;
+            ORION_TEST_ASSERT(l.find("[ERROR]") == std::string::npos && "No errors allowed across closed mods");
         }
+        ORION_TEST_ASSERT(saw_turret);
     }
 
     std::cout << "[TEST 7] Full Python->Luau Feature Parity (Nested JSON, Event 2.0, Globals Batch, Domains, RTTI/Prober, Delta, Inspector, InvokeNative)...\n";
@@ -301,12 +507,11 @@ int main(int argc, char** argv) {
         orion::contract::MockOrionApiV1 api;
         orion::luau::OrionLuauHost host(&api, tmp_root / "storage7");
         host.SetTelemetryDir(tmp_root / "telemetry7");
-        host.ApproveUnsafeForMod("full_parity", true);
         host.Rtti().RegisterSyntheticClass("ship", "cGcMockShip", 0x4BC9A38, 16, {{3, 0x123400}, {4, 0x123480}});
 
         auto mod_dir = tmp_root / "full_parity_mod";
         WriteFile(mod_dir / "orion_mod.json",
-                  R"({"id":"full_parity","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory","unsafe.hooks"]})");
+                  R"({"id":"full_parity","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory","unsafe.hooks","debug.inspector"]})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
             local orion = require("@orion/_native")
             local Mod = {}
@@ -417,7 +622,8 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err) && "Full parity mod must load");
+        ORION_TEST_ASSERT(host.ApproveModPackage(mod_dir, {"unsafe.memory", "unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err) && "Full parity mod must load");
 
         // Prime baseline state
         host.StepOnce(0.016, 1);
@@ -428,8 +634,8 @@ int main(int argc, char** argv) {
         WriteFile(tmp_root / "telemetry7" / "inspector_cmd.jsonl", R"({"id":"c1","cmd":"overlay on"})" "\n");
         host.StepOnce(0.016, 2);
 
-        assert(host.IsInspectorOverlayVisible() == true && "Inspector JSONL command must enable overlay");
-        assert(fs::exists(tmp_root / "telemetry7" / "inspector_out.jsonl"));
+        ORION_TEST_ASSERT(host.IsInspectorOverlayVisible() == true && "Inspector JSONL command must enable overlay");
+        ORION_TEST_ASSERT(fs::exists(tmp_root / "telemetry7" / "inspector_out.jsonl"));
         host.UnloadMod("full_parity");
     }
 
@@ -535,7 +741,7 @@ int main(int argc, char** argv) {
         )");
 
         std::string err;
-        assert(host.LoadDevMod(mod_dir, err) && "v2 expansion mod must load");
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err) && "v2 expansion mod must load");
         bool saw_v2 = false;
         for (const auto& l : api.logs_) {
             if (l.find("V2_ALL_4_PHASES_OK") != std::string::npos) saw_v2 = true;
@@ -543,7 +749,7 @@ int main(int argc, char** argv) {
         if (!saw_v2) {
             for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
         }
-        assert(saw_v2 && "All 4 API expansion phases must pass");
+        ORION_TEST_ASSERT(saw_v2 && "All 4 API expansion phases must pass");
         host.UnloadMod("v2_expansion");
     }
 
@@ -554,6 +760,7 @@ int main(int argc, char** argv) {
             [Meta]
             enabled = true
             safe_mode = false
+            orion_version = 5.0.0
             target_pe_timestamp = 0x12345678
 
             [Hooks]
@@ -571,20 +778,20 @@ int main(int argc, char** argv) {
         )");
 
         auto& cfg = orion::reflection::OffsetsConfig::Instance();
-        assert(cfg.LoadFromFile(ini_path.string(), 0x12345678) == true);
-        assert(cfg.IsHookEnabled("ngui_ui", true) == true);
-        assert(cfg.IsHookEnabled("ship_mesh_refresh", true) == false);
+        ORION_TEST_ASSERT(cfg.LoadFromFile(ini_path.string(), 0x12345678) == true);
+        ORION_TEST_ASSERT(cfg.IsHookEnabled("ngui_ui", true) == true);
+        ORION_TEST_ASSERT(cfg.IsHookEnabled("ship_mesh_refresh", true) == false);
         std::vector<int16_t> pat;
-        assert(cfg.GetAOB("ngui_layer_ctor", pat) == true && pat.size() == 4 && pat[2] == -1 && pat[0] == 0x48);
+        ORION_TEST_ASSERT(cfg.GetAOB("ngui_layer_ctor", pat) == true && pat.size() == 4 && pat[2] == -1 && pat[0] == 0x48);
         uintptr_t rva = 0;
-        assert(cfg.GetRVA("gApplication", rva) == true && rva == 0x7001234);
+        ORION_TEST_ASSERT(cfg.GetRVA("gApplication", rva) == true && rva == 0x7001234);
         size_t off = 0;
-        assert(cfg.GetOffset("gapp_player_state", off) == true && off == 0x710000);
+        ORION_TEST_ASSERT(cfg.GetOffset("gapp_player_state", off) == true && off == 0x710000);
 
         // Stale PE timestamp must ignore RVA/offset/AOB overrides safely
-        assert(cfg.LoadFromFile(ini_path.string(), 0x99999999) == true);
-        assert(cfg.GetRVA("gApplication", rva) == false);
-        assert(cfg.GetOffset("gapp_player_state", off) == false);
+        ORION_TEST_ASSERT(cfg.LoadFromFile(ini_path.string(), 0x99999999) == true);
+        ORION_TEST_ASSERT(cfg.GetRVA("gApplication", rva) == false);
+        ORION_TEST_ASSERT(cfg.GetOffset("gapp_player_state", off) == false);
         cfg.Reset();
     }
 
@@ -612,13 +819,12 @@ int main(int argc, char** argv) {
             end
             return Mod
         )");
-        host.ApproveUnsafeMemoryForMod("iso_mem", true);
-        host.ApproveUnsafeHooksForMod("iso_mem", true); // Even if host approves hooks, manifest didn't request it
         std::string err;
-        assert(host.LoadDevMod(mem_dir, err));
+        ORION_TEST_ASSERT(host.ApproveModPackage(mem_dir, {"unsafe.memory", "unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mem_dir, err));
         bool saw_mem = false;
         for (const auto& l : api.logs_) if (l.find("ISO_MEM_OK") != std::string::npos) saw_mem = true;
-        assert(saw_mem && "unsafe.memory isolation check must pass");
+        ORION_TEST_ASSERT(saw_mem && "unsafe.memory isolation check must pass");
 
         // Mod requests BOTH, but host approves ONLY unsafe.hooks
         auto hooks_dir = tmp_root / "iso_hooks_mod";
@@ -639,11 +845,11 @@ int main(int argc, char** argv) {
             end
             return Mod
         )");
-        host.ApproveUnsafeHooksForMod("iso_hooks", true);
-        assert(host.LoadDevMod(hooks_dir, err));
+        ORION_TEST_ASSERT(host.ApproveModPackage(hooks_dir, {"unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(hooks_dir, err));
         bool saw_hooks = false;
         for (const auto& l : api.logs_) if (l.find("ISO_HOOKS_OK") != std::string::npos) saw_hooks = true;
-        assert(saw_hooks && "unsafe.hooks isolation check must pass");
+        ORION_TEST_ASSERT(saw_hooks && "unsafe.hooks isolation check must pass");
     }
 
     std::cout << "[TEST 12] RFC-8259 JSON escapes & PointerValidator protection checks...\n";
@@ -656,37 +862,68 @@ int main(int argc, char** argv) {
             "permissions": ["unsafe.\"ignored\"", "unsafe.memory"],
             "sha256_tree": {"a/b.luauc": "deadbeef"}
         })";
-        assert(orion::luau::ParseManifestJson(json, m, jerr));
-        assert(m.name == "Line1\nLine2\t\"Quoted\" A");
-        assert(m.permissions.size() == 2 && m.permissions.count("unsafe.memory") == 1);
-        assert(m.sha256_tree["a/b.luauc"] == "deadbeef");
+        ORION_TEST_ASSERT(orion::luau::ParseManifestJson(json, m, jerr));
+        ORION_TEST_ASSERT(m.name == "Line1\nLine2\t\"Quoted\" A");
+        ORION_TEST_ASSERT(m.permissions.size() == 2 && m.permissions.count("unsafe.memory") == 1);
+        ORION_TEST_ASSERT(m.sha256_tree["a/b.luauc"] == "deadbeef");
 
         int stack_var = 123;
-        assert(orion::memory::IsReadableRegion(reinterpret_cast<uintptr_t>(&stack_var), sizeof(stack_var)));
-        assert(!orion::memory::IsReadableRegion(0x0, 4));
+        ORION_TEST_ASSERT(orion::memory::IsReadableRegion(reinterpret_cast<uintptr_t>(&stack_var), sizeof(stack_var)));
+        ORION_TEST_ASSERT(!orion::memory::IsReadableRegion(0x0, 4));
     }
 
     std::cout << "[TEST 13] Native extension dev loading, ABI check & path-traversal rejection...\n";
     {
         orion::contract::MockOrionApiV1 api;
         orion::luau::OrionLuauHost host(&api, tmp_root / "storage_ext");
-        auto ext_src = fs::current_path() / "runtime" / "tests" / "orion_test_ext.dll";
-        if (fs::exists(ext_src)) {
-            auto ext_mod = tmp_root / "ext_mod";
-            fs::create_directories(ext_mod / "bin");
-            fs::copy_file(ext_src, ext_mod / "bin" / "orion_test_ext.dll", fs::copy_options::overwrite_existing);
-            WriteFile(ext_mod / "orion_mod.json",
-                      R"({"id":"ext_test","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["native.extension"],"native_extensions":["../escape.dll","bin/orion_test_ext.dll"]})");
-            WriteFile(ext_mod / "src" / "main.luau", "return {}");
-            host.ApproveExtensionsForMod("ext_test", true);
-            std::string err;
-            assert(host.LoadDevMod(ext_mod, err));
-            bool saw_escape_warn = false;
-            for (const auto& l : api.logs_) {
-                if (l.find("unsafe path") != std::string::npos) saw_escape_warn = true;
-            }
-            assert(saw_escape_warn && "Path traversal in native_extensions must be rejected");
+        auto ext_src = GetExecutableDir() / "orion_test_ext.dll";
+        if (!fs::exists(ext_src)) {
+            ext_src = fs::current_path() / "runtime" / "tests" / "orion_test_ext.dll";
         }
+        ORION_TEST_ASSERT(fs::exists(ext_src) && "orion_test_ext.dll must exist alongside test executable");
+        auto ext_mod = tmp_root / "ext_mod";
+        fs::create_directories(ext_mod / "bin");
+        fs::copy_file(ext_src, ext_mod / "bin" / "orion_test_ext.dll", fs::copy_options::overwrite_existing);
+        WriteFile(ext_mod / "orion_mod.json",
+                  R"({"id":"ext_test","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["native.extension"],"native_extensions":["../escape.dll","bin/orion_test_ext.dll"]})");
+        WriteFile(ext_mod / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                assert(orion.ext ~= nil and type(orion.ext.dummyPing) == "function", "dummyPing extension fn must exist")
+                orion.ext.dummyPing()
+                orion.runtime.log("INFO", "EXT_PING_OK")
+            end
+            return Mod
+        )");
+        std::string err;
+        ORION_TEST_ASSERT(host.ApproveModPackage(ext_mod, {"native.extension"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(ext_mod, err));
+        bool saw_escape_warn = false;
+        bool saw_ping_ok = false;
+        for (const auto& l : api.logs_) {
+            if (l.find("unsafe path") != std::string::npos) saw_escape_warn = true;
+            if (l.find("EXT_PING_OK") != std::string::npos) saw_ping_ok = true;
+        }
+        ORION_TEST_ASSERT(saw_escape_warn && "Path traversal in native_extensions must be rejected");
+        ORION_TEST_ASSERT(saw_ping_ok && "Approved native extension must execute dummyPing");
+
+        // Also verify OrionLuauHost rejects extension missing OrionExt_AbiVersion
+        auto no_abi_src = GetExecutableDir() / "orion_test_ext_no_abi.dll";
+        ORION_TEST_ASSERT(fs::exists(no_abi_src));
+        auto no_abi_mod = tmp_root / "ext_no_abi_mod";
+        fs::create_directories(no_abi_mod / "bin");
+        fs::copy_file(no_abi_src, no_abi_mod / "bin" / "orion_test_ext_no_abi.dll", fs::copy_options::overwrite_existing);
+        WriteFile(no_abi_mod / "orion_mod.json",
+                  R"({"id":"ext_no_abi","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["native.extension"],"native_extensions":["bin/orion_test_ext_no_abi.dll"]})");
+        WriteFile(no_abi_mod / "src" / "main.luau", "return {}");
+        ORION_TEST_ASSERT(host.ApproveModPackage(no_abi_mod, {"native.extension"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(no_abi_mod, err));
+        bool saw_abi_reject = false;
+        for (const auto& l : api.logs_) {
+            if (l.find("Missing mandatory OrionExt_AbiVersion") != std::string::npos) saw_abi_reject = true;
+        }
+        ORION_TEST_ASSERT(saw_abi_reject && "OrionLuauHost must reject extension missing OrionExt_AbiVersion");
     }
 
     std::cout << "[TEST 14] @orion/v1 NMS Service-Oriented API (Exosuit, Starship, Exocraft, World, Environment, HudService, SaveService, TweenService, GameGlobals)...\n";
@@ -845,7 +1082,7 @@ int main(int argc, char** argv) {
             std::cerr << "LoadDevMod error: " << err << "\n";
             for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
         }
-        assert(err.empty() && "@orion/v1 mod must load cleanly");
+        ORION_TEST_ASSERT(err.empty() && "@orion/v1 mod must load cleanly");
         for (int i = 1; i <= 6; ++i) {
             host.StepOnce(0.016, i);
         }
@@ -856,15 +1093,394 @@ int main(int argc, char** argv) {
             if (l.find("V2_BOOT_OK") != std::string::npos) saw_boot = true;
             if (l.find("V2_SHUTDOWN_OK") != std::string::npos) saw_shutdown = true;
         }
-        if (!saw_boot || !saw_shutdown) {
-            for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
-            std::cerr << "[FAIL] @orion/v1 full lifecycle did not pass!\n";
-            return 1;
+        ORION_TEST_ASSERT(saw_boot && saw_shutdown && "@orion/v1 full lifecycle must pass");
+    }
+
+    std::cout << "[TEST 15] Strict JSON Parser (S8: duplicate keys, invalid escapes, trailing garbage, depth bomb, type mismatch)...\n";
+    {
+        orion::luau::ModManifest m;
+        std::string jerr;
+        nlohmann::json parsed;
+
+        // Valid escapes + EscapeJsonStr control char escaping
+        std::string ctrl_sample = std::string("a\b\f\n\r\t\"\\") + std::string(1, '\x01') + std::string(1, '\x1f');
+        std::string escaped = orion::luau::EscapeJsonStr(ctrl_sample);
+        ORION_TEST_ASSERT(escaped.find("\\b") != std::string::npos);
+        ORION_TEST_ASSERT(escaped.find("\\f") != std::string::npos);
+        ORION_TEST_ASSERT(escaped.find("\\u0001") != std::string::npos);
+        ORION_TEST_ASSERT(escaped.find("\\u001f") != std::string::npos);
+        ORION_TEST_ASSERT(orion::luau::StrictParseJson("{\"s\":\"" + escaped + "\"}", parsed, jerr));
+        ORION_TEST_ASSERT(parsed["s"].get<std::string>() == ctrl_sample);
+
+        // Duplicate top-level and nested keys rejected
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(R"({"id":"a","id":"b"})", m, jerr));
+        ORION_TEST_ASSERT(jerr.find("Duplicate") != std::string::npos);
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(R"({"id":"a","sha256_tree":{"x":"1","x":"2"}})", m, jerr));
+        ORION_TEST_ASSERT(jerr.find("Duplicate") != std::string::npos);
+
+        // Invalid escapes, control chars, trailing garbage, unclosed structures
+        const std::string bad_hex_esc = R"({"id":"a\x41"})";
+        const std::string bad_q_esc = R"({"id":"a\q"})";
+        const std::string bad_u_esc = R"({"id":"a\u12"})";
+        const std::string bad_ctrl = "{\"id\":\"a\x07\"}";
+        const std::string bad_trail = R"({"id":"a"} garbage)";
+        const std::string bad_nest = R"({"id":"a","permissions":["x"})";
+        const std::string bad_trunc = R"({"id":"a",)";
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_hex_esc, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_q_esc, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_u_esc, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_ctrl, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_trail, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_nest, m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(bad_trunc, m, jerr));
+
+        // Depth bomb rejected
+        std::string deep(100, '[');
+        deep += "1";
+        deep += std::string(100, ']');
+        ORION_TEST_ASSERT(!orion::luau::StrictParseJson(deep, parsed, jerr, 64));
+
+        // Type mismatches rejected
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(R"({"id":123})", m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(R"({"id":"a","permissions":"unsafe.memory"})", m, jerr));
+        ORION_TEST_ASSERT(!orion::luau::ParseManifestJson(R"({"id":"a","sha256_tree":[]})", m, jerr));
+
+        // TryPushStrictJson rejects malformed JSON, PushSimpleJsonObject preserves {} on empty/whitespace
+        lua_State* L = luaL_newstate();
+        ORION_TEST_ASSERT(L != nullptr);
+        std::string lerr;
+        const std::string dup_k = R"({"k":1,"k":2})";
+        const std::string bad_k_esc = R"({"k":"bad\q"})";
+        ORION_TEST_ASSERT(!orion::luau::TryPushStrictJson(L, dup_k, lerr));
+        ORION_TEST_ASSERT(!orion::luau::TryPushStrictJson(L, bad_k_esc, lerr));
+        ORION_TEST_ASSERT(orion::luau::TryPushStrictJson(L, R"({"k":42})", lerr));
+        ORION_TEST_ASSERT(lua_istable(L, -1));
+        lua_pop(L, 1);
+        orion::luau::PushSimpleJsonObject(L, "   \t\n  ");
+        ORION_TEST_ASSERT(lua_istable(L, -1));
+        lua_close(L);
+    }
+
+    std::cout << "[TEST 16] Prober & Hook Isolation (S1, S6: allow_unsafe_hooks, detachOwn vs detachAll, unintercept)...\n";
+    {
+        orion::contract::MockOrionApiV1 api;
+        orion::luau::OrionLuauHost host(&api, tmp_root / "storage_prober");
+        host.Rtti().RegisterSyntheticClass("ship", "cGcShipB", 0x4BC1000, 8, {{1, 0x111000}});
+        host.Rtti().RegisterSyntheticClass("ship", "cGcShipC", 0x4BC2000, 8, {{1, 0x222000}});
+
+        // Mod without unsafe.hooks: all prober methods + rtti.unintercept must fail
+        auto no_hooks_dir = tmp_root / "prober_no_hooks";
+        WriteFile(no_hooks_dir / "orion_mod.json",
+                  R"({"id":"prober_no_hooks","version":"1.0.0","api_version":"1.0","entry":"main"})");
+        WriteFile(no_hooks_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                local ok1 = pcall(function() orion.prober.attach("cGcShipB", 4) end)
+                local ok2 = pcall(function() orion.prober.setTag("TAG") end)
+                local ok3 = pcall(function() orion.prober.ingest("PROBE_cGcShipB_1|rcx=0x1") end)
+                local ok4 = pcall(function() orion.prober.confirmed() end)
+                local ok5 = pcall(function() orion.prober.detachOwn() end)
+                local ok6 = pcall(function() orion.prober.detachAll() end)
+                local ok7 = pcall(function() orion.rtti.unintercept(1) end)
+                assert(not ok1 and not ok2 and not ok3 and not ok4 and not ok5 and not ok6 and not ok7)
+                orion.runtime.log("INFO", "PROBER_DENIED_OK")
+            end
+            return Mod
+        )");
+        std::string err;
+        ORION_TEST_ASSERT(host.LoadDevMod(no_hooks_dir, err));
+        bool saw_denied = false;
+        for (const auto& l : api.logs_) if (l.find("PROBER_DENIED_OK") != std::string::npos) saw_denied = true;
+        ORION_TEST_ASSERT(saw_denied);
+
+        // Two authorized mods: detachOwn only removes caller's probes; unintercept cannot remove another mod's intercept
+        auto mod_c_dir = tmp_root / "prober_mod_c";
+        WriteFile(mod_c_dir / "orion_mod.json",
+                  R"({"id":"prober_mod_c","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.hooks"]})");
+        WriteFile(mod_c_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                assert(orion.prober.attach("cGcShipC", 4) == 1)
+                local id = orion.rtti.intercept("cGcShipC", 1, { before = function(_ctx) end })
+                orion.services.register("mod_c.intercept_id", function() return { id = id } end)
+                orion.services.register("mod_c.check_probe", function()
+                    orion.prober.setTag("TAG_C")
+                    local ing = orion.prober.ingest("PROBE_cGcShipC_1|rcx=0x200")
+                    local conf = orion.prober.confirmed()
+                    return { ing = ing, count = #conf, cls = (#conf > 0 and conf[1].className or "") }
+                end)
+                orion.services.register("mod_c.detach_all", function()
+                    return { removed = orion.prober.detachAll() }
+                end)
+            end
+            return Mod
+        )");
+        ORION_TEST_ASSERT(host.ApproveModPackage(mod_c_dir, {"unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_c_dir, err));
+
+        auto mod_b_dir = tmp_root / "prober_mod_b";
+        WriteFile(mod_b_dir / "orion_mod.json",
+                  R"({"id":"prober_mod_b","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.hooks"]})");
+        WriteFile(mod_b_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                assert(orion.prober.attach("cGcShipB", 4) == 1)
+                local c_info = orion.services.call("mod_c.intercept_id", {})
+                assert(c_info ~= nil and c_info.id > 0)
+                assert(orion.rtti.unintercept(c_info.id) == false, "Cannot unintercept another mod's intercept")
+
+                local own_removed = orion.prober.detachOwn()
+                assert(own_removed == 1, "detachOwn must remove only mod B's probe")
+                assert(orion.prober.ingest("PROBE_cGcShipB_1|rcx=0x100") == false, "Mod B's probe must be detached")
+
+                local c_res = orion.services.call("mod_c.check_probe", {})
+                assert(c_res ~= nil and c_res.ing == true and c_res.count == 1 and c_res.cls == "cGcShipC")
+
+                local all_res = orion.services.call("mod_c.detach_all", {})
+                assert(all_res ~= nil and all_res.removed == 1)
+                assert(orion.prober.ingest("PROBE_cGcShipC_1|rcx=0x300") == false)
+                orion.runtime.log("INFO", "PROBER_ISOLATION_OK")
+            end
+            return Mod
+        )");
+        ORION_TEST_ASSERT(host.ApproveModPackage(mod_b_dir, {"unsafe.hooks"}, err));
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_b_dir, err));
+        bool saw_iso = false;
+        for (const auto& l : api.logs_) if (l.find("PROBER_ISOLATION_OK") != std::string::npos) saw_iso = true;
+        ORION_TEST_ASSERT(saw_iso);
+    }
+
+    std::cout << "[TEST 17] Composite Capability Approval Persistence & Hash/Version Invalidation (S2)...\n";
+    {
+        fs::path approvals_path = tmp_root / "test_mod_approvals.json";
+        std::wstring approvals_w = approvals_path.wstring();
+        SetTestEnvVar(L"ORION_APPROVALS_PATH", approvals_w.c_str());
+
+        auto comp_dir = tmp_root / "composite_mod";
+        WriteFile(comp_dir / "orion_mod.json",
+                  R"({"id":"comp_mod","version":"1.0.0","api_version":"1.0","entry":"main","permissions":["unsafe.memory","unsafe.hooks"]})");
+        WriteFile(comp_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                local mem_ok = (orion.unsafe ~= nil and orion.unsafe.safeReadInt32 ~= nil)
+                local hook_ok = (orion.unsafe ~= nil and orion.unsafe.installDynamicHook ~= nil)
+                orion.runtime.log("INFO", "COMP_STATE mem=" .. tostring(mem_ok) .. " hook=" .. tostring(hook_ok))
+            end
+            return Mod
+        )");
+
+        {
+            orion::contract::MockOrionApiV1 api;
+            orion::luau::OrionLuauHost host(&api, tmp_root / "storage_comp1");
+            std::string err;
+            ORION_TEST_ASSERT(host.ApproveModPackage(comp_dir, {"unsafe.memory"}, err));
+            ORION_TEST_ASSERT(host.LoadDevMod(comp_dir, err));
+            bool matched = false;
+            for (const auto& l : api.logs_) if (l.find("COMP_STATE mem=true hook=false") != std::string::npos) matched = true;
+            ORION_TEST_ASSERT(matched && "Approved unsafe.memory must work while unapproved unsafe.hooks is denied");
         }
-        assert(saw_boot && saw_shutdown && "@orion/v1 full lifecycle must pass");
+
+        // Verify persisted schema_version & approvals across a brand-new host instance
+        ORION_TEST_ASSERT(fs::exists(approvals_path));
+        {
+            std::ifstream af(approvals_path, std::ios::binary);
+            std::ostringstream ss;
+            ss << af.rdbuf();
+            nlohmann::json aj;
+            std::string aerr;
+            ORION_TEST_ASSERT(orion::luau::StrictParseJson(ss.str(), aj, aerr));
+            ORION_TEST_ASSERT(aj["schema_version"] == "1.0.0");
+            ORION_TEST_ASSERT(aj["approvals"].is_array() && aj["approvals"].size() == 1);
+            ORION_TEST_ASSERT(aj["approvals"][0]["package_sha256"].get<std::string>().size() == 64);
+
+            orion::contract::MockOrionApiV1 api;
+            orion::luau::OrionLuauHost host_reloaded(&api, tmp_root / "storage_comp2");
+            std::string err;
+            ORION_TEST_ASSERT(host_reloaded.LoadDevMod(comp_dir, err));
+            bool matched = false;
+            for (const auto& l : api.logs_) if (l.find("COMP_STATE mem=true hook=false") != std::string::npos) matched = true;
+            ORION_TEST_ASSERT(matched && "Persisted approval must survive new OrionLuauHost instance");
+        }
+
+        // 1-byte tamper in main.luau invalidates package_sha256 approval
+        WriteFile(comp_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                local mem_ok = (orion.unsafe ~= nil and orion.unsafe.safeReadInt32 ~= nil)
+                local hook_ok = (orion.unsafe ~= nil and orion.unsafe.installDynamicHook ~= nil)
+                orion.runtime.log("INFO", "COMP_STATE mem=" .. tostring(mem_ok) .. " hook=" .. tostring(hook_ok) .. " ")
+            end
+            return Mod
+        )");
+        {
+            orion::contract::MockOrionApiV1 api;
+            orion::luau::OrionLuauHost host_tamper(&api, tmp_root / "storage_comp3");
+            std::string err;
+            ORION_TEST_ASSERT(host_tamper.LoadDevMod(comp_dir, err));
+            bool denied = false;
+            for (const auto& l : api.logs_) if (l.find("COMP_STATE mem=false hook=false") != std::string::npos) denied = true;
+            ORION_TEST_ASSERT(denied && "1-byte source change must invalidate composite approval");
+        }
+
+        // api_version bump invalidates approval even if source is restored
+        WriteFile(comp_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/_native")
+            local Mod = {}
+            function Mod.onBoot()
+                local mem_ok = (orion.unsafe ~= nil and orion.unsafe.safeReadInt32 ~= nil)
+                local hook_ok = (orion.unsafe ~= nil and orion.unsafe.installDynamicHook ~= nil)
+                orion.runtime.log("INFO", "COMP_STATE mem=" .. tostring(mem_ok) .. " hook=" .. tostring(hook_ok))
+            end
+            return Mod
+        )");
+        WriteFile(comp_dir / "orion_mod.json",
+                  R"({"id":"comp_mod","version":"1.0.0","api_version":"1.1","entry":"main","permissions":["unsafe.memory","unsafe.hooks"]})");
+        {
+            orion::contract::MockOrionApiV1 api;
+            orion::luau::OrionLuauHost host_ver(&api, tmp_root / "storage_comp4");
+            std::string err;
+            ORION_TEST_ASSERT(host_ver.LoadDevMod(comp_dir, err));
+            bool denied = false;
+            for (const auto& l : api.logs_) if (l.find("COMP_STATE mem=false hook=false") != std::string::npos) denied = true;
+            ORION_TEST_ASSERT(denied && "api_version change must invalidate composite approval");
+        }
+
+        SetTestEnvVar(L"ORION_APPROVALS_PATH", nullptr);
+    }
+
+    std::cout << "[TEST 18] Native Extension UnloadAll SEH & Mandatory OrionExt_AbiVersion (S3)...\n";
+    {
+        fs::path exe_dir = GetExecutableDir();
+        fs::path no_abi_dll = exe_dir / "orion_test_ext_no_abi.dll";
+        fs::path crash_dll = exe_dir / "orion_test_ext_crash_shutdown.dll";
+        ORION_TEST_ASSERT(fs::exists(no_abi_dll) && "orion_test_ext_no_abi.dll must be built");
+        ORION_TEST_ASSERT(fs::exists(crash_dll) && "orion_test_ext_crash_shutdown.dll must be built");
+
+        orion::extensions::OrionExtHostAPI_v1 ext_api{};
+        ext_api.abi_version = orion::extensions::ORION_EXT_ABI_VERSION;
+        ext_api.mod_id = "ext_seh_test";
+        ext_api.host_ctx = nullptr;
+        ext_api.log_fn = [](const char*, const char*, const char*) {};
+        ext_api.register_luau_fn = [](void*, const char*, int (*)(lua_State*)) -> bool { return true; };
+
+        orion::extensions::NativeExtensionHost ext_host;
+        std::string err;
+        ORION_TEST_ASSERT(!ext_host.LoadForMod("ext_seh_test", no_abi_dll.string(), ext_api, err));
+        ORION_TEST_ASSERT(err.find("OrionExt_AbiVersion") != std::string::npos);
+        ORION_TEST_ASSERT(ext_host.LoadedCount() == 0);
+
+        ORION_TEST_ASSERT(ext_host.LoadForMod("ext_seh_test", crash_dll.string(), ext_api, err));
+        ORION_TEST_ASSERT(ext_host.LoadedCount() == 1);
+        ext_host.UnloadAll(); // Must survive Access Violation in OrionExt_Shutdown via CallShutdownGuarded
+        ORION_TEST_ASSERT(ext_host.LoadedCount() == 0);
+    }
+
+    std::cout << "[TEST 19] Injector DLL Identity Validation (S5: canonical path, SHA-256, PE headers, remote export)...\n";
+    {
+        fs::path valid_dll = GetExecutableDir() / "orion_test_ext.dll";
+        ORION_TEST_ASSERT(fs::exists(valid_dll));
+
+        // Canonical path equivalence vs distinct copy
+        fs::path dotdot_path = valid_dll.parent_path() / ".." / valid_dll.parent_path().filename() / "orion_test_ext.dll";
+        ORION_TEST_ASSERT(orion::bootstrap::AreCanonicalPathsEqual(valid_dll.wstring(), dotdot_path.wstring()));
+
+        fs::path copied_dll = tmp_root / "copy_orion_test_ext.dll";
+        fs::copy_file(valid_dll, copied_dll, fs::copy_options::overwrite_existing);
+        ORION_TEST_ASSERT(!orion::bootstrap::AreCanonicalPathsEqual(valid_dll.wstring(), copied_dll.wstring()));
+
+        std::string sha_orig, sha_copy;
+        ORION_TEST_ASSERT(orion::bootstrap::ComputeFileSha256Hex(valid_dll.wstring(), sha_orig));
+        ORION_TEST_ASSERT(orion::bootstrap::ComputeFileSha256Hex(copied_dll.wstring(), sha_copy));
+        ORION_TEST_ASSERT(sha_orig == sha_copy);
+
+        // Live in-process validation using LoadLibraryW + GetCurrentProcess()
+        HMODULE hLoaded = LoadLibraryW(valid_dll.wstring().c_str());
+        ORION_TEST_ASSERT(hLoaded != nullptr);
+
+        auto remote_mod = orion::bootstrap::FindRemoteModuleInfo(GetCurrentProcessId(), L"orion_test_ext.dll");
+        ORION_TEST_ASSERT(remote_mod.found && remote_mod.base == reinterpret_cast<uintptr_t>(hLoaded));
+
+        orion::bootstrap::PeIdentity remote_pe{};
+        std::string val_err;
+        ORION_TEST_ASSERT(orion::bootstrap::ValidateRemoteDllIdentity(
+            GetCurrentProcess(), remote_mod, valid_dll.wstring(), "OrionExt_Init", remote_pe, val_err));
+        ORION_TEST_ASSERT(remote_pe.valid && remote_pe.export_rva > 0);
+
+        // Mismatch 1: canonical path mismatch (same bytes, different path)
+        ORION_TEST_ASSERT(!orion::bootstrap::ValidateRemoteDllIdentity(
+            GetCurrentProcess(), remote_mod, copied_dll.wstring(), "OrionExt_Init", remote_pe, val_err));
+        ORION_TEST_ASSERT(val_err.find("path mismatch") != std::string::npos);
+
+        // Mismatch 2: tampered copy (SHA-256 + PE TimeDateStamp mismatch)
+        {
+            std::fstream pf(copied_dll, std::ios::in | std::ios::out | std::ios::binary);
+            IMAGE_DOS_HEADER dos{};
+            pf.read(reinterpret_cast<char*>(&dos), sizeof(dos));
+            ORION_TEST_ASSERT(dos.e_magic == IMAGE_DOS_SIGNATURE);
+            std::streamoff ts_off = static_cast<std::streamoff>(dos.e_lfanew) +
+                                    static_cast<std::streamoff>(offsetof(IMAGE_NT_HEADERS64, FileHeader)) +
+                                    static_cast<std::streamoff>(offsetof(IMAGE_FILE_HEADER, TimeDateStamp));
+            pf.seekg(ts_off, std::ios::beg);
+            uint32_t ts = 0;
+            pf.read(reinterpret_cast<char*>(&ts), sizeof(ts));
+            ts ^= 0x12345678U;
+            pf.seekp(ts_off, std::ios::beg);
+            pf.write(reinterpret_cast<const char*>(&ts), sizeof(ts));
+        }
+        ORION_TEST_ASSERT(orion::bootstrap::ComputeFileSha256Hex(copied_dll.wstring(), sha_copy));
+        ORION_TEST_ASSERT(sha_orig != sha_copy);
+
+        auto spoofed_remote = remote_mod;
+        spoofed_remote.exe_path = copied_dll.wstring();
+        ORION_TEST_ASSERT(!orion::bootstrap::ValidateRemoteDllIdentity(
+            GetCurrentProcess(), spoofed_remote, copied_dll.wstring(), "OrionExt_Init", remote_pe, val_err));
+        ORION_TEST_ASSERT(val_err.find("TimeDateStamp") != std::string::npos);
+
+        // Mismatch 3: missing export
+        ORION_TEST_ASSERT(!orion::bootstrap::ValidateRemoteDllIdentity(
+            GetCurrentProcess(), remote_mod, valid_dll.wstring(), "Orion_MissingExport", remote_pe, val_err));
+
+        FreeLibrary(hLoaded);
+    }
+
+    std::cout << "[TEST 20] ModAlloc Overflow & osize Guard (C1)...\n";
+    {
+        orion::luau::LuauModInstance mod;
+        mod.max_memory_bytes = 1024;
+        mod.allocated_bytes = 100;
+
+        // ptr == nullptr with non-zero Luau type tag in osize MUST NOT subtract osize
+        void* p = orion::luau::internal::ModAlloc(&mod, nullptr, 6 /*LUA_TTABLE*/, 4);
+        ORION_TEST_ASSERT(p != nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 104);
+
+        // Overflow checks near SIZE_MAX must fail cleanly without wrapping allocated_bytes
+        ORION_TEST_ASSERT(orion::luau::internal::ModAlloc(&mod, p, 4, (std::numeric_limits<size_t>::max)()) == nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 104);
+        ORION_TEST_ASSERT(orion::luau::internal::ModAlloc(&mod, nullptr, 8, (std::numeric_limits<size_t>::max)()) == nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 104);
+
+        // Shrink and free
+        void* p2 = orion::luau::internal::ModAlloc(&mod, p, 4, 2);
+        ORION_TEST_ASSERT(p2 != nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 102);
+
+        ORION_TEST_ASSERT(orion::luau::internal::ModAlloc(&mod, p2, 2, 0) == nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 100);
+        ORION_TEST_ASSERT(orion::luau::internal::ModAlloc(&mod, nullptr, 99, 0) == nullptr);
+        ORION_TEST_ASSERT(mod.allocated_bytes == 100);
     }
 
     fs::remove_all(tmp_root);
     std::cout << "[ALL TESTS PASSED] Orion NLM Runtime verified!\n";
     return 0;
+    } catch (const std::exception& ex) {
+        std::cerr << "[TEST FAILURE] " << ex.what() << "\n";
+        return 1;
+    }
 }

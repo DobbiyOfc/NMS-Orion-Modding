@@ -15,7 +15,22 @@
 namespace orion::luau {
 using namespace internal;
 
+static bool IsSupportedApiVersion(const std::string& ver) {
+    if (ver.empty()) return false;
+    size_t dot1 = ver.find('.');
+    if (dot1 == std::string::npos || dot1 == 0) return false;
+    for (size_t i = 0; i < dot1; ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(ver[i]))) return false;
+    }
+    int major = std::atoi(ver.substr(0, dot1).c_str());
+    return major == 1;
+}
+
 bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
+    if (!IsSupportedApiVersion(pkg.manifest.api_version)) {
+        out_error = "Unsupported api_version '" + pkg.manifest.api_version + "' for mod '" + pkg.manifest.id + "' (expected 1.x)";
+        return false;
+    }
     const std::string mod_id = pkg.manifest.id;
     UnloadMod(mod_id);
 
@@ -24,13 +39,13 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
     inst->max_memory_bytes = pkg.manifest.max_memory_bytes;
     inst->host = this;
 
-    // Permission checks (deny by default, strictly isolated per capability)
+    // Permission checks (deny by default, strictly isolated per {mod_id, package_sha256, api_version, capability})
     bool req_mem = pkg.manifest.permissions.count("unsafe.memory") > 0;
     bool req_hooks = pkg.manifest.permissions.count("unsafe.hooks") > 0;
-    inst->allow_unsafe_memory = req_mem && (approved_unsafe_memory_.count(mod_id) > 0);
-    inst->allow_unsafe_hooks = req_hooks && (approved_unsafe_hooks_.count(mod_id) > 0);
     bool req_ext = pkg.manifest.permissions.count("native.extension") > 0;
-    inst->allow_extensions = req_ext && (approved_extensions_.count(mod_id) > 0);
+    inst->allow_unsafe_memory = req_mem && IsCapabilityApproved(pkg.manifest, "unsafe.memory");
+    inst->allow_unsafe_hooks = req_hooks && IsCapabilityApproved(pkg.manifest, "unsafe.hooks");
+    inst->allow_extensions = req_ext && IsCapabilityApproved(pkg.manifest, "native.extension");
 
     inst->package = std::move(pkg);
 
@@ -135,13 +150,15 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
             };
             ext_api.register_luau_fn = [](void* ctx, const char* fn_name, int (*cfunc)(lua_State*)) -> bool {
                 auto* m = static_cast<LuauModInstance*>(ctx);
-                if (!m || !m->L || !fn_name || !fn_name[0] || !cfunc) return false;
+                if (!m || !m->L || !m->host || !fn_name || !fn_name[0] || !cfunc) return false;
                 lua_State* L = m->L;
-                lua_getglobal(L, "orion");
+                m->host->RequireModule(m, L, "@orion/_native");
                 if (!lua_istable(L, -1)) {
                     lua_pop(L, 1);
                     return false;
                 }
+                const int was_ro = lua_getreadonly(L, -1);
+                if (was_ro) lua_setreadonly(L, -1, 0);
                 lua_getfield(L, -1, "ext");
                 if (!lua_istable(L, -1)) {
                     lua_pop(L, 1);
@@ -151,7 +168,9 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
                 }
                 lua_pushcfunction(L, cfunc, fn_name);
                 lua_setfield(L, -2, fn_name);
-                lua_pop(L, 2);
+                lua_pop(L, 1); // pop ext table
+                if (was_ro) lua_setreadonly(L, -1, 1);
+                lua_pop(L, 1); // pop @orion/_native table
                 return true;
             };
             std::string ext_err;
@@ -231,6 +250,7 @@ void OrionLuauHost::DestroyModInstance(std::unique_ptr<LuauModInstance>& inst) {
         actors_.RemoveAllForMod(inst->mod_id);
         globals_.RestoreAllForMod(inst->mod_id, api_);
         ext_host_.UnloadForMod(inst->mod_id);
+        rtti_.ProbeDetachOwn(api_, inst->mod_id);
         hook_chains_.RemoveForMod(inst->mod_id);
         for (const auto& ib : inst->intercept_bindings) {
             if (ib.before_ref != LUA_NOREF) lua_unref(inst->L, ib.before_ref);

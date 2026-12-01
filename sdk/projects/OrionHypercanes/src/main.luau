@@ -9,7 +9,13 @@
 --   F8  : Toggle Meteorological HUD (`@orion/screen`)
 --   F10 : Cycle HUD Radar Mode (AUTO -> SKY RECON -> SEMPRE ON)
 
-local orion = require("@orion/v1")
+local nms = require("@orion/v1")
+local SaveService = nms:GetService("SaveService")
+local GameGlobals = nms:GetService("GameGlobals")
+local Environment = nms:GetService("Environment")
+local Player = nms:GetService("Player")
+local InputService = nms:GetService("InputService")
+local RunService = nms:GetService("RunService")
 local OrionScreen = require("@orion/screen")
 
 type RadarMode = "auto" | "sky_recon" | "always"
@@ -36,7 +42,7 @@ type HurricaneState = {
 local MODES: { RadarMode } = { "auto", "sky_recon", "always" }
 local MODE_LABELS: { string } = { "AUTO", "SKY RECON", "SEMPRE ON" }
 
-local saved = orion.storage.load("hypercanes_cfg", { hudEnabled = true, modeIdx = 3 })
+local saved = SaveService:Read("hypercanes_cfg", { hudEnabled = true, modeIdx = 3 })
 local cfg: ConfigState = {
     hudEnabled = if saved.hudEnabled ~= nil then saved.hudEnabled else true,
     modeIdx = tonumber(saved.modeIdx) or 3,
@@ -126,7 +132,7 @@ hud:addLabel("KEYS", "[F3] TEMPESTADE  |  [F2] CEU LIMPO  |  [F8] HUD", 3.2, 85.
 })
 
 local function saveConfig()
-    orion.storage.save("hypercanes_cfg", {
+    SaveService:Write("hypercanes_cfg", {
         hudEnabled = cfg.hudEnabled,
         modeIdx = cfg.modeIdx,
     })
@@ -147,30 +153,30 @@ local function setHurricaneMode(newMode: HurricaneMode)
         cfg.hudEnabled = true
         stormOverrideActive = true
         clearHoldTimer = 0.0
-        orion.globals.set("sky", "ForceStormSetting", 1.0)
-        orion.globals.set("sky", "MaxStormCloudCover", 0.99)
-        orion.globals.set("sky", "InFlightStormStrength", 0.95)
-        orion.runtime.log("INFO", "[OrionHypercanes] F3 -> FORMANDO MEGA-FURACAO COM TEMPESTADE (6s)")
+        GameGlobals:Set("sky", "ForceStormSetting", 1.0)
+        GameGlobals:Set("sky", "MaxStormCloudCover", 0.99)
+        GameGlobals:Set("sky", "InFlightStormStrength", 0.95)
+        print("[OrionHypercanes] F3 -> FORMANDO MEGA-FURACAO COM TEMPESTADE (6s)")
     elseif newMode == "clear" then
         cfg.hudEnabled = true
         stormOverrideActive = true
         clearHoldTimer = 0.0
         -- Force storm strength to 0.0 so skies stay sunny/clear while the volumetric mega-hurricane spins!
-        orion.globals.set("sky", "ForceStormSetting", 1.0)
-        orion.globals.set("sky", "ForceStormStrength", 0.0)
-        orion.globals.set("sky", "MaxCloudCover", 0.85)
-        orion.runtime.log("INFO", "[OrionHypercanes] F2 -> FORMANDO MEGA-FURACAO SEM TEMPESTADE / CEU LIMPO (6s)")
+        GameGlobals:Set("sky", "ForceStormSetting", 1.0)
+        GameGlobals:Set("sky", "ForceStormStrength", 0.0)
+        GameGlobals:Set("sky", "MaxCloudCover", 0.85)
+        print("[OrionHypercanes] F2 -> FORMANDO MEGA-FURACAO SEM TEMPESTADE / CEU LIMPO (6s)")
     else
         -- Keep ForceStormSetting=1 while ForceStormStrength smoothly ramps down to 0.0 -> real dissipation!
         clearHoldTimer = 2.5
-        orion.runtime.log("INFO", "[OrionHypercanes] DISSIPANDO MEGA-FURACAO SUAVEMENTE (8s)...")
+        print("[OrionHypercanes] DISSIPANDO MEGA-FURACAO SUAVEMENTE (8s)...")
     end
 end
 
 local function stepLifecycleAndTelemetry(dt: number)
-    local env = orion.environment.get()
-    local player = orion.player.get()
-    local biome = orion.environment.getBiome()
+    local env = Environment:GetTelemetry()
+    local player = Player:GetSnapshot()
+    local biome = Environment:GetBiome()
 
     -- 1. Smoothly animate volumetric cloud vortex (6s formation, 8s dissipation!)
     local targetVortex = if targetMode ~= "off" then 1.0
@@ -184,7 +190,7 @@ local function stepLifecycleAndTelemetry(dt: number)
         cloudVortexStrength = math.max(targetVortex, cloudVortexStrength - dt * vortexRate)
     end
     -- Push smooth live strength straight to GPU cloud shader (cGcEnvironmentGlobals.AbsorptionFactor)
-    orion.globals.set("env", "HurricaneStrength", cloudVortexStrength)
+    GameGlobals:Set("env", "HurricaneStrength", cloudVortexStrength)
 
     -- 2. Smoothly animate NMS storm force (ramping to 0.0 actually dissipates the storm & tornado!)
     local targetStorm = if targetMode == "storm" then 1.0 else 0.0
@@ -196,15 +202,15 @@ local function stepLifecycleAndTelemetry(dt: number)
     end
 
     if stormOverrideActive then
-        orion.globals.set("sky", "ForceStormSetting", 1.0)
-        orion.globals.set("sky", "ForceStormStrength", stormForceStrength)
+        GameGlobals:Set("sky", "ForceStormSetting", 1.0)
+        GameGlobals:Set("sky", "ForceStormStrength", stormForceStrength)
         if targetMode == "off" and stormForceStrength <= 0.001 and cloudVortexStrength <= 0.001 then
             clearHoldTimer -= dt
             if clearHoldTimer <= 0.0 then
                 stormOverrideActive = false
-                orion.globals.set("sky", "ForceStormSetting", 0.0)
-                orion.globals.set("sky", "ForceStormStrength", 0.0)
-                orion.runtime.log("INFO", "[OrionHypercanes] Mega-Furacao completamente dissipado (clima natural restaurado)")
+                GameGlobals:Set("sky", "ForceStormSetting", 0.0)
+                GameGlobals:Set("sky", "ForceStormStrength", 0.0)
+                print("[OrionHypercanes] Mega-Furacao completamente dissipado (clima natural restaurado)")
             end
         end
     end
@@ -231,9 +237,9 @@ local function stepLifecycleAndTelemetry(dt: number)
     storm.eyePhase = (storm.eyePhase + dt * (0.18 + storm.intensity * 0.24)) % (math.pi * 2)
     local gustWave = math.sin(storm.eyePhase * 2.3) * 0.5 + 0.5
 
-    storm.windKmh = orion.math.lerp(18.0, 298.0, storm.intensity)
+    storm.windKmh = 18.0 + (298.0 - 18.0) * storm.intensity
     storm.gustKmh = storm.windKmh + (10.0 + gustWave * 46.0) * storm.intensity
-    storm.pressureHpa = orion.math.lerp(1013.0, 880.0, storm.intensity)
+    storm.pressureHpa = 1013.0 + (880.0 - 1013.0) * storm.intensity
     storm.category = computeCategory(storm.windKmh)
     storm.active = storm.intensity > 0.04 or env.isStorm
 end
@@ -286,12 +292,12 @@ end
 local Mod = {}
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "OrionHypercanes v2.1 booted (3D Stadium-Effect Clouds + F2 Clear-Sky + Smooth Dissipation)")
+    print("[OrionHypercanes] v2.1 booted (@orion/v1)")
 
     -- Ensure clean initial state (0.0 until user activates or natural storm arrives)
-    orion.globals.set("env", "HurricaneStrength", 0.0)
+    GameGlobals:Set("env", "HurricaneStrength", 0.0)
 
-    orion.input.bindHotkey(orion.input.Keys.F3, function()
+    InputService:BindAction("HC_ToggleStorm", nms.Enum.KeyCode.F3, function()
         if targetMode == "storm" then
             setHurricaneMode("off")
         else
@@ -300,7 +306,7 @@ function Mod.onBoot()
         refreshHud()
     end)
 
-    orion.input.bindHotkey(orion.input.Keys.F2, function()
+    InputService:BindAction("HC_ToggleClear", nms.Enum.KeyCode.F2, function()
         if targetMode == "clear" then
             setHurricaneMode("off")
         else
@@ -309,35 +315,26 @@ function Mod.onBoot()
         refreshHud()
     end)
 
-    orion.input.bindHotkey(orion.input.Keys.F8, function()
+    InputService:BindAction("HC_ToggleHud", nms.Enum.KeyCode.F8, function()
         cfg.hudEnabled = not cfg.hudEnabled
         saveConfig()
         refreshHud()
     end)
 
-    orion.input.bindHotkey(orion.input.Keys.F10, function()
+    InputService:BindAction("HC_CycleMode", nms.Enum.KeyCode.F10, function()
         cfg.modeIdx = (cfg.modeIdx % #MODES) + 1
         saveConfig()
         refreshHud()
     end)
 
-    orion.services.register("hypercanes.state", function(_req)
-        return {
-            mode = targetMode,
-            vortexStrength = cloudVortexStrength,
-            stormStrength = stormForceStrength,
-            category = storm.category,
-            windKmh = storm.windKmh,
-            pressureHpa = storm.pressureHpa,
-            biomeTitle = storm.biomeTitle,
-            altitudeMode = storm.altitudeMode,
-        }
-    end)
-
     -- Smooth 10 Hz GPU animation, lightweight 3.3 Hz HUD redraw (zero CPU stutter!)
     refreshHud()
+    local elapsed = 0.0
     local hudTick = 0
-    orion.scheduler.every(0.10, function()
+    RunService.Heartbeat:Connect(function(dt: number)
+        elapsed += dt
+        if elapsed < 0.10 then return end
+        elapsed = 0.0
         stepLifecycleAndTelemetry(0.10)
         hudTick += 1
         if hudTick % 3 == 0 then
@@ -347,13 +344,9 @@ function Mod.onBoot()
 end
 
 function Mod.onUnload()
-    if windSoundId >= 0 and orion.capabilities.has("audio.2d") then
-        orion.audio.stop(windSoundId)
-        windSoundId = -1
-    end
-    orion.globals.set("env", "HurricaneStrength", 0.0)
-    orion.globals.set("sky", "ForceStormSetting", 0.0)
-    orion.globals.set("sky", "ForceStormStrength", 0.0)
+    GameGlobals:Set("env", "HurricaneStrength", 0.0)
+    GameGlobals:Set("sky", "ForceStormSetting", 0.0)
+    GameGlobals:Set("sky", "ForceStormStrength", 0.0)
     hud:setVisible(false)
 end
 

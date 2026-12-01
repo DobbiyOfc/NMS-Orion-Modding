@@ -162,6 +162,7 @@ int l_prober_attach(lua_State* L);
 int l_prober_setTag(lua_State* L);
 int l_prober_ingest(lua_State* L);
 int l_prober_confirmed(lua_State* L);
+int l_prober_detachOwn(lua_State* L);
 int l_prober_detachAll(lua_State* L);
 int l_delta_appendLiveArray(lua_State* L);
 int l_delta_restoreLiveArrays(lua_State* L);

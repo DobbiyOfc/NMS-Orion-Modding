@@ -1,4 +1,5 @@
 #include "native/luau/OrionLuauJson.h"
+#include "native/luau/OrionStrictJson.h"
 
 #include <cctype>
 #include <cmath>
@@ -10,23 +11,11 @@
 namespace orion::luau {
 
 std::string EscapeJsonStr(const std::string& s) {
-    std::string out;
-    out.reserve(s.size() + 8);
-    for (char c : s) {
-        if (c == '"' || c == '\\') {
-            out.push_back('\\');
-            out.push_back(c);
-        } else if (c == '\n') {
-            out += "\\n";
-        } else if (c == '\r') {
-            out += "\\r";
-        } else if (c == '\t') {
-            out += "\\t";
-        } else {
-            out.push_back(c);
-        }
+    std::string dumped = nlohmann::json(s).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    if (dumped.size() >= 2 && dumped.front() == '"' && dumped.back() == '"') {
+        return dumped.substr(1, dumped.size() - 2);
     }
-    return out;
+    return dumped;
 }
 
 void SerializeLuaValueToJson(lua_State* L, int idx, std::ostringstream& oss, int depth) {
@@ -102,156 +91,74 @@ void SerializeLuaValueToJson(lua_State* L, int idx, std::ostringstream& oss, int
 
 namespace {
 
-struct JsonParser {
-    const std::string& s;
-    size_t i = 0;
-
-    void SkipWs() {
-        while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')) ++i;
-    }
-
-    bool ParseString(std::string& out) {
-        SkipWs();
-        if (i >= s.size() || s[i] != '"') return false;
-        ++i;
-        out.clear();
-        while (i < s.size() && s[i] != '"') {
-            if (s[i] == '\\' && i + 1 < s.size()) {
-                char esc = s[++i];
-                if (esc == 'n') out.push_back('\n');
-                else if (esc == 'r') out.push_back('\r');
-                else if (esc == 't') out.push_back('\t');
-                else out.push_back(esc);
-                ++i;
-            } else {
-                out.push_back(s[i++]);
-            }
-        }
-        if (i < s.size() && s[i] == '"') ++i;
-        return true;
-    }
-
-    bool PushValue(lua_State* L, int depth = 0) {
-        if (depth > 16) {
-            lua_pushnil(L);
-            return true;
-        }
-        SkipWs();
-        if (i >= s.size()) {
-            lua_pushnil(L);
-            return false;
-        }
-        char c = s[i];
-        if (c == '"') {
-            std::string str;
-            ParseString(str);
-            lua_pushlstring(L, str.data(), str.size());
-            return true;
-        }
-        if (c == '{') {
-            ++i;
-            lua_newtable(L);
-            SkipWs();
-            if (i < s.size() && s[i] == '}') {
-                ++i;
-                return true;
-            }
-            while (i < s.size()) {
-                SkipWs();
-                if (i >= s.size() || s[i] == '}') {
-                    if (i < s.size()) ++i;
-                    break;
-                }
-                std::string key;
-                if (!ParseString(key)) break;
-                SkipWs();
-                if (i < s.size() && s[i] == ':') ++i;
-                PushValue(L, depth + 1);
-                lua_setfield(L, -2, key.c_str());
-                SkipWs();
-                if (i < s.size() && s[i] == ',') {
-                    ++i;
-                    continue;
-                }
-                if (i < s.size() && s[i] == '}') {
-                    ++i;
-                    break;
-                }
-            }
-            return true;
-        }
-        if (c == '[') {
-            ++i;
-            lua_newtable(L);
-            SkipWs();
-            if (i < s.size() && s[i] == ']') {
-                ++i;
-                return true;
-            }
-            int idx = 1;
-            while (i < s.size()) {
-                SkipWs();
-                if (i >= s.size() || s[i] == ']') {
-                    if (i < s.size()) ++i;
-                    break;
-                }
-                PushValue(L, depth + 1);
-                lua_rawseti(L, -2, idx++);
-                SkipWs();
-                if (i < s.size() && s[i] == ',') {
-                    ++i;
-                    continue;
-                }
-                if (i < s.size() && s[i] == ']') {
-                    ++i;
-                    break;
-                }
-            }
-            return true;
-        }
-        if (s.compare(i, 4, "true") == 0) {
-            i += 4;
-            lua_pushboolean(L, 1);
-            return true;
-        }
-        if (s.compare(i, 5, "false") == 0) {
-            i += 5;
-            lua_pushboolean(L, 0);
-            return true;
-        }
-        if (s.compare(i, 4, "null") == 0) {
-            i += 4;
-            lua_pushnil(L);
-            return true;
-        }
-        size_t start = i;
-        while (i < s.size() && (std::isdigit(static_cast<unsigned char>(s[i])) ||
-               s[i] == '-' || s[i] == '+' || s[i] == '.' || s[i] == 'e' || s[i] == 'E')) {
-            ++i;
-        }
-        if (i > start) {
-            try {
-                double num = std::stod(s.substr(start, i - start));
-                lua_pushnumber(L, num);
-                return true;
-            } catch (...) {
-            }
-        }
+void PushJsonValue(lua_State* L, const nlohmann::json& val, int depth) {
+    if (depth > 16 || val.is_null()) {
         lua_pushnil(L);
-        return false;
+        return;
     }
-};
+    if (val.is_boolean()) {
+        lua_pushboolean(L, val.get<bool>() ? 1 : 0);
+        return;
+    }
+    if (val.is_number()) {
+        lua_pushnumber(L, val.get<double>());
+        return;
+    }
+    if (val.is_string()) {
+        const auto& str = val.get_ref<const std::string&>();
+        lua_pushlstring(L, str.data(), str.size());
+        return;
+    }
+    if (val.is_array()) {
+        lua_newtable(L);
+        int idx = 1;
+        for (const auto& elem : val) {
+            PushJsonValue(L, elem, depth + 1);
+            lua_rawseti(L, -2, idx++);
+        }
+        return;
+    }
+    if (val.is_object()) {
+        lua_newtable(L);
+        for (const auto& [k, v] : val.items()) {
+            PushJsonValue(L, v, depth + 1);
+            lua_setfield(L, -2, k.c_str());
+        }
+        return;
+    }
+    lua_pushnil(L);
+}
+
+bool IsWhitespaceOnly(const std::string& s) noexcept {
+    for (unsigned char c : s) {
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return false;
+    }
+    return true;
+}
 
 } // namespace
 
+bool TryPushStrictJson(lua_State* L, const std::string& json, std::string& out_error, int max_depth) {
+    nlohmann::json parsed;
+    if (!StrictParseJson(json, parsed, out_error, max_depth)) {
+        return false;
+    }
+    PushJsonValue(L, parsed, 0);
+    return true;
+}
+
 void PushSimpleJsonObject(lua_State* L, const std::string& json) {
-    JsonParser p{json, 0};
-    p.SkipWs();
-    if (p.i >= json.size() || (json[p.i] != '{' && json[p.i] != '[')) {
+    if (IsWhitespaceOnly(json)) {
         lua_newtable(L);
         return;
     }
-    p.PushValue(L, 0);
+    nlohmann::json parsed;
+    std::string err;
+    if (!StrictParseJson(json, parsed, err, 16) || (!parsed.is_object() && !parsed.is_array())) {
+        lua_newtable(L);
+        return;
+    }
+    PushJsonValue(L, parsed, 0);
 }
 
 } // namespace orion::luau

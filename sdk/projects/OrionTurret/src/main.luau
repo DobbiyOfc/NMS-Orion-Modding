@@ -4,12 +4,19 @@
 -- Hotkey F7: Cycle targeting mode (SENTINELS_AND_HOSTILES -> SENTINELS_ONLY -> ALL_CREATURES -> STANDBY)
 -- Computes real-time yaw/pitch aim solution & 4-round AA burst fire cadence within 120m.
 
-local orion = require("@orion/v1")
+local nms = require("@orion/v1")
+local SaveService = nms:GetService("SaveService")
+local InputService = nms:GetService("InputService")
+local SoundService = nms:GetService("SoundService")
+local HudService = nms:GetService("HudService")
+local RunService = nms:GetService("RunService")
+local World = nms:GetService("World")
+local Exosuit = nms:GetService("Exosuit")
 
 local TARGET_MODES = { "SENTINELS_AND_HOSTILES", "SENTINELS_ONLY", "ALL_CREATURES", "STANDBY" }
 local RANGE_M = 120.0
 
-local saved = orion.storage.load("turret_cfg", { modeIdx = 1, shotsFired = 0 })
+local saved = SaveService:Read("turret_cfg", { modeIdx = 1, shotsFired = 0 })
 local modeIdx: number = tonumber(saved.modeIdx) or 1
 local shotsFired: number = tonumber(saved.shotsFired) or 0
 local cooldown = 0.0
@@ -27,34 +34,36 @@ end
 local Mod = {}
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "OrionTurret booted in mode: " .. TARGET_MODES[modeIdx])
+    print("[OrionTurret] Booted in mode: " .. TARGET_MODES[modeIdx])
+    HudService:Notify("OrionTurret", "Mode: " .. TARGET_MODES[modeIdx] .. " (F7 to cycle)", "info", 3.0)
 
-    orion.input.bindHotkey(orion.input.Keys.F7, function()
+    InputService:BindAction("Turret_CycleMode", nms.Enum.KeyCode.F7, function()
         modeIdx = (modeIdx % #TARGET_MODES) + 1
-        orion.storage.save("turret_cfg", { modeIdx = modeIdx, shotsFired = shotsFired })
-        orion.runtime.log("INFO", "OrionTurret targeting mode -> " .. TARGET_MODES[modeIdx])
+        SaveService:Write("turret_cfg", { modeIdx = modeIdx, shotsFired = shotsFired })
+        HudService:Notify("OrionTurret", "Mode -> " .. TARGET_MODES[modeIdx], "info", 2.5)
     end)
 
-    -- Listen for target lock events emitted by gameplay/world systems
-    orion.events.on("TURRET_TARGET_DETECTED", function(ev)
-        if TARGET_MODES[modeIdx] == "STANDBY" then return end
-        local tx = tonumber(ev.x) or 0
-        local ty = tonumber(ev.y) or 0
-        local tz = tonumber(ev.z) or 0
-        local dist = math.sqrt(tx * tx + ty * ty + tz * tz)
-        if dist <= RANGE_M and cooldown <= 0.0 then
-            yawDeg, pitchDeg = computeAim(tx, ty, tz)
-            cooldown = 0.35
-            shotsFired += 4
-            orion.storage.save("turret_cfg", { modeIdx = modeIdx, shotsFired = shotsFired })
-            orion.audio.playNativeSFX("TURRET_AA_BURST", 0)
-            orion.events.emit("TURRET_BURST_FIRED", { yaw = yawDeg, pitch = pitchDeg, shots = shotsFired })
-        end
-    end)
-
-    orion.scheduler.onFrame(function(dt: number, _frameTick: number)
+    RunService.Heartbeat:Connect(function(dt: number)
         if cooldown > 0.0 then
             cooldown = math.max(0.0, cooldown - dt)
+            return
+        end
+        if TARGET_MODES[modeIdx] == "STANDBY" then return end
+
+        local ents = World:GetNearbyEntities("sentinel", RANGE_M)
+        if type(ents) == "table" and #ents > 0 then
+            local t = ents[1]
+            local pos = Exosuit:GetPosition()
+            local dx = (tonumber(t.x) or 0) - pos.X
+            local dy = (tonumber(t.y) or 0) - pos.Y
+            local dz = (tonumber(t.z) or 0) - pos.Z
+            if math.sqrt(dx * dx + dy * dy + dz * dz) <= RANGE_M then
+                yawDeg, pitchDeg = computeAim(dx, dy, dz)
+                cooldown = 0.35
+                shotsFired += 4
+                SaveService:Write("turret_cfg", { modeIdx = modeIdx, shotsFired = shotsFired })
+                SoundService:PlayNativeSFX("TURRET_AA_BURST", 0)
+            end
         end
     end)
 end

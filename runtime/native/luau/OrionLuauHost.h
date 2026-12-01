@@ -79,6 +79,14 @@ struct ModInterceptBinding {
     int after_ref = LUA_NOREF;
 };
 
+struct CapabilityApprovalRecord {
+    std::string mod_id;
+    std::string package_sha256;
+    std::string api_version;
+    std::unordered_set<std::string> approved_capabilities;
+    std::string approved_at_utc;
+};
+
 struct LuauModInstance {
     std::string mod_id;
     LoadedPackage package;
@@ -107,11 +115,21 @@ public:
     explicit OrionLuauHost(orion::contract::IOrionApiV1* api, std::filesystem::path storage_root = {});
     ~OrionLuauHost();
 
-    // Policy: unsafe permissions and native extensions are blocked by default unless approved.
-    void ApproveUnsafeMemoryForMod(const std::string& mod_id, bool allow = true);
-    void ApproveUnsafeHooksForMod(const std::string& mod_id, bool allow = true);
-    void ApproveUnsafeForMod(const std::string& mod_id, bool allow = true);
-    void ApproveExtensionsForMod(const std::string& mod_id, bool allow = true);
+    // Policy: unsafe permissions and native extensions are blocked by default unless approved
+    // for the exact {mod_id, package_sha256, api_version, capability} tuple.
+    bool ApproveCapabilities(
+        const std::string& mod_id,
+        const std::string& package_sha256,
+        const std::string& api_version,
+        const std::unordered_set<std::string>& capabilities);
+    bool ApproveModPackage(
+        const std::filesystem::path& mod_path,
+        const std::unordered_set<std::string>& capabilities,
+        std::string& out_error);
+    void RevokeModApproval(const std::string& mod_id);
+    bool IsCapabilityApproved(const ModManifest& manifest, const std::string& capability) const;
+    bool ReloadApprovals();
+    std::filesystem::path ApprovalsFilePath() const;
 
     bool LoadClosedMod(const std::filesystem::path& orionmod_path, std::string& out_error);
     bool LoadDevMod(const std::filesystem::path& mod_dir, std::string& out_error);
@@ -167,6 +185,7 @@ public:
 
 private:
     bool BootPackage(LoadedPackage pkg, std::string& out_error);
+    bool SaveApprovalsLocked() const;
     void PushOrionV1Api(LuauModInstance* mod, lua_State* L);
     bool CallModLifecycle(LuauModInstance* mod, const char* fn_name, double budget_ms);
     void DispatchUIAndEvents();
@@ -218,9 +237,7 @@ private:
     std::unordered_map<std::string, ServiceEntry> services_;
 
     std::unordered_map<std::string, std::unique_ptr<LuauModInstance>> mods_;
-    std::unordered_set<std::string> approved_unsafe_memory_;
-    std::unordered_set<std::string> approved_unsafe_hooks_;
-    std::unordered_set<std::string> approved_extensions_;
+    std::vector<CapabilityApprovalRecord> capability_approvals_;
 
     uint64_t next_event_id_ = 0;
     double last_hot_reload_poll_ = 0.0;

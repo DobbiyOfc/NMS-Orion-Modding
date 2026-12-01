@@ -17,10 +17,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
+import stat
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
@@ -30,6 +32,23 @@ from toolchain.ui_tokens.config import detect_nms_game_dir, detect_nms_platform
 
 PROXY_DLL_SRC = ROOT / "runtime" / "winmm.dll"
 PROTON_LAUNCH_OPT = 'WINEDLLOVERRIDES="winmm=n,b" %command%'
+_WINMM_ORION_MARKERS = (b"Orion_BootStandaloneDefault",)
+_CORE_ORION_MARKERS = (b"Orion_BootStandaloneDefault", b"Orion_Init")
+
+
+def _is_orion_binary(path: Path, markers: tuple[bytes, ...] = _WINMM_ORION_MARKERS) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    return any(marker in data for marker in markers)
+
+
+def _ensure_writable(path: Path) -> None:
+    if path.exists():
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
 
 
 def find_binaries_dir(override: Optional[Path] = None) -> Path:
@@ -51,7 +70,7 @@ def find_binaries_dir(override: Optional[Path] = None) -> Path:
     )
 
 
-def install(game_dir: Optional[Path] = None, platform: str = "auto") -> int:
+def install(game_dir: Optional[Path] = None, platform: str = "auto", dry_run: bool = False) -> int:
     if not PROXY_DLL_SRC.exists():
         raise FileNotFoundError(f"Missing {PROXY_DLL_SRC}. Run `build.bat` first.")
 
@@ -59,16 +78,34 @@ def install(game_dir: Optional[Path] = None, platform: str = "auto") -> int:
     resolved_platform = detect_nms_platform(bin_dir.parent) if platform == "auto" else platform
     target_winmm = bin_dir / "winmm.dll"
     backup_winmm = bin_dir / "winmm.dll.pre_orion_bak"
+    cfg_path = bin_dir / "orion_install.cfg"
+    note_path = bin_dir / "orion_proton_launch.txt"
+
+    if dry_run:
+        print(f"[Installer] [dry-run] Target Binaries: {bin_dir} (platform={resolved_platform})")
+        if target_winmm.exists() and not backup_winmm.exists() and not _is_orion_binary(target_winmm):
+            print(f"  [BACKUP] {target_winmm} -> {backup_winmm}")
+        print(f"  [COPY] {PROXY_DLL_SRC} -> {target_winmm}")
+        print(f"  [WRITE] {cfg_path}")
+        if resolved_platform == "proton":
+            print(f"  [WRITE] {note_path}")
+        elif note_path.exists():
+            print(f"  [REMOVE] {note_path}")
+        return 0
 
     if target_winmm.exists() and not backup_winmm.exists():
-        old_bytes = target_winmm.read_bytes()
-        if b"Orion_BootStandaloneDefault" not in old_bytes:
+        if not _is_orion_binary(target_winmm):
             shutil.copy2(target_winmm, backup_winmm)
+            _ensure_writable(backup_winmm)
             print(f"[Installer] Backed up previous winmm.dll -> {backup_winmm.name}")
 
+    if target_winmm.exists():
+        _ensure_writable(target_winmm)
     shutil.copy2(PROXY_DLL_SRC, target_winmm)
+    _ensure_writable(target_winmm)
 
-    cfg_path = bin_dir / "orion_install.cfg"
+    if cfg_path.exists():
+        _ensure_writable(cfg_path)
     cfg_path.write_text(
         f"orion_root={ROOT}\nplatform={resolved_platform}\nruntime=luau\n",
         encoding="utf-8",
@@ -81,7 +118,8 @@ def install(game_dir: Optional[Path] = None, platform: str = "auto") -> int:
     print("  Runtime:        Embedded Luau VM (Zero Python)")
 
     if resolved_platform == "proton":
-        note_path = bin_dir / "orion_proton_launch.txt"
+        if note_path.exists():
+            _ensure_writable(note_path)
         note_path.write_text(
             "Add this to No Man's Sky -> Properties -> Launch Options in Steam (Proton / Steam Deck):\n"
             f"{PROTON_LAUNCH_OPT}\n",
@@ -90,29 +128,82 @@ def install(game_dir: Optional[Path] = None, platform: str = "auto") -> int:
         print("\n[Proton / Steam Deck] Set Steam Launch Options to:")
         print(f"  {PROTON_LAUNCH_OPT}")
     else:
+        if note_path.exists():
+            _ensure_writable(note_path)
+            note_path.unlink()
         print("\nYou can now launch No Man's Sky normally — OrionCore will load automatically!")
     return 0
 
 
-def uninstall(game_dir: Optional[Path] = None) -> int:
+def uninstall(game_dir: Optional[Path] = None, dry_run: bool = False) -> int:
     bin_dir = find_binaries_dir(game_dir)
-    for fname in ("winmm.dll", "orion_install.cfg", "orion_proton_launch.txt"):
-        p = bin_dir / fname
+    winmm_path = bin_dir / "winmm.dll"
+    backup_winmm = bin_dir / "winmm.dll.pre_orion_bak"
+    cfg_path = bin_dir / "orion_install.cfg"
+    note_path = bin_dir / "orion_proton_launch.txt"
+    core_path = bin_dir / "OrionCore.dll"
+
+    if dry_run:
+        print(f"[Installer] [dry-run] Target Binaries: {bin_dir}")
+        winmm_will_be_removed = winmm_path.exists() and _is_orion_binary(winmm_path)
+        if winmm_will_be_removed:
+            print(f"  [REMOVE] {winmm_path}")
+        elif winmm_path.exists():
+            print(f"  [PRESERVE] {winmm_path} (non-Orion winmm.dll)")
+        for p in (cfg_path, note_path):
+            if p.exists():
+                print(f"  [REMOVE] {p}")
+        if core_path.exists() and _is_orion_binary(core_path, _CORE_ORION_MARKERS):
+            print(f"  [REMOVE] {core_path}")
+        if backup_winmm.exists():
+            if not winmm_path.exists() or winmm_will_be_removed:
+                print(f"  [RESTORE] {backup_winmm} -> {winmm_path}")
+            else:
+                print(
+                    f"  [SKIP] {backup_winmm} restore blocked by existing non-Orion {winmm_path.name}"
+                )
+        return 0
+
+    if winmm_path.exists():
+        if _is_orion_binary(winmm_path):
+            _ensure_writable(winmm_path)
+            winmm_path.unlink()
+            print(f"[Installer] Removed {winmm_path}")
+        else:
+            print(f"[Installer] Preserved non-Orion winmm.dll: {winmm_path}")
+
+    for p in (cfg_path, note_path):
         if p.exists():
+            _ensure_writable(p)
             p.unlink()
             print(f"[Installer] Removed {p}")
-    backup_winmm = bin_dir / "winmm.dll.pre_orion_bak"
+
+    if core_path.exists() and _is_orion_binary(core_path, _CORE_ORION_MARKERS):
+        _ensure_writable(core_path)
+        core_path.unlink()
+        print(f"[Installer] Removed {core_path}")
+
     if backup_winmm.exists():
-        shutil.move(str(backup_winmm), str(bin_dir / "winmm.dll"))
-        print("[Installer] Restored original winmm.dll from backup.")
+        if not winmm_path.exists():
+            _ensure_writable(backup_winmm)
+            shutil.move(str(backup_winmm), str(winmm_path))
+            print("[Installer] Restored original winmm.dll from backup.")
+        else:
+            print(
+                f"[Installer] WARNING: Backup {backup_winmm.name} was not restored because a non-Orion "
+                f"winmm.dll already exists at {winmm_path}.",
+                file=sys.stderr,
+            )
+
     print("[Installer] OrionCore auto-loader cleanly uninstalled.")
     return 0
 
 
-def main() -> int:
+def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="OrionCore 1-Click Cross-Platform Installer for No Man's Sky")
-    parser.add_argument("--install", action="store_true", help="Install winmm.dll auto-loader")
-    parser.add_argument("--uninstall", action="store_true", help="Remove winmm.dll auto-loader")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--install", action="store_true", help="Install winmm.dll auto-loader")
+    mode_group.add_argument("--uninstall", action="store_true", help="Remove winmm.dll auto-loader")
     parser.add_argument("--game-dir", type=Path, default=None, help="Override No Man's Sky directory")
     parser.add_argument(
         "--platform",
@@ -120,23 +211,28 @@ def main() -> int:
         default="auto",
         help="Target NMS distribution platform",
     )
-    args = parser.parse_args()
+    parser.add_argument("--dry-run", action="store_true", help="Print planned actions without modifying disk")
+    args = parser.parse_args(argv)
 
-    if args.install:
-        return install(args.game_dir, platform=args.platform)
-    if args.uninstall:
-        return uninstall(args.game_dir)
+    try:
+        if args.install:
+            return install(args.game_dir, platform=args.platform, dry_run=args.dry_run)
+        if args.uninstall:
+            return uninstall(args.game_dir, dry_run=args.dry_run)
 
-    print("=== OrionCore Cross-Platform Auto-Loader Installer ===")
-    print("  1) Install OrionCore auto-loader (Steam / Game Pass / Proton)")
-    print("  2) Uninstall OrionCore auto-loader")
-    choice = input("Select [1/2]: ").strip()
-    if choice == "1":
-        return install(args.game_dir, platform=args.platform)
-    if choice == "2":
-        return uninstall(args.game_dir)
-    print("Cancelled.")
-    return 0
+        print("=== OrionCore Cross-Platform Auto-Loader Installer ===")
+        print("  1) Install OrionCore auto-loader (Steam / Game Pass / Proton)")
+        print("  2) Uninstall OrionCore auto-loader")
+        choice = input("Select [1/2]: ").strip()
+        if choice == "1":
+            return install(args.game_dir, platform=args.platform, dry_run=args.dry_run)
+        if choice == "2":
+            return uninstall(args.game_dir, dry_run=args.dry_run)
+        print("Cancelled.")
+        return 0
+    except FileNotFoundError as exc:
+        print(f"[Installer] ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

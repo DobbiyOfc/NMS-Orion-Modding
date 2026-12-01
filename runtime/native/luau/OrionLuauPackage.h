@@ -2,6 +2,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <bcrypt.h>
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -13,6 +15,9 @@
 #include <unordered_set>
 #include <vector>
 
+#include "native/luau/OrionStrictJson.h"
+#include "native/luau/Ed25519Verify.h"
+
 namespace orion::luau {
 
 struct ModManifest {
@@ -22,6 +27,9 @@ struct ModManifest {
     std::string author;
     std::string api_version = "1.0";
     std::string entry = "main"; // logical module name (e.g. "main" -> bytecode/main.luauc or src/main.luau)
+    std::string package_sha256; // 64-hex lowercase SHA-256 of .orionmod or deterministic dev folder digest
+    std::string publisher_pubkey;
+    std::string signature;
     std::unordered_set<std::string> permissions;
     std::unordered_set<std::string> codegen_modules;
     std::vector<std::string> native_extensions;
@@ -29,6 +37,7 @@ struct ModManifest {
     double max_frame_budget_ms = 0.5;
     size_t max_memory_bytes = 32 * 1024 * 1024; // 32 MB default per mod
     bool is_closed_package = false;
+    bool signature_verified = false;
 };
 
 struct LoadedPackage {
@@ -59,8 +68,22 @@ inline std::string ComputeSha256Hex(const void* data, size_t len) {
     std::vector<UCHAR> hash(hashLen);
     std::string hex;
     if (BCRYPT_SUCCESS(BCryptCreateHash(hAlg, &hHash, hashObj.data(), hashObjSize, nullptr, 0, 0))) {
-        bool hashed = len == 0 || BCRYPT_SUCCESS(BCryptHashData(
-            hHash, reinterpret_cast<PUCHAR>(const_cast<void*>(data)), static_cast<ULONG>(len), 0));
+        bool hashed = true;
+        const auto* bytes = static_cast<const uint8_t*>(data);
+        size_t offset = 0;
+        constexpr size_t kChunkMax = 64ULL * 1024ULL * 1024ULL;
+        while (offset < len) {
+            size_t step = (std::min)(kChunkMax, len - offset);
+            if (!BCRYPT_SUCCESS(BCryptHashData(
+                    hHash,
+                    reinterpret_cast<PUCHAR>(const_cast<uint8_t*>(bytes + offset)),
+                    static_cast<ULONG>(step),
+                    0))) {
+                hashed = false;
+                break;
+            }
+            offset += step;
+        }
         if (hashed && BCRYPT_SUCCESS(BCryptFinishHash(hHash, hash.data(), hashLen, 0))) {
             std::ostringstream oss;
             oss << std::hex << std::setfill('0');
@@ -73,179 +96,103 @@ inline std::string ComputeSha256Hex(const void* data, size_t len) {
     return hex;
 }
 
-// Lightweight RFC-8259-aware JSON helpers for manifest.json (no external dependency required).
-namespace mini_json {
+inline std::string ComputeDevFolderSha256Hex(const std::filesystem::path& dir) {
+    std::error_code ec;
+    std::vector<std::pair<std::string, std::filesystem::path>> files;
+    auto mpath = dir / "orion_mod.json";
+    if (std::filesystem::is_regular_file(mpath, ec)) {
+        files.emplace_back("orion_mod.json", mpath);
+    }
 
-inline bool ParseJsonStringAt(const std::string& json, size_t quote_pos, std::string& out, size_t& next_pos) {
-    if (quote_pos >= json.size() || json[quote_pos] != '"') return false;
-    out.clear();
-    for (size_t i = quote_pos + 1; i < json.size(); ++i) {
-        char c = json[i];
-        if (c == '"') {
-            next_pos = i + 1;
-            return true;
+    auto collect_dir = [&](const std::filesystem::path& sub, const char* ext_filter) {
+        if (!std::filesystem::exists(sub, ec)) return;
+        for (const auto& ent : std::filesystem::recursive_directory_iterator(sub, ec)) {
+            if (!ent.is_regular_file(ec)) continue;
+            if (ext_filter && ent.path().extension() != ext_filter) continue;
+            auto rel = std::filesystem::relative(ent.path(), dir, ec).generic_string();
+            if (!ec && !rel.empty()) {
+                files.emplace_back(std::move(rel), ent.path());
+            }
         }
-        if (c == '\\') {
-            if (i + 1 >= json.size()) return false;
-            char esc = json[++i];
-            switch (esc) {
-                case '"':  out.push_back('"'); break;
-                case '\\': out.push_back('\\'); break;
-                case '/':  out.push_back('/'); break;
-                case 'b':  out.push_back('\b'); break;
-                case 'f':  out.push_back('\f'); break;
-                case 'n':  out.push_back('\n'); break;
-                case 'r':  out.push_back('\r'); break;
-                case 't':  out.push_back('\t'); break;
-                case 'u': {
-                    if (i + 4 >= json.size()) return false;
-                    unsigned int cp = 0;
-                    for (int k = 1; k <= 4; ++k) {
-                        char h = json[i + k];
-                        cp <<= 4;
-                        if (h >= '0' && h <= '9') cp |= static_cast<unsigned int>(h - '0');
-                        else if (h >= 'a' && h <= 'f') cp |= static_cast<unsigned int>(h - 'a' + 10);
-                        else if (h >= 'A' && h <= 'F') cp |= static_cast<unsigned int>(h - 'A' + 10);
-                        else return false;
+    };
+
+    collect_dir(dir / "src", ".luau");
+    if (!std::filesystem::exists(dir / "src", ec)) {
+        if (std::filesystem::exists(dir / "source" / "scripts", ec)) {
+            collect_dir(dir / "source" / "scripts", ".luau");
+        } else {
+            collect_dir(dir / "source", ".luau");
+        }
+    }
+    collect_dir(dir / "assets", nullptr);
+    collect_dir(dir / "raw", nullptr);
+    collect_dir(dir / "bin", nullptr);
+
+    std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    files.erase(std::unique(files.begin(), files.end(), [](const auto& a, const auto& b) {
+        return a.first == b.first;
+    }), files.end());
+
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_HASH_HANDLE hHash = nullptr;
+    DWORD hashObjSize = 0, cbData = 0, hashLen = 0;
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) return "";
+    if (!BCRYPT_SUCCESS(BCryptGetProperty(hAlg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&hashObjSize), sizeof(DWORD), &cbData, 0)) ||
+        !BCRYPT_SUCCESS(BCryptGetProperty(hAlg, BCRYPT_HASH_LENGTH, reinterpret_cast<PUCHAR>(&hashLen), sizeof(DWORD), &cbData, 0)) ||
+        hashObjSize == 0 || hashLen == 0) {
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+        return "";
+    }
+
+    std::vector<UCHAR> hashObj(hashObjSize);
+    std::vector<UCHAR> hash(hashLen);
+    std::string hex;
+    if (BCRYPT_SUCCESS(BCryptCreateHash(hAlg, &hHash, hashObj.data(), hashObjSize, nullptr, 0, 0))) {
+        bool ok = true;
+        std::vector<char> chunk(65536);
+        for (const auto& [rel, full_path] : files) {
+            if (!BCRYPT_SUCCESS(BCryptHashData(hHash, reinterpret_cast<PUCHAR>(const_cast<char*>(rel.data())), static_cast<ULONG>(rel.size()), 0))) {
+                ok = false;
+                break;
+            }
+            char nul = '\0';
+            if (!BCRYPT_SUCCESS(BCryptHashData(hHash, reinterpret_cast<PUCHAR>(&nul), 1, 0))) {
+                ok = false;
+                break;
+            }
+            std::ifstream f(full_path, std::ios::binary);
+            if (!f.is_open()) {
+                ok = false;
+                break;
+            }
+            while (f.good()) {
+                f.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
+                std::streamsize got = f.gcount();
+                if (got > 0) {
+                    if (!BCRYPT_SUCCESS(BCryptHashData(hHash, reinterpret_cast<PUCHAR>(chunk.data()), static_cast<ULONG>(got), 0))) {
+                        ok = false;
+                        break;
                     }
-                    i += 4;
-                    if (cp <= 0x7F) {
-                        out.push_back(static_cast<char>(cp));
-                    } else if (cp <= 0x7FF) {
-                        out.push_back(static_cast<char>(0xC0 | ((cp >> 6) & 0x1F)));
-                        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-                    } else {
-                        out.push_back(static_cast<char>(0xE0 | ((cp >> 12) & 0x0F)));
-                        out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-                        out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-                    }
-                    break;
                 }
-                default: out.push_back(esc); break;
             }
-        } else {
-            out.push_back(c);
-        }
-    }
-    return false;
-}
-
-inline size_t FindKeyColon(const std::string& json, const std::string& key) {
-    size_t i = 0;
-    while (i < json.size()) {
-        if (json[i] == '"') {
-            std::string parsed;
-            size_t next = i + 1;
-            if (!ParseJsonStringAt(json, i, parsed, next)) return std::string::npos;
-            size_t p = next;
-            while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
-            if (p < json.size() && json[p] == ':' && parsed == key) {
-                return p;
+            if (!ok || f.bad()) {
+                ok = false;
+                break;
             }
-            i = next;
-        } else {
-            ++i;
         }
-    }
-    return std::string::npos;
-}
-
-inline size_t FindMatchingBracket(const std::string& json, size_t open_pos, char open_ch, char close_ch) {
-    int depth = 0;
-    for (size_t i = open_pos; i < json.size(); ++i) {
-        if (json[i] == '"') {
-            std::string tmp;
-            size_t next = i + 1;
-            if (!ParseJsonStringAt(json, i, tmp, next)) return std::string::npos;
-            i = next - 1;
-        } else if (json[i] == open_ch) {
-            ++depth;
-        } else if (json[i] == close_ch) {
-            if (--depth == 0) return i;
+        if (ok && BCRYPT_SUCCESS(BCryptFinishHash(hHash, hash.data(), hashLen, 0))) {
+            std::ostringstream oss;
+            oss << std::hex << std::setfill('0');
+            for (UCHAR b : hash) oss << std::setw(2) << static_cast<int>(b);
+            hex = oss.str();
         }
+        BCryptDestroyHash(hHash);
     }
-    return std::string::npos;
+    BCryptCloseAlgorithmProvider(hAlg, 0);
+    return hex;
 }
-
-inline std::string ExtractString(const std::string& json, const std::string& key, const std::string& def = "") {
-    size_t colon = FindKeyColon(json, key);
-    if (colon == std::string::npos) return def;
-    size_t p = colon + 1;
-    while (p < json.size() && (json[p] == ' ' || json[p] == '\t' || json[p] == '\r' || json[p] == '\n')) ++p;
-    std::string out;
-    size_t next = 0;
-    if (ParseJsonStringAt(json, p, out, next)) return out;
-    return def;
-}
-
-inline double ExtractNumber(const std::string& json, const std::string& key, double def) {
-    size_t colon = FindKeyColon(json, key);
-    if (colon == std::string::npos) return def;
-    size_t pos = colon + 1;
-    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) ++pos;
-    try {
-        return std::stod(json.substr(pos));
-    } catch (...) {
-        return def;
-    }
-}
-
-inline std::vector<std::string> ExtractStringArray(const std::string& json, const std::string& key) {
-    std::vector<std::string> res;
-    size_t colon = FindKeyColon(json, key);
-    if (colon == std::string::npos) return res;
-    size_t pos = colon + 1;
-    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) ++pos;
-    if (pos >= json.size() || json[pos] != '[') return res;
-    size_t end = FindMatchingBracket(json, pos, '[', ']');
-    if (end == std::string::npos) return res;
-    size_t i = pos + 1;
-    while (i < end) {
-        if (json[i] == '"') {
-            std::string item;
-            size_t next = i + 1;
-            if (!ParseJsonStringAt(json, i, item, next)) break;
-            res.push_back(std::move(item));
-            i = next;
-        } else {
-            ++i;
-        }
-    }
-    return res;
-}
-
-inline std::unordered_map<std::string, std::string> ExtractStringMap(const std::string& json, const std::string& key) {
-    std::unordered_map<std::string, std::string> res;
-    size_t colon = FindKeyColon(json, key);
-    if (colon == std::string::npos) return res;
-    size_t pos = colon + 1;
-    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n')) ++pos;
-    if (pos >= json.size() || json[pos] != '{') return res;
-    size_t end = FindMatchingBracket(json, pos, '{', '}');
-    if (end == std::string::npos) return res;
-    size_t i = pos + 1;
-    while (i < end) {
-        if (json[i] != '"') { ++i; continue; }
-        std::string k, v;
-        size_t next = i + 1;
-        if (!ParseJsonStringAt(json, i, k, next)) break;
-        size_t c = next;
-        while (c < end && json[c] != ':') ++c;
-        if (c >= end) break;
-        size_t vpos = c + 1;
-        while (vpos < end && (json[vpos] == ' ' || json[vpos] == '\t' || json[vpos] == '\r' || json[vpos] == '\n')) ++vpos;
-        if (vpos < end && json[vpos] == '"') {
-            if (!ParseJsonStringAt(json, vpos, v, next)) break;
-            res[std::move(k)] = std::move(v);
-            i = next;
-        } else {
-            i = vpos + 1;
-        }
-    }
-    return res;
-}
-
-} // namespace mini_json
 
 inline bool IsValidModId(const std::string& id) noexcept {
     if (id.empty() || id.size() > 64) return false;
@@ -259,32 +206,117 @@ inline bool IsValidModId(const std::string& id) noexcept {
 }
 
 inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::string& err) {
-    out.id = mini_json::ExtractString(json, "id");
+    out = ModManifest{};
+    nlohmann::json j;
+    if (!StrictParseJson(json, j, err, 64)) {
+        return false;
+    }
+    if (!j.is_object()) {
+        err = "Manifest root must be a JSON object";
+        return false;
+    }
+    if (!j.contains("id") || !j["id"].is_string()) {
+        err = "Manifest missing or invalid 'id' field (must be string)";
+        return false;
+    }
+    out.id = j["id"].get<std::string>();
     if (!IsValidModId(out.id)) {
         err = "Manifest missing or invalid 'id' field (allowed: [a-zA-Z0-9._-], 1-64 chars, no '..')";
         return false;
     }
-    out.name = mini_json::ExtractString(json, "name", out.id);
-    out.version = mini_json::ExtractString(json, "version", "1.0.0");
-    out.author = mini_json::ExtractString(json, "author", "unknown");
-    out.api_version = mini_json::ExtractString(json, "api_version", "1.0");
-    out.entry = mini_json::ExtractString(json, "entry", "main");
-    double budget = mini_json::ExtractNumber(json, "max_frame_budget_ms", 0.5);
+
+    auto read_opt_str = [&](const char* key, const std::string& def, std::string& dst) -> bool {
+        if (!j.contains(key)) {
+            dst = def;
+            return true;
+        }
+        if (!j[key].is_string()) {
+            err = std::string("Manifest field '") + key + "' must be a string";
+            return false;
+        }
+        dst = j[key].get<std::string>();
+        return true;
+    };
+
+    if (!read_opt_str("name", out.id, out.name)) return false;
+    if (!read_opt_str("version", "1.0.0", out.version)) return false;
+    if (!read_opt_str("author", "unknown", out.author)) return false;
+    if (!read_opt_str("api_version", "1.0", out.api_version)) return false;
+    if (!read_opt_str("entry", "main", out.entry)) return false;
+
+    double budget = 0.5;
+    if (j.contains("max_frame_budget_ms")) {
+        if (!j["max_frame_budget_ms"].is_number()) {
+            err = "Manifest field 'max_frame_budget_ms' must be a number";
+            return false;
+        }
+        budget = j["max_frame_budget_ms"].get<double>();
+    }
     if (budget < 0.05) budget = 0.05;
     if (budget > 16.0) budget = 16.0;
     out.max_frame_budget_ms = budget;
-    double mem_mb = mini_json::ExtractNumber(json, "max_memory_mb", 32.0);
+
+    double mem_mb = 32.0;
+    if (j.contains("max_memory_mb")) {
+        if (!j["max_memory_mb"].is_number()) {
+            err = "Manifest field 'max_memory_mb' must be a number";
+            return false;
+        }
+        mem_mb = j["max_memory_mb"].get<double>();
+    }
     if (mem_mb > 1.0 && mem_mb <= 512.0) {
         out.max_memory_bytes = static_cast<size_t>(mem_mb * 1024.0 * 1024.0);
     }
-    for (const auto& p : mini_json::ExtractStringArray(json, "permissions")) {
-        out.permissions.insert(p);
+
+    auto read_opt_str_array = [&](const char* key, auto&& on_item) -> bool {
+        if (!j.contains(key)) return true;
+        if (!j[key].is_array()) {
+            err = std::string("Manifest field '") + key + "' must be an array of strings";
+            return false;
+        }
+        for (const auto& item : j[key]) {
+            if (!item.is_string()) {
+                err = std::string("Manifest field '") + key + "' must contain only strings";
+                return false;
+            }
+            on_item(item.get<std::string>());
+        }
+        return true;
+    };
+
+    if (!read_opt_str_array("permissions", [&](const std::string& p) { out.permissions.insert(p); })) return false;
+    if (!read_opt_str_array("codegen", [&](const std::string& c) { out.codegen_modules.insert(c); })) return false;
+    if (!read_opt_str_array("native_extensions", [&](const std::string& n) { out.native_extensions.push_back(n); })) return false;
+
+    if (j.contains("sha256_tree")) {
+        if (!j["sha256_tree"].is_object()) {
+            err = "Manifest field 'sha256_tree' must be a JSON object";
+            return false;
+        }
+        for (const auto& [k, v] : j["sha256_tree"].items()) {
+            if (!v.is_string()) {
+                err = "Manifest 'sha256_tree' values must be strings";
+                return false;
+            }
+            out.sha256_tree[k] = v.get<std::string>();
+        }
     }
-    for (const auto& c : mini_json::ExtractStringArray(json, "codegen")) {
-        out.codegen_modules.insert(c);
+
+    if (j.contains("publisher_pubkey")) {
+        if (!j["publisher_pubkey"].is_string()) {
+            err = "Manifest field 'publisher_pubkey' must be a string";
+            return false;
+        }
+        out.publisher_pubkey = j["publisher_pubkey"].get<std::string>();
     }
-    out.native_extensions = mini_json::ExtractStringArray(json, "native_extensions");
-    out.sha256_tree = mini_json::ExtractStringMap(json, "sha256_tree");
+    if (j.contains("signature")) {
+        if (!j["signature"].is_string()) {
+            err = "Manifest field 'signature' must be a string";
+            return false;
+        }
+        out.signature = j["signature"].get<std::string>();
+    }
+
     return true;
 }
 
@@ -431,6 +463,7 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
     std::string manifest_str(mit->second.begin(), mit->second.end());
     if (!ParseManifestJson(manifest_str, out.manifest, err)) return false;
     out.manifest.is_closed_package = true;
+    out.manifest.package_sha256 = ComputeSha256Hex(buf.data(), buf.size());
     out.source_path = path;
 
     // Verify SHA-256 integrity for every declared file
@@ -445,6 +478,69 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
             err = "SHA-256 mismatch for " + rel;
             return false;
         }
+    }
+
+    // Verify optional Ed25519 package signature (reject tampered/malformed signatures)
+    if (!out.manifest.publisher_pubkey.empty() || !out.manifest.signature.empty()) {
+        auto decode_hex = [](const std::string& hex, std::vector<uint8_t>& dst, size_t expected_bytes) -> bool {
+            if (hex.size() != expected_bytes * 2) return false;
+            dst.resize(expected_bytes);
+            for (size_t i = 0; i < expected_bytes; ++i) {
+                auto nibble = [](char c) -> int {
+                    if (c >= '0' && c <= '9') return c - '0';
+                    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                    return -1;
+                };
+                int hi = nibble(hex[2 * i]);
+                int lo = nibble(hex[2 * i + 1]);
+                if (hi < 0 || lo < 0) return false;
+                dst[i] = static_cast<uint8_t>((hi << 4) | lo);
+            }
+            return true;
+        };
+        std::vector<uint8_t> pk_bytes, sig_bytes;
+        if (!decode_hex(out.manifest.publisher_pubkey, pk_bytes, 32) ||
+            !decode_hex(out.manifest.signature, sig_bytes, 64)) {
+            err = "Malformed Ed25519 publisher_pubkey or signature in manifest.json";
+            return false;
+        }
+        nlohmann::json clean_j;
+        std::string jerr;
+        if (!StrictParseJson(manifest_str, clean_j, jerr, 64) || !clean_j.is_object()) {
+            err = "Failed to re-parse manifest.json for signature verification: " + jerr;
+            return false;
+        }
+        clean_j.erase("signature");
+        clean_j.erase("publisher_pubkey");
+        std::string canonical_stream = clean_j.dump();
+        std::vector<std::string> sorted_names;
+        sorted_names.reserve(entries.size());
+        for (const auto& [ename, _] : entries) {
+            if (ename != "manifest.json") sorted_names.push_back(ename);
+        }
+        std::sort(sorted_names.begin(), sorted_names.end());
+        for (const auto& ename : sorted_names) {
+            const auto& ebytes = entries.at(ename);
+            std::string entry_hex = ComputeSha256Hex(ebytes.data(), ebytes.size());
+            std::vector<uint8_t> entry_digest;
+            if (!decode_hex(entry_hex, entry_digest, 32)) {
+                err = "SHA-256 computation failed during signature verification";
+                return false;
+            }
+            canonical_stream.push_back('\0');
+            canonical_stream.append(ename);
+            canonical_stream.push_back('\0');
+            canonical_stream.append(reinterpret_cast<const char*>(entry_digest.data()), 32);
+        }
+        std::string msg_hex = ComputeSha256Hex(canonical_stream.data(), canonical_stream.size());
+        std::vector<uint8_t> msg_digest;
+        if (!decode_hex(msg_hex, msg_digest, 32) ||
+            !VerifyEd25519(pk_bytes.data(), msg_digest.data(), msg_digest.size(), sig_bytes.data())) {
+            err = "Ed25519 signature verification failed for " + out.manifest.id;
+            return false;
+        }
+        out.manifest.signature_verified = true;
     }
 
     std::unordered_set<std::string> declared_exts(
@@ -491,6 +587,7 @@ inline bool LoadDevModFolder(const std::filesystem::path& dir, LoadedPackage& ou
     ss << mf.rdbuf();
     if (!ParseManifestJson(ss.str(), out.manifest, err)) return false;
     out.manifest.is_closed_package = false;
+    out.manifest.package_sha256 = ComputeDevFolderSha256Hex(dir);
     out.source_path = dir;
 
     auto has_luau = [](const std::filesystem::path& p) -> bool {

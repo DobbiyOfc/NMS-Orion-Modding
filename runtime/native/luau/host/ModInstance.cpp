@@ -18,21 +18,29 @@ namespace internal {
 // Per-mod memory-bounded allocator for Luau VM
 void* ModAlloc(void* ud, void* ptr, size_t osize, size_t nsize) {
     auto* mod = static_cast<LuauModInstance*>(ud);
+    if (!mod) return nullptr;
+    // In Luau's lua_Alloc contract, osize is the Luau type tag (not byte size) when ptr == nullptr.
+    const size_t old_bytes = (ptr != nullptr) ? osize : 0;
     if (nsize == 0) {
-        if (ptr && mod->allocated_bytes >= osize) {
-            mod->allocated_bytes -= osize;
+        if (ptr != nullptr) {
+            mod->allocated_bytes = (mod->allocated_bytes >= old_bytes) ? (mod->allocated_bytes - old_bytes) : 0;
+            std::free(ptr);
         }
-        std::free(ptr);
         return nullptr;
     }
-    size_t delta = (nsize > osize) ? (nsize - osize) : 0;
-    if (mod->allocated_bytes + delta > mod->max_memory_bytes) {
+    const size_t delta = (nsize > old_bytes) ? (nsize - old_bytes) : 0;
+    if (delta > 0 && (mod->allocated_bytes > mod->max_memory_bytes ||
+                      delta > (mod->max_memory_bytes - mod->allocated_bytes))) {
         return nullptr; // Triggers Luau OOM inside this mod's sandbox without crashing NMS
     }
     void* nptr = std::realloc(ptr, nsize);
     if (nptr) {
-        if (nsize >= osize) mod->allocated_bytes += (nsize - osize);
-        else if (mod->allocated_bytes >= (osize - nsize)) mod->allocated_bytes -= (osize - nsize);
+        if (nsize >= old_bytes) {
+            mod->allocated_bytes += (nsize - old_bytes);
+        } else {
+            const size_t shrink = old_bytes - nsize;
+            mod->allocated_bytes = (mod->allocated_bytes >= shrink) ? (mod->allocated_bytes - shrink) : 0;
+        }
     }
     return nptr;
 }

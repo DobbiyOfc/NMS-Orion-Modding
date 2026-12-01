@@ -1,0 +1,571 @@
+{
+  "schema_version": "1.0.0",
+  "api_version": "1.0.0",
+  "runtime_api_id": "@orion/v1",
+  "tiers": {
+    "stable": "Default APIs: UI notifications, events, scheduler, storage, core math, safe queries.",
+    "experimental": "Opt-in / subject to NMS update validation: Vulkan overlay, shaders, RTTI, live globals.",
+    "unsafe": "Privileged capabilities requiring manifest approval: unsafe.memory, unsafe.hooks, native.extension."
+  },
+  "dluau_exported_types": [
+    "OrionConnection",
+    "OrionSignal",
+    "Vector3",
+    "Color3",
+    "TweenInfo",
+    "Tween",
+    "ExosuitService",
+    "StarshipService",
+    "PlayerService",
+    "RunService",
+    "HudService",
+    "OrionRuntime"
+  ],
+  "namespaces": {
+    "actors": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "damage",
+        "despawn",
+        "feed",
+        "findNearest",
+        "get",
+        "heal",
+        "list",
+        "setMode",
+        "setPosition",
+        "spawn"
+      ]
+    },
+    "assets": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "exists",
+        "list",
+        "readBytes"
+      ]
+    },
+    "audio": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "getAudioSettings",
+        "getMusicVolume",
+        "getPositionMs",
+        "isPlaying",
+        "muteVanillaMusic",
+        "play",
+        "play3D",
+        "playAsset",
+        "playNativeSFX",
+        "seekMs",
+        "setListener3D",
+        "setMuffle",
+        "setPaused",
+        "setPosition3D",
+        "setVolume",
+        "stop"
+      ]
+    },
+    "base": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "getPowerStats",
+        "list",
+        "placePart",
+        "removePart"
+      ]
+    },
+    "camera": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "get",
+        "worldToScreen"
+      ]
+    },
+    "capabilities": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "get",
+        "has"
+      ]
+    },
+    "cursor": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "getState",
+        "isCaptured",
+        "setCaptured",
+        "setPosition",
+        "setUseOSCursor"
+      ]
+    },
+    "delta": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "appendLiveArray",
+        "restoreLiveArrays"
+      ]
+    },
+    "domains": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "list",
+        "recipe"
+      ]
+    },
+    "entities": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "damage",
+        "despawnScene",
+        "list",
+        "spawnScene"
+      ]
+    },
+    "environment": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "freezeTime",
+        "get",
+        "getBiome",
+        "getTimeOfDay",
+        "setFog",
+        "setGravity",
+        "setStorm",
+        "setTimeOfDay"
+      ]
+    },
+    "events": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "emit",
+        "history",
+        "off",
+        "on",
+        "once"
+      ]
+    },
+    "game": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "awardNanites",
+        "awardUnits",
+        "getActivePage",
+        "getDiagnostics",
+        "getFrontendState",
+        "getPlayer",
+        "getTelemetry"
+      ]
+    },
+    "globals": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "applyPreset",
+        "available",
+        "beginBatch",
+        "commitBatch",
+        "diff",
+        "fields",
+        "get",
+        "listPresets",
+        "restore",
+        "restoreAll",
+        "rollbackBatch",
+        "search",
+        "set"
+      ]
+    },
+    "input": {
+      "tier": "stable",
+      "permission": null,
+      "methods": []
+    },
+    "inspect": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "capabilities",
+        "compatibility",
+        "eventQueueStats",
+        "execCommand",
+        "namespaces",
+        "overlayStats",
+        "search",
+        "selftest"
+      ]
+    },
+    "inventory": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "addItem",
+        "getSlots",
+        "hasItem",
+        "hasRecipe",
+        "removeItem",
+        "repairTech",
+        "unlockRecipe"
+      ]
+    },
+    "math": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "clamp",
+        "computeAim",
+        "distance",
+        "lerp",
+        "smoothstep"
+      ]
+    },
+    "missions": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "getActive"
+      ]
+    },
+    "multitool": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "get",
+        "setAmmo"
+      ]
+    },
+    "notifications": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "addWaypoint",
+        "clearWaypoints",
+        "removeWaypoint",
+        "show"
+      ]
+    },
+    "overlay": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "beginFrame",
+        "drawRect",
+        "drawText",
+        "endFrame",
+        "setVisible"
+      ]
+    },
+    "physics": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "raycast"
+      ]
+    },
+    "player": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "awardNanites",
+        "awardUnits",
+        "get",
+        "getCombat",
+        "getSpeed",
+        "resetSpeed",
+        "setHealth",
+        "setQuicksilver",
+        "setShield",
+        "setSpeed"
+      ]
+    },
+    "prober": {
+      "tier": "unsafe",
+      "permission": "unsafe.hooks",
+      "methods": [
+        "attach",
+        "confirmed",
+        "detachAll",
+        "detachOwn",
+        "ingest",
+        "setTag"
+      ]
+    },
+    "render": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "getTargetInfo"
+      ]
+    },
+    "rtti": {
+      "tier": "experimental",
+      "permission": "unsafe.hooks (for hookVTable/intercept)",
+      "methods": [
+        "classes",
+        "getMethodRva",
+        "getVTableRva",
+        "hookVTable",
+        "intercept",
+        "invokeVTable",
+        "methods",
+        "search",
+        "summary",
+        "unintercept"
+      ]
+    },
+    "runtime": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "getDomainHealth",
+        "getModStats",
+        "getNativeTickCount",
+        "info",
+        "log"
+      ]
+    },
+    "save": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "getMetadata"
+      ]
+    },
+    "scheduler": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "after",
+        "cancel",
+        "every",
+        "onFrame",
+        "spawn",
+        "yield"
+      ]
+    },
+    "services": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "call",
+        "has",
+        "register"
+      ]
+    },
+    "shaders": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "clearOverrides",
+        "clearUniforms",
+        "getUniform",
+        "installHook",
+        "registerOverride",
+        "removeOverride",
+        "setUniform",
+        "uninstallHook"
+      ]
+    },
+    "ship": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "get",
+        "setFuel",
+        "summon"
+      ]
+    },
+    "storage": {
+      "tier": "stable",
+      "permission": null,
+      "methods": [
+        "load",
+        "save"
+      ]
+    },
+    "transform": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "applyImpulse",
+        "getPlayer",
+        "teleport"
+      ]
+    },
+    "ui": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "animateElementPos",
+        "attachToPage",
+        "bindButton",
+        "registerLayer",
+        "setActiveButtonPrefix",
+        "setElementPos",
+        "setElementVisible",
+        "setElementWidth",
+        "setText",
+        "setVisible"
+      ]
+    },
+    "universe": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": [
+        "get"
+      ]
+    },
+    "unsafe": {
+      "tier": "unsafe",
+      "permission": "unsafe.memory / unsafe.hooks",
+      "methods": [
+        "findAOB",
+        "getModuleBase",
+        "installDynamicHook",
+        "invokeNative",
+        "removeDynamicHook",
+        "resolvePointerChain",
+        "safeReadBytes",
+        "safeReadFloat",
+        "safeReadInt32",
+        "safeReadU64",
+        "safeWriteBytes",
+        "setDynamicHookVTableGuard"
+      ]
+    },
+    "world": {
+      "tier": "experimental",
+      "permission": null,
+      "methods": []
+    }
+  },
+  "services": {
+    "Player": {
+      "tier": "stable",
+      "permission": "none (writes in-memory)",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "Exosuit": {
+      "tier": "stable",
+      "permission": "none (live RAM global)",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "Starship": {
+      "tier": "stable",
+      "permission": "none (live RAM global)",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "Exocraft": {
+      "tier": "stable",
+      "permission": "none (live RAM global)",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "World": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "Environment": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "HudService": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless + Vulkan Smoke",
+      "compat": "NMS 7.x (Vulkan)"
+    },
+    "SoundService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "NMS 7.x"
+    },
+    "InputService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "Windows x64"
+    },
+    "RunService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "All"
+    },
+    "TweenService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "All"
+    },
+    "SaveService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "All"
+    },
+    "ShaderService": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "NMS 7.x (Vulkan)"
+    },
+    "BuildingService": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    },
+    "UniverseService": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "NMS 7.x"
+    },
+    "InventoryService": {
+      "tier": "experimental",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "NMS 7.x"
+    },
+    "CollectionService": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "All"
+    },
+    "Debris": {
+      "tier": "stable",
+      "permission": "none",
+      "test_level": "Headless",
+      "compat": "All"
+    },
+    "GameGlobals": {
+      "tier": "experimental",
+      "permission": "none (rollback on unload)",
+      "test_level": "Headless + Reflect",
+      "compat": "NMS 7.x"
+    }
+  }
+}

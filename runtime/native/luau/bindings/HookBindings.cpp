@@ -70,6 +70,7 @@ int l_rtti_intercept(lua_State* L) {
 
 int l_rtti_unintercept(lua_State* L) {
     auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.rtti.unintercept denied: requires 'unsafe.hooks'");
     uint64_t id = static_cast<uint64_t>(luaL_checknumber(L, 1));
     lua_pushboolean(L, mod->host->UnregisterIntercept(mod, id) ? 1 : 0);
     return 1;
@@ -80,22 +81,28 @@ int l_prober_attach(lua_State* L) {
     if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.attach denied: requires 'unsafe.hooks'");
     const char* cls = luaL_checkstring(L, 1);
     int max_h = static_cast<int>(luaL_optinteger(L, 2, 12));
-    lua_pushinteger(L, mod->host->Rtti().ProbeAttach(mod->host->Api(), cls, max_h));
+    lua_pushinteger(L, mod->host->Rtti().ProbeAttach(mod->host->Api(), cls, max_h, mod->mod_id));
     return 1;
 }
 
 int l_prober_setTag(lua_State* L) {
-    GetMod(L)->host->Rtti().ProbeSetTag(luaL_checkstring(L, 1));
+    auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.setTag denied: requires 'unsafe.hooks'");
+    mod->host->Rtti().ProbeSetTag(luaL_checkstring(L, 1));
     return 0;
 }
 
 int l_prober_ingest(lua_State* L) {
-    lua_pushboolean(L, GetMod(L)->host->Rtti().ProbeIngestPayload(luaL_checkstring(L, 1)) ? 1 : 0);
+    auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.ingest denied: requires 'unsafe.hooks'");
+    lua_pushboolean(L, mod->host->Rtti().ProbeIngestPayload(luaL_checkstring(L, 1)) ? 1 : 0);
     return 1;
 }
 
 int l_prober_confirmed(lua_State* L) {
-    auto res = GetMod(L)->host->Rtti().ProbeConfirmed();
+    auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.confirmed denied: requires 'unsafe.hooks'");
+    auto res = mod->host->Rtti().ProbeConfirmed();
     lua_newtable(L);
     for (size_t i = 0; i < res.size(); ++i) {
         lua_newtable(L);
@@ -114,8 +121,16 @@ int l_prober_confirmed(lua_State* L) {
     return 1;
 }
 
+int l_prober_detachOwn(lua_State* L) {
+    auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.detachOwn denied: requires 'unsafe.hooks'");
+    lua_pushinteger(L, mod->host->Rtti().ProbeDetachOwn(mod->host->Api(), mod->mod_id));
+    return 1;
+}
+
 int l_prober_detachAll(lua_State* L) {
     auto* mod = GetMod(L);
+    if (!mod->allow_unsafe_hooks) luaL_error(L, "orion.prober.detachAll denied: requires 'unsafe.hooks'");
     lua_pushinteger(L, mod->host->Rtti().ProbeDetachAll(mod->host->Api()));
     return 1;
 }

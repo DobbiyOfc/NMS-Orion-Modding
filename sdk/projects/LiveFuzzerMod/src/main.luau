@@ -1,24 +1,22 @@
 --!strict
--- Live Diagnostics & API Fuzzer Mod (Luau port of live_fuzzer_mod.py)
--- Exercises all safe API namespaces and dumps selftest snapshot on F11.
-local orion = require("@orion/v1")
+-- Live Diagnostics & API Fuzzer Mod (@orion/v1)
+local nms = require("@orion/v1")
+local InputService = nms:GetService("InputService")
+local SaveService = nms:GetService("SaveService")
+local HudService = nms:GetService("HudService")
 
 local Mod = {}
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "LiveFuzzerMod booted")
-    orion.input.bindHotkey(orion.input.Keys.F11, function()
-        local snap = orion.inspect.selftest()
-        local eq = orion.inspect.eventQueueStats()
-        local ov = orion.inspect.overlayStats()
-        orion.storage.save("fuzzer_report", {
-            namespaces = #orion.inspect.namespaces(),
-            rtti = orion.rtti.summary(),
-            eventQueue = eq,
-            overlay = ov,
-            selftestValid = snap ~= nil,
+    print("[LiveFuzzerMod] Booted (@orion/v1)")
+    InputService:BindAction("Fuzzer_Dump", nms.Enum.KeyCode.F11, function()
+        local services = nms:ListServices()
+        SaveService:Write("fuzzer_report", {
+            serviceCount = #services,
+            services = services,
+            version = nms.Version,
         })
-        orion.runtime.log("INFO", "LiveFuzzer selftest saved")
+        HudService:Notify("LiveFuzzerMod", "Saved " .. tostring(#services) .. " service checks", "success", 2.5)
     end)
 end
 

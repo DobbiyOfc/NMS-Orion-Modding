@@ -54,6 +54,16 @@ public:
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     }
 
+    static bool CallAbiVersionGuarded(uint32_t(*fn)(), uint32_t* out_ver) noexcept {
+        __try {
+            *out_ver = fn();
+            return true;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            *out_ver = 0;
+            return false;
+        }
+    }
+
     bool LoadForMod(
         const std::string& mod_id,
         const std::string& dll_path,
@@ -86,9 +96,15 @@ public:
         }
         using OrionExt_AbiVersion_t = uint32_t(*)();
         auto abi_fn = reinterpret_cast<OrionExt_AbiVersion_t>(GetProcAddress(mod, "OrionExt_AbiVersion"));
-        if (abi_fn && abi_fn() != ORION_EXT_ABI_VERSION) {
+        if (!abi_fn) {
             FreeLibrary(mod);
-            out_error = "Extension reported incompatible ABI version in: " + dll_path;
+            out_error = "Missing mandatory OrionExt_AbiVersion export in: " + dll_path;
+            return false;
+        }
+        uint32_t ext_abi = 0;
+        if (!CallAbiVersionGuarded(abi_fn, &ext_abi) || ext_abi != ORION_EXT_ABI_VERSION) {
+            FreeLibrary(mod);
+            out_error = "Extension reported incompatible or faulting ABI version in: " + dll_path;
             return false;
         }
         auto init_fn = reinterpret_cast<OrionExt_Init_t>(GetProcAddress(mod, "OrionExt_Init"));
@@ -123,11 +139,13 @@ public:
 
     void UnloadAll() {
         for (auto it = loaded_.rbegin(); it != loaded_.rend(); ++it) {
-            if (it->shutdown_fn) it->shutdown_fn();
+            if (it->shutdown_fn) CallShutdownGuarded(it->shutdown_fn);
             if (it->handle) FreeLibrary(it->handle);
         }
         loaded_.clear();
     }
+
+    size_t LoadedCount() const noexcept { return loaded_.size(); }
 
 private:
     std::vector<LoadedExtension> loaded_;

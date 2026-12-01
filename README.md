@@ -85,6 +85,7 @@ studio\dist\OrionStudio.exe
 | **[Setup & CLI Reference](docs/SDK/setup-and-cli.md)** | `orion.bat` commands, save backups, and workflow |
 | **[Luau `@orion/v1` API](docs/APIs/README.md)** | API reference, VS Code LSP setup, and `WebDocApi` |
 | **[Orion Studio Guide](docs/STUDIO/README.md)** | IDE panels, asset browser, 3D converter, and Shader Lab |
+| **[Compatibility & Reflection](docs/COMPATIBILITY_MATRIX.md)** | Store matrix, 3 mod categories, [Reflection Report](docs/REFLECTION_REPORT.md) & [Versioning](docs/VERSIONING.md) |
 | **[Contributing](CONTRIBUTING.md)** | Code standards, validation (`orion.bat validate`), and boundaries |
 
 ---
@@ -135,7 +136,7 @@ If you already use other No Man's Sky modding tools, **NMS Orion Studio** includ
 
 - **Split License ([LICENSE](LICENSE)):**
   - **Orion SDK, `@orion/v1` API, `Orion Core` Runtime & Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `toolchain/`): Open-source under the **[MIT License](sdk/LICENSE)**.
-  - **NMS Orion Studio** (`studio/`): Source-available under the **[PolyForm Noncommercial License 1.0.0](studio/LICENSE)** (free for personal, educational, and non-commercial modding use; mods *created by you* with Orion Studio are not restricted and may receive Nexus Donation Points / voluntary donations). Preserve all copyright notices, license text/URL, and `Required Notice:` lines when redistributing.
+  - **NMS Orion Studio** (`studio/`): Source-available under the **[PolyForm Noncommercial License 1.0.0](studio/LICENSE)** (see **[Licensing FAQ](studio/LICENSE_FAQ.md)** — free for personal, educational, and non-commercial modding use; mods *created by you* with Orion Studio are not restricted and may receive Nexus Donation Points / voluntary donations). Preserve all copyright notices, license text/URL, and `Required Notice:` lines when redistributing.
 - **Third-Party Notices:** Full license details for all embedded/optional libraries (`Luau`, `miniaudio`, `pefile`, `iced-x86`, `zstandard`, `Pillow`, `AvalonEdit`, `HelixToolkit.Wpf`, etc.) are listed in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
 - **AI-Assisted Development (Notice):** Parts of this project's codebase, tooling, and documentation were created with the assistance of AI tools.
 - **Non-Affiliation:** *No Man's Sky* is a trademark of **Hello Games Ltd.** NMS Orion Modding is an independent community project and is **not affiliated with, endorsed by, or sponsored by Hello Games Ltd.** or any of the third-party tool maintainers mentioned above.

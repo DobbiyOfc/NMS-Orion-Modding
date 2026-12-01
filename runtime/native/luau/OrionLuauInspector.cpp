@@ -1,5 +1,6 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
+#include "native/luau/OrionStrictJson.h"
 #include "Luau/Compiler.h"
 
 #include <algorithm>
@@ -44,18 +45,19 @@ CompatibilityReport OrionLuauHost::CheckCompatibility() const {
         rep.status = "CACHE_MISSING";
         return rep;
     }
-    auto findJsonStr = [&](const std::string& key) -> std::string {
-        auto pos = content.find("\"" + key + "\"");
-        if (pos == std::string::npos) return "";
-        auto colon = content.find(':', pos);
-        if (colon == std::string::npos) return "";
-        auto q1 = content.find('"', colon + 1);
-        if (q1 == std::string::npos) return "";
-        auto q2 = content.find('"', q1 + 1);
-        return (q2 != std::string::npos) ? content.substr(q1 + 1, q2 - q1 - 1) : "";
-    };
-    rep.cache_timestamp = findJsonStr("timestamp_hex");
-    rep.cache_text_hash = findJsonStr("text_hash");
+    nlohmann::json cache_j;
+    std::string cache_err;
+    if (!StrictParseJson(content, cache_j, cache_err, 32) || !cache_j.is_object()) {
+        rep.compatible = false;
+        rep.status = "CACHE_INVALID";
+        return rep;
+    }
+    if (cache_j.contains("timestamp_hex") && cache_j["timestamp_hex"].is_string()) {
+        rep.cache_timestamp = cache_j["timestamp_hex"].get<std::string>();
+    }
+    if (cache_j.contains("text_hash") && cache_j["text_hash"].is_string()) {
+        rep.cache_text_hash = cache_j["text_hash"].get<std::string>();
+    }
     auto toUp = [](std::string s) {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         return s;
@@ -318,19 +320,20 @@ void OrionLuauHost::PollLiveInspector(uint64_t frame_tick) {
                     if (!line.empty() && line.back() == '\r') line.pop_back();
                     if (line.empty()) continue;
                     std::string cid, cmd_str = line;
-                    auto cpos = line.find("\"cmd\"");
-                    if (cpos != std::string::npos) {
-                        auto colon = line.find(':', cpos);
-                        auto q1 = (colon != std::string::npos) ? line.find('"', colon + 1) : std::string::npos;
-                        auto q2 = (q1 != std::string::npos) ? line.find('"', q1 + 1) : std::string::npos;
-                        if (q1 != std::string::npos && q2 != std::string::npos) cmd_str = line.substr(q1 + 1, q2 - q1 - 1);
-                    }
-                    auto ipos = line.find("\"id\"");
-                    if (ipos != std::string::npos) {
-                        auto colon = line.find(':', ipos);
-                        auto q1 = (colon != std::string::npos) ? line.find('"', colon + 1) : std::string::npos;
-                        auto q2 = (q1 != std::string::npos) ? line.find('"', q1 + 1) : std::string::npos;
-                        if (q1 != std::string::npos && q2 != std::string::npos) cid = line.substr(q1 + 1, q2 - q1 - 1);
+                    nlohmann::json cmd_j;
+                    std::string cmd_err;
+                    if (!line.empty() && line.front() == '{') {
+                        if (StrictParseJson(line, cmd_j, cmd_err, 16) && cmd_j.is_object()) {
+                            if (cmd_j.contains("cmd") && cmd_j["cmd"].is_string()) {
+                                cmd_str = cmd_j["cmd"].get<std::string>();
+                            }
+                            if (cmd_j.contains("id") && cmd_j["id"].is_string()) {
+                                cid = cmd_j["id"].get<std::string>();
+                            }
+                        } else {
+                            replies.push_back("{\"ok\":false,\"error\":\"Malformed JSON inspector command\"}");
+                            continue;
+                        }
                     }
                     std::string res = ExecuteInspectorCommand(cmd_str);
                     if (!cid.empty() && !res.empty() && res.back() == '}') {

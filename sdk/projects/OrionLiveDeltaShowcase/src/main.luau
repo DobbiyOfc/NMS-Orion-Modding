@@ -1,27 +1,17 @@
 --!strict
--- OrionLiveDeltaShowcase (Luau @orion/v1)
--- Demonstrates update-resilient modding: embeds only `product_deltas.mbin_delta.json`
--- inside the closed .orionmod and verifies runtime contract & capabilities on boot.
-
-local orion = require("@orion/v1")
+-- OrionLiveDeltaShowcase (@orion/v1)
+local nms = require("@orion/v1")
+local Environment = nms:GetService("Environment")
+local HudService = nms:GetService("HudService")
 
 local Mod = {}
 
 function Mod.onBoot()
-    local info = orion.runtime.info()
-    orion.runtime.log("INFO", "LiveDeltaShowcase booted on contract v" .. info.contractVersion)
+    print("[LiveDeltaShowcase] Booted on @orion/v1 v" .. nms.Version)
+    HudService:Notify("LiveDeltaShowcase", "Delta showcase active (@orion/v1)", "info", 3.0)
 
-    if orion.assets.exists("product_deltas.mbin_delta.json") then
-        local deltaJson = orion.assets.readBytes("product_deltas.mbin_delta.json")
-        if deltaJson then
-            orion.runtime.log("INFO", "Loaded embedded MBIN delta manifest (" .. tostring(#deltaJson) .. " bytes)")
-        end
-    else
-        orion.runtime.log("WARN", "No embedded product_deltas.mbin_delta.json found")
-    end
-
-    orion.events.on("LOCATION_CHANGED", function(ev)
-        orion.runtime.log("INFO", "Delta showcase observed location change: " .. tostring(ev.location))
+    Environment.LocationChanged:Connect(function(loc: string)
+        print("Delta showcase observed location change: " .. tostring(loc))
     end)
 end
 

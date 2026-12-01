@@ -1,12 +1,11 @@
 --!strict
 --!native
-local orion = require("@orion/v1")
 local flash_sprint = require("./flash_sprint")
 
 local Mod = {}
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "SuperSpeed_FlashMode booted")
+    print("[SuperSpeed_FlashMode] Booted (@orion/v1)")
     flash_sprint.onBoot()
 end
 

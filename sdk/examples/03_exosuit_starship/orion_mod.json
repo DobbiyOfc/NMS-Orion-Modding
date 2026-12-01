@@ -1,0 +1,10 @@
+{
+  "id": "example_exosuit_starship",
+  "name": "Example: Exosuit & Starship",
+  "version": "1.0.0",
+  "author": "Orion SDK",
+  "api_version": "1.0",
+  "profile": "luau",
+  "entry": "main",
+  "permissions": []
+}

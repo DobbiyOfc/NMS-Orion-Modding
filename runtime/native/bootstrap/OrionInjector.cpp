@@ -4,7 +4,10 @@
 #include <tlhelp32.h>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <string>
+
+#include "native/bootstrap/InjectorValidation.h"
 
 static DWORD FindProcessByName(const wchar_t* proc_name) {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -24,34 +27,14 @@ static DWORD FindProcessByName(const wchar_t* proc_name) {
     return found;
 }
 
-static uintptr_t FindRemoteModuleBase(DWORD pid, const wchar_t* mod_name) {
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
-    if (snap == INVALID_HANDLE_VALUE) return 0;
-    MODULEENTRY32W me{};
-    me.dwSize = sizeof(me);
-    uintptr_t base = 0;
-    if (Module32FirstW(snap, &me)) {
-        do {
-            if (_wcsicmp(me.szModule, mod_name) == 0) {
-                base = reinterpret_cast<uintptr_t>(me.modBaseAddr);
-                break;
-            }
-        } while (Module32NextW(snap, &me));
-    }
-    CloseHandle(snap);
-    return base;
-}
-
-static uintptr_t GetLocalExportRVA(const std::wstring& dll_path, const char* export_name) {
-    HMODULE hMod = LoadLibraryExW(dll_path.c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES);
-    if (!hMod) return 0;
-    auto fn = reinterpret_cast<uintptr_t>(GetProcAddress(hMod, export_name));
-    uintptr_t base = reinterpret_cast<uintptr_t>(hMod);
-    FreeLibrary(hMod);
-    return (fn > base) ? (fn - base) : 0;
-}
-
 static bool InjectAndBoot(DWORD pid, const std::wstring& dll_path, bool boot_host) {
+    orion::bootstrap::PeIdentity local_pe{};
+    if (!orion::bootstrap::ReadLocalPeIdentity(dll_path, "Orion_BootStandaloneDefault", local_pe) ||
+        !local_pe.valid || local_pe.export_rva == 0) {
+        std::printf("[OrionInjector] Local DLL failed PE64/export preflight.\n");
+        return false;
+    }
+
     HANDLE hProc = OpenProcess(
         PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ,
         FALSE, pid);
@@ -60,8 +43,9 @@ static bool InjectAndBoot(DWORD pid, const std::wstring& dll_path, bool boot_hos
         return false;
     }
 
-    uintptr_t remote_base = FindRemoteModuleBase(pid, L"OrionCore.dll");
-    if (!remote_base) {
+    const std::wstring mod_filename = std::filesystem::path(dll_path).filename().wstring();
+    auto remote_mod = orion::bootstrap::FindRemoteModuleInfo(pid, mod_filename.c_str());
+    if (!remote_mod.found) {
         size_t bytes = (dll_path.size() + 1) * sizeof(wchar_t);
         void* remote_mem = VirtualAllocEx(hProc, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
         if (!remote_mem) {
@@ -95,26 +79,34 @@ static bool InjectAndBoot(DWORD pid, const std::wstring& dll_path, bool boot_hos
             CloseHandle(hProc);
             return false;
         }
-        remote_base = FindRemoteModuleBase(pid, L"OrionCore.dll");
+        remote_mod = orion::bootstrap::FindRemoteModuleInfo(pid, mod_filename.c_str());
     } else {
-        std::printf("[OrionInjector] OrionCore.dll already loaded at 0x%llX.\n", static_cast<unsigned long long>(remote_base));
+        std::printf("[OrionInjector] %ls already loaded at 0x%llX.\n",
+                    mod_filename.c_str(),
+                    static_cast<unsigned long long>(remote_mod.base));
     }
 
-    if (boot_host && remote_base) {
-        uintptr_t boot_rva = GetLocalExportRVA(dll_path, "Orion_BootStandaloneDefault");
-        if (boot_rva) {
-            auto pBoot = reinterpret_cast<LPTHREAD_START_ROUTINE>(remote_base + boot_rva);
-            HANDLE hBoot = CreateRemoteThread(hProc, nullptr, 0, pBoot, nullptr, 0, nullptr);
-            if (hBoot) {
-                WaitForSingleObject(hBoot, 5000);
-                CloseHandle(hBoot);
-                std::printf("[OrionInjector] OrionCore Luau Host booted inside NMS.exe!\n");
-            }
+    orion::bootstrap::PeIdentity remote_pe{};
+    std::string val_err;
+    if (!orion::bootstrap::ValidateRemoteDllIdentity(
+            hProc, remote_mod, dll_path, "Orion_BootStandaloneDefault", remote_pe, val_err)) {
+        std::printf("[OrionInjector] Security validation rejected remote DLL: %s\n", val_err.c_str());
+        CloseHandle(hProc);
+        return false;
+    }
+
+    if (boot_host && remote_mod.base && remote_pe.export_rva) {
+        auto pBoot = reinterpret_cast<LPTHREAD_START_ROUTINE>(remote_mod.base + remote_pe.export_rva);
+        HANDLE hBoot = CreateRemoteThread(hProc, nullptr, 0, pBoot, nullptr, 0, nullptr);
+        if (hBoot) {
+            WaitForSingleObject(hBoot, 5000);
+            CloseHandle(hBoot);
+            std::printf("[OrionInjector] OrionCore Luau Host booted inside NMS.exe!\n");
         }
     }
 
     CloseHandle(hProc);
-    return remote_base != 0;
+    return remote_mod.base != 0;
 }
 
 int wmain(int argc, wchar_t** argv) {

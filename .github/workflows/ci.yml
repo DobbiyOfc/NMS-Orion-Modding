@@ -34,16 +34,31 @@ jobs:
       - name: Run Native Luau Tests
         run: .\runtime\tests\orion_luau_tests.exe
 
-      - name: Run Python Toolchain Tests & Validate Release Packager
+      - name: Run Python Toolchain, CLI & Installer Tests
         run: |
-          .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
-          .\.venv\Scripts\python.exe toolchain\scripts\package_release.py
+          .\.venv\Scripts\python.exe toolchain\scripts\validate_api_schema.py
+          .\.venv\Scripts\python.exe toolchain\scripts\generate_reflection_report.py
+          .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
+          for /d %%D in (sdk\examples\*) do (
+            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py check "%%D"
+            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py build "%%D"
+          )
 
-      - name: Upload Release Package Artifact
+      - name: Package OrionCore SDK Release Archive
+        run: |
+          .\.venv\Scripts\python.exe toolchain\scripts\package_release.py --target core
+
+      - name: Upload OrionCore Release Artifact
         uses: actions/upload-artifact@v4
         with:
           name: OrionCore-win64
           path: dist/OrionCore-v*-win64.*
+
+      - name: Build & Run Native Tests with AddressSanitizer
+        run: |
+          cmake -S . -B .build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DORION_ENABLE_ASAN=ON
+          cmake --build .build-asan --target orion_luau_tests orion_test_ext --parallel
+          .\runtime\tests\orion_luau_tests.exe
 
   studio:
     runs-on: windows-latest
@@ -55,9 +70,67 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Run Orion Studio Unit Tests
         run: dotnet test studio/OrionStudio.sln -c Release
 
       - name: Publish Orion Studio (win-x64)
         run: |
           dotnet publish studio/OrionStudio.UI/OrionStudio.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o studio/dist
+          Copy-Item studio\LICENSE studio\dist\LICENSE.txt -Force
+          Copy-Item THIRD_PARTY_NOTICES.md studio\dist\THIRD_PARTY_NOTICES.md -Force
+          Copy-Item third_party_licenses studio\dist\third_party_licenses -Recurse -Force
+
+      - name: Package Orion Studio Release Archive
+        run: |
+          python toolchain/scripts/package_release.py --target studio
+
+      - name: Upload Orion Studio Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orion-Studio-win64
+          path: dist/Orion-Studio-v*-win64.*
+
+  package-complete:
+    needs: [native-and-sdk, studio]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Download Core and Studio Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Package Unified Complete Bundle
+        run: |
+          python toolchain/scripts/package_release.py --target complete
+
+      - name: Verify Release Checksums
+        run: |
+          Get-ChildItem dist\*.sha256 | ForEach-Object {
+            $line = (Get-Content $_.FullName -Raw).Trim()
+            $parts = $line -split '\s+', 2
+            $expected = $parts[0].ToUpperInvariant()
+            $zipPath = Join-Path $_.DirectoryName $parts[1]
+            if (-not (Test-Path $zipPath)) { throw "Missing archive: $zipPath" }
+            $actual = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToUpperInvariant()
+            if ($actual -ne $expected) { throw "SHA256 mismatch for $($parts[1]): expected $expected got $actual" }
+            Write-Host "Verified SHA256 OK: $($parts[1]) ($actual)"
+          }
+
+      - name: Upload Unified Complete Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NMS-Orion-Complete-win64
+          path: dist/NMS-Orion-Complete-v*-win64.*

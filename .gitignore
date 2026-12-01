@@ -24,6 +24,8 @@ runtime/winmm.dll
 runtime/OrionInjector.exe
 runtime/tests/orion_luau_tests.exe
 runtime/tests/orion_test_ext.dll
+runtime/tests/orion_test_ext_crash_shutdown.dll
+runtime/tests/orion_test_ext_no_abi.dll
 sdk/compiler/orion_luauc.exe
 sdk/compiler/OrionModInstaller.exe
 
@@ -45,6 +47,7 @@ __pycache__/
 
 # Runtime telemetry, logs & local caches
 live_telemetry/
+telemetry/
 runtime/cache/
 runtime/telemetry/
 runtime/mods_data/

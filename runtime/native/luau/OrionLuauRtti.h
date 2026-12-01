@@ -38,6 +38,7 @@ struct ProbeObservation {
     std::vector<std::string> sample_rcx;
     std::vector<std::string> tags;
     bool is_frame_noise = false;
+    std::string owner_mod_id;
 };
 
 // Layer 4: RTTI / VTable Explorer + Stage 4 Active Slot Prober
@@ -168,7 +169,8 @@ public:
     }
 
     // ---- Stage 4 Active Slot Prober ----
-    int ProbeAttach(orion::contract::IOrionApiV1* api, const std::string& class_name, int max_hooks = 12) {
+    int ProbeAttach(orion::contract::IOrionApiV1* api, const std::string& class_name, int max_hooks = 12,
+                    const std::string& owner_mod_id = "") {
         if (!api) return 0;
         int installed = 0;
         auto mlist = Methods(class_name);
@@ -181,7 +183,7 @@ public:
             int32_t handle = api->InstallDynamicHook(hname, m.rva, 14, 0, 0, 1.0);
             if (handle >= 0) {
                 if (vt_rva > 0) api->SetDynamicHookVTableGuard(handle, vt_rva);
-                probes_[hname] = ProbeObservation{hname, class_name, m.vtable_slot, m.rva, handle, 0, {}, {}, false};
+                probes_[hname] = ProbeObservation{hname, class_name, m.vtable_slot, m.rva, handle, 0, {}, {}, false, owner_mod_id};
                 ++installed;
             }
         }
@@ -233,6 +235,21 @@ public:
             }
         }
         return out;
+    }
+
+    int ProbeDetachOwn(orion::contract::IOrionApiV1* api, const std::string& owner_mod_id) {
+        int removed = 0;
+        for (auto it = probes_.begin(); it != probes_.end(); ) {
+            if (it->second.owner_mod_id == owner_mod_id) {
+                if (api && it->second.hook_slot >= 0 && api->RemoveDynamicHook(it->second.hook_slot)) {
+                    ++removed;
+                }
+                it = probes_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        return removed;
     }
 
     int ProbeDetachAll(orion::contract::IOrionApiV1* api) {

@@ -55,13 +55,5 @@ if errorlevel 1 exit /b 1
 cmake --build .build --parallel
 if errorlevel 1 exit /b 1
 
-echo [build] Compiling runtime\winmm.dll (auto-injector proxy)...
-pushd runtime\native\bootstrap
-ml64 /nologo /c /FoOrionWinmmStubs.obj OrionWinmmStubs.asm
-if errorlevel 1 exit /b 1
-cl /nologo /O2 /LD /EHsc /std:c++17 OrionWinmmProxy.cpp OrionWinmmStubs.obj /Fe:"..\..\winmm.dll" /link /DEF:OrionWinmmProxy.def user32.lib
-if errorlevel 1 exit /b 1
-popd
-
 echo [build] NATIVE C++ RUNTIME AND SDK COMPILER TARGETS BUILT SUCCESSFULLY!
 echo [build] (Optional) Run studio\build_studio.bat to build NMS Orion Studio.

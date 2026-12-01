@@ -1,48 +1,43 @@
 --!strict
 --!native
--- OrionCore Reference Mod (Luau port of orion_reference_mod)
--- Demonstrates Player, Environment, Universe, UI Observer, Event System 2.0, and Interactive Machine.
-local orion = require("@orion/v1")
+-- OrionCore Reference Mod (@orion/v1 Service-Oriented API)
+local nms = require("@orion/v1")
+local Player = nms:GetService("Player")
+local Environment = nms:GetService("Environment")
+local HudService = nms:GetService("HudService")
+local SaveService = nms:GetService("SaveService")
+local RunService = nms:GetService("RunService")
+local UniverseService = nms:GetService("UniverseService")
 
 local Mod = {}
+local elapsed = 0
 
 function Mod.onBoot()
-    orion.runtime.log("INFO", "OrionReferenceMod booted (Luau v5.0)")
-    orion.world.registerInteractToken("REF_MACHINE", "ORION_REF_MACHINE")
+    print("[OrionReferenceMod] Booted (@orion/v1)")
+    HudService:Notify("OrionReferenceMod", "Reference Mod active (@orion/v1)", "success", 3.0)
 
-    orion.events.on("LOCATION_CHANGED", function(ev)
-        orion.runtime.log("INFO", "[Location] -> " .. tostring(ev.location))
+    Environment.LocationChanged:Connect(function(loc: string)
+        print("[Location] -> " .. tostring(loc))
     end)
 
-    orion.events.on("STORM_STARTED", function(ev)
-        orion.runtime.log("INFO", "[Environment] Storm started at " .. tostring(ev.temp_c) .. "C")
+    Environment.StormChanged:Connect(function(active: boolean)
+        print("[Environment] Storm active=" .. tostring(active) .. " temp=" .. tostring(Environment.Temperature))
     end)
 
-    orion.events.on("STORM_ENDED", function(ev)
-        orion.runtime.log("INFO", "[Environment] Storm ended at " .. tostring(ev.temp_c) .. "C")
-    end)
+    RunService.Heartbeat:Connect(function(dt: number)
+        elapsed += dt
+        if elapsed < 5.0 then return end
+        elapsed = 0
 
-    orion.events.on("WORLD_INTERACT", function(ev)
-        if ev.tag == "REF_MACHINE" then
-            orion.player.awardNanites(50)
-            orion.runtime.log("INFO", "[InteractiveMachine] Awarded 50 Nanites")
-        end
-    end)
-
-    orion.events.on("UI_OPEN", function(ev)
-        orion.runtime.log("INFO", "[UIObserver] Opened category=" .. tostring(ev.category))
-    end)
-
-    orion.scheduler.every(5.0, function()
-        local p = orion.player.get()
-        local u = orion.universe.get()
-        if p.valid and u.valid then
-            orion.storage.save("last_snapshot", {
+        local snap = Player:GetSnapshot()
+        local u = UniverseService:GetSnapshot()
+        if snap and snap.valid and u and u.valid then
+            SaveService:Write("last_snapshot", {
                 galaxy = u.galaxyName,
                 portal = u.portalAddress,
-                units = p.units,
-                nanites = p.nanites,
-                location = p.location,
+                units = snap.units,
+                nanites = snap.nanites,
+                location = snap.location,
             })
         end
     end)
