@@ -89,7 +89,13 @@ public class StandaloneBackendTests
     public async Task AudioConversionService_EncodesWem_AndDecodesWav()
     {
         var service = new AudioConversionService();
-        Assert.True(service.CanEncodeWem);
+        if (!service.CanEncodeWem)
+        {
+            // wav2wem.exe (GPL-2.0) is not bundled; verify graceful failure when absent.
+            var missingRes = await service.ConvertAudioToWemAsync("nonexistent.wav", Path.Combine(Path.GetTempPath(), "out.wem"));
+            Assert.False(missingRes.Success);
+            return;
+        }
 
         var tempRoot = Directory.CreateTempSubdirectory("orion_audio_test_");
         try

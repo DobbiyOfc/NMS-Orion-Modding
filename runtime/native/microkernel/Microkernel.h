@@ -85,6 +85,7 @@ struct NativeInvokeRequest {
     uint64_t  ret_val = 0;
     int32_t   status = -1; // 0 = OK, -2 = SEH fault, -3 = invalid addr
     bool      done = false;
+    bool      cancelled = false;
     std::mutex mtx;
     std::condition_variable cv;
 };
@@ -129,26 +130,39 @@ public:
         if (!require_main_thread || mtid == 0 || GetCurrentThreadId() == mtid) {
             return ExecuteInvokeSEH(req);
         }
+        auto shared_req = std::make_shared<NativeInvokeRequest>();
+        shared_req->fn_addr = req.fn_addr;
+        std::memcpy(shared_req->iargs, req.iargs, sizeof(req.iargs));
+        std::memcpy(shared_req->fargs, req.fargs, sizeof(req.fargs));
+        shared_req->icount = req.icount;
+        shared_req->fcount = req.fcount;
         {
             std::lock_guard<std::mutex> lk(q_mtx_);
-            queue_.push_back(&req);
+            queue_.push_back(shared_req);
         }
-        std::unique_lock<std::mutex> rlk(req.mtx);
-        if (!req.cv.wait_for(rlk, std::chrono::milliseconds(timeout_ms), [&]() { return req.done; })) {
-            return -4; // timeout waiting for main thread
+        std::unique_lock<std::mutex> rlk(shared_req->mtx);
+        if (!shared_req->cv.wait_for(rlk, std::chrono::milliseconds(timeout_ms), [&]() { return shared_req->done; })) {
+            shared_req->cancelled = true;
+            return -4; // timeout waiting for main thread (shared_ptr keeps request alive safely)
         }
-        return req.status;
+        req.ret_val = shared_req->ret_val;
+        req.status = shared_req->status;
+        return shared_req->status;
     }
 
     void DrainOnMainThread() {
         main_tid_.store(GetCurrentThreadId(), std::memory_order_relaxed);
-        std::deque<NativeInvokeRequest*> batch;
+        std::deque<std::shared_ptr<NativeInvokeRequest>> batch;
         {
             std::lock_guard<std::mutex> lk(q_mtx_);
             if (queue_.empty()) return;
             batch.swap(queue_);
         }
-        for (auto* req : batch) {
+        for (auto& req : batch) {
+            {
+                std::lock_guard<std::mutex> rlk(req->mtx);
+                if (req->cancelled) continue;
+            }
             ExecuteInvokeSEH(*req);
             {
                 std::lock_guard<std::mutex> rlk(req->mtx);
@@ -161,7 +175,7 @@ public:
 private:
     std::atomic<DWORD> main_tid_{0};
     std::mutex q_mtx_;
-    std::deque<NativeInvokeRequest*> queue_;
+    std::deque<std::shared_ptr<NativeInvokeRequest>> queue_;
 };
 
 // ============================================================================

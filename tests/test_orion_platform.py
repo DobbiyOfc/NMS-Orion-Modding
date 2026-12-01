@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 
 import pefile
@@ -35,7 +36,7 @@ from toolchain.ui_tokens.ui_previewer import render_mxml_preview
 
 
 def test_p0_orion_core_dll_exports() -> None:
-    dll = ROOT / "orion_core" / "OrionCore.dll"
+    dll = ROOT / "runtime" / "OrionCore.dll"
     assert dll.exists(), "OrionCore.dll missing"
     pe = pefile.PE(str(dll), fast_load=True)
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
@@ -130,11 +131,9 @@ def test_p2_p3_data_patcher_and_world_interact(tmp: Path) -> None:
 def test_p4_ui_kit_and_preview(tmp: Path) -> None:
     mxml_path, mbin_path = build_platform_showcase_ui(tmp / "ui_out")
     assert mxml_path.exists() and mbin_path.exists() and mbin_path.stat().st_size > 2000
-    preview_png = ROOT / "live_telemetry" / "orion_showcase_preview.png"
+    preview_png = tmp / "orion_showcase_preview.png"
     render_mxml_preview(mxml_path, preview_png)
     assert preview_png.exists() and preview_png.stat().st_size > 10000
-    # Copy to docs/previews so it's permanently documented
-    shutil.copy2(preview_png, ROOT / "docs" / "previews" / "orion_showcase_preview.png")
     print(f"[PASS] Pilar 4: OrionUI v2 compiled ({mbin_path.stat().st_size}B) & rendered showcase PNG ({preview_png.stat().st_size}B)")
 
 
@@ -194,6 +193,22 @@ def main() -> int:
         test_p8_orion_3d(tmp)
     print("\nALL 8 PILLARS PASSED END-TO-END VERIFICATION!")
     return 0
+
+
+class TestOrionPlatformSuite(unittest.TestCase):
+    def test_all_platform_pillars(self) -> None:
+        from toolchain.ui_tokens.config import RE_DB_PATH, detect_nms_game_dir
+
+        with tempfile.TemporaryDirectory(prefix="orion_v3_test_") as td:
+            tmp = Path(td)
+            test_p0_orion_core_dll_exports()
+            test_p1_p5_loader_universe_persist_inventory(tmp)
+            if RE_DB_PATH.exists():
+                test_p2_p3_data_patcher_and_world_interact(tmp)
+            test_p4_ui_kit_and_preview(tmp)
+            test_p6_p7_environment_and_entities(tmp)
+            if detect_nms_game_dir() is not None and RE_DB_PATH.exists():
+                test_p8_orion_3d(tmp)
 
 
 if __name__ == "__main__":

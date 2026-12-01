@@ -9,9 +9,14 @@
     <Color x:Key="Color.Hover">#2A2E36</Color>
     <Color x:Key="Color.BorderSubtle">#272A32</Color>
     <Color x:Key="Color.BorderStrong">#353944</Color>
+    <Color x:Key="Color.Card">#161921</Color>
+    <Color x:Key="Color.CardElevated">#1D212B</Color>
     <Color x:Key="Color.BrandRed">#D9383A</Color>
     <Color x:Key="Color.CrimsonRow">#47121D</Color>
     <Color x:Key="Color.PrimaryBlue">#2563EB</Color>
+    <Color x:Key="Color.AccentCyan">#38BDF8</Color>
+    <Color x:Key="Color.AccentGreen">#4ADE80</Color>
+    <Color x:Key="Color.AccentAmber">#FBBF24</Color>
     <Color x:Key="Color.TextMain">#ECEEF2</Color>
     <Color x:Key="Color.TextMuted">#8B919E</Color>
     <Color x:Key="Color.TextDim">#636875</Color>
@@ -24,9 +29,14 @@
     <SolidColorBrush x:Key="Brush.Hover" Color="{StaticResource Color.Hover}" />
     <SolidColorBrush x:Key="Brush.BorderSubtle" Color="{StaticResource Color.BorderSubtle}" />
     <SolidColorBrush x:Key="Brush.BorderStrong" Color="{StaticResource Color.BorderStrong}" />
+    <SolidColorBrush x:Key="Brush.Card" Color="{StaticResource Color.Card}" />
+    <SolidColorBrush x:Key="Brush.CardElevated" Color="{StaticResource Color.CardElevated}" />
     <SolidColorBrush x:Key="Brush.BrandRed" Color="{StaticResource Color.BrandRed}" />
     <SolidColorBrush x:Key="Brush.CrimsonRow" Color="{StaticResource Color.CrimsonRow}" />
     <SolidColorBrush x:Key="Brush.PrimaryBlue" Color="{StaticResource Color.PrimaryBlue}" />
+    <SolidColorBrush x:Key="Brush.AccentCyan" Color="{StaticResource Color.AccentCyan}" />
+    <SolidColorBrush x:Key="Brush.AccentGreen" Color="{StaticResource Color.AccentGreen}" />
+    <SolidColorBrush x:Key="Brush.AccentAmber" Color="{StaticResource Color.AccentAmber}" />
     <SolidColorBrush x:Key="Brush.TextMain" Color="{StaticResource Color.TextMain}" />
     <SolidColorBrush x:Key="Brush.TextMuted" Color="{StaticResource Color.TextMuted}" />
     <SolidColorBrush x:Key="Brush.TextDim" Color="{StaticResource Color.TextDim}" />

@@ -265,27 +265,6 @@ public sealed class CommunityPluginInstallerService
                     : "wav2wem.exe";
                 var destExe = Path.Combine(targetDir, targetExeName);
                 File.Copy(tmpZip, destExe, overwrite: true);
-
-                try
-                {
-                    // Se houver pasta toolchain/audio acessível no repositório, copia também para lá
-                    string[] searchStarts = [AppContext.BaseDirectory, Directory.GetCurrentDirectory()];
-                    foreach (var start in searchStarts)
-                    {
-                        var dir = new DirectoryInfo(start);
-                        while (dir != null)
-                        {
-                            var candidate = Path.Combine(dir.FullName, "toolchain", "audio");
-                            if (Directory.Exists(candidate))
-                            {
-                                File.Copy(tmpZip, Path.Combine(candidate, targetExeName), overwrite: true);
-                                break;
-                            }
-                            dir = dir.Parent;
-                        }
-                    }
-                }
-                catch { }
             }
             else
             {
@@ -412,15 +391,7 @@ public sealed class CommunityPluginInstallerService
                 var runnerBat = Path.Combine(installDir, "orion_amumss_runner.bat");
                 var buildMod = Directory.GetFiles(installDir, "BUILDMOD.bat", SearchOption.AllDirectories).FirstOrDefault() ?? Path.Combine(installDir, "BUILDMOD.bat");
                 var amumssDir = Path.GetDirectoryName(buildMod) ?? installDir;
-                if (File.Exists(buildMod))
-                {
-                    SemanticAnchorPatcher.ApplyAnchorPatch(
-                        buildMod,
-                        "pause",
-                        "if defined ORION_NON_INTERACTIVE goto :eof",
-                        insertBefore: true,
-                        commentPrefix: "REM");
-                }
+                // Never mutate the user's BUILDMOD.bat in-place; invoke BUILDMOD_AUTO.bat or pipe N to BUILDMOD.bat.
                 await File.WriteAllTextAsync(runnerBat, $"""
                     @echo off
                     set ORION_NON_INTERACTIVE=1
@@ -542,36 +513,6 @@ public sealed class CommunityPluginInstallerService
         onProgress?.Invoke($"{label}: {downloaded / (1024.0 * 1024.0):0.0} MB (100%)");
     }
 
-    private static async Task<string?> TryDownloadLatestLibMbinAsync(string installDir, CancellationToken ct)
-    {
-        try
-        {
-            using var resp = await Http.GetAsync("https://api.github.com/repos/monkeyman192/MBINCompiler/releases/latest", ct);
-            if (!resp.IsSuccessStatusCode) return null;
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-            if (!doc.RootElement.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
-                return null;
-            string? dllUrl = null;
-            foreach (var a in assets.EnumerateArray())
-            {
-                var name = a.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? "" : "";
-                if (name.Equals("libMBIN.dll", StringComparison.OrdinalIgnoreCase))
-                {
-                    dllUrl = a.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() : null;
-                    break;
-                }
-            }
-            if (string.IsNullOrWhiteSpace(dllUrl)) return null;
-            var dst = Path.Combine(installDir, "libMBIN.dll");
-            using var dllResp = await Http.GetAsync(dllUrl, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!dllResp.IsSuccessStatusCode) return null;
-            await using (var fs = File.Create(dst))
-                await dllResp.Content.CopyToAsync(fs, ct);
-            return dst;
-        }
-        catch { return null; }
-    }
-
     public async Task<(bool Ok, string Message)> LaunchInBlenderAsync(string modelOrScenePath)
     {
         var blender = FindBlenderExecutable();
@@ -634,6 +575,12 @@ public sealed class CommunityPluginInstallerService
             if (File.Exists(inProgress)) File.Delete(inProgress);
 
             var localToml = Path.Combine(pyMhfCfgDir, "pymhf.local.toml");
+            if (File.Exists(localToml))
+            {
+                var backupToml = localToml + ".orion_bak";
+                if (!File.Exists(backupToml))
+                    File.Copy(localToml, backupToml, overwrite: false);
+            }
             var escapedMods = modsDir.Replace("\\", "/");
 
             // Base from nmspy's official pymhf.toml so steam_gameid, internal_mod_dir, logging & gui stay intact

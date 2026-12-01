@@ -1,8 +1,10 @@
 # Third-Party Notices, Licenses & Legal Disclaimers
 
 **NMS Orion Modding** uses a split license ([`LICENSE`](LICENSE)):
-- **Orion SDK, `@orion/v1` API, `Orion Core` Runtime, and Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `language/`, `toolchain/`) are open-source under the **MIT License** ([`sdk/LICENSE`](sdk/LICENSE)).
+- **Orion SDK, `@orion/v1` API, `Orion Core` Runtime, and Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `toolchain/`) are open-source under the **MIT License** ([`sdk/LICENSE`](sdk/LICENSE)).
 - **NMS Orion Studio** (`studio/`) is source-available under the **PolyForm Noncommercial License 1.0.0** ([`studio/LICENSE`](studio/LICENSE)).
+
+Full third-party license texts for redistributed binaries and libraries are included in [`third_party_licenses/`](third_party_licenses/README.md).
 
 This document lists the third-party components used across the ecosystem, explains how optional community tool integrations work, and sets out trademark and non-affiliation notices.
 
@@ -25,10 +27,11 @@ This document lists the third-party components used across the ecosystem, explai
 | **iced-x86** | `icedland/iced` | MIT | Disassembles x64 functions in `NMS.exe` (`OrionReflect`) |
 | **zstandard** | `indygreg/python-zstandard` | BSD-3-Clause | Decompresses/compresses HGPAK v2 chunks in `orion_pak` |
 | **Pillow** | `python-pillow/Pillow` | HPND | Renders UI previews, `.ttf` font specimens, and `.dds` textures |
-| **glslang** *(optional shader CLI)* | `KhronosGroup/glslang` | BSD-3-Clause / Apache-2.0 | Compiles custom GLSL shaders to SPIR-V (`toolchain/shaders/glslang.exe`) |
-| **SPIRV-Cross** *(optional shader CLI)* | `KhronosGroup/SPIRV-Cross` | Apache-2.0 | Reflects and cross-compiles SPIR-V shaders (`toolchain/shaders/spirv-cross.exe`) |
+| **glslang** *(optional shader CLI)* | `KhronosGroup/glslang` | BSD-3-Clause / Apache-2.0 ([`BSD-3-CLAUSE-GLSLANG.txt`](third_party_licenses/BSD-3-CLAUSE-GLSLANG.txt), [`APACHE-2.0.txt`](third_party_licenses/APACHE-2.0.txt)) | Compiles custom GLSL shaders to SPIR-V (`toolchain/shaders/glslang.exe`) |
+| **SPIRV-Cross** *(optional shader CLI)* | `KhronosGroup/SPIRV-Cross` | Apache-2.0 ([`APACHE-2.0.txt`](third_party_licenses/APACHE-2.0.txt)) | Reflects and cross-compiles SPIR-V shaders (`toolchain/shaders/spirv-cross.exe`) |
 | **vgmstream** *(optional external CLI)* | `vgmstream/vgmstream` | ISC / BSD-style | Decodes Wwise `.wem` / `.bnk` audio to `.wav` for previewing in Orion Studio (`winget install vgmstream.vgmstream`) |
-| **wav2wem** *(audio CLI)* | `pas2k/wav2wem` | MIT | Converts WAV/FLAC audio to Wwise Vorbis (`.wem`) for No Man's Sky sound modding (`toolchain/audio/wav2wem.exe`) |
+| **wav2wem** *(optional external CLI, not bundled)* | `pas2k/wav2wem` | GPL-2.0 (embeds `oggenc2` / `vorbis-tools`) | Converts WAV/FLAC audio to Wwise Vorbis (`.wem`). Downloaded on demand by the user into `%APPDATA%\OrionStudio\plugins\wav2wem\` |
+| **DepotDownloader** *(optional dev CLI, not bundled)* | `SteamRE/DepotDownloader` | GPL-2.0 | Optional Steam depot downloader used by `toolchain/scripts/nms_build_manager.py` (downloaded on demand) |
 | **FFmpeg** *(optional external CLI)* | `FFmpeg/FFmpeg` | LGPL-2.1+ / GPL-2.0+ | Audio format resampling and decoding for Orion Studio audio tools (`winget install Gyan.FFmpeg`) |
 
 ### Orion Studio Desktop IDE (`studio/`, .NET 8 / WPF)
@@ -39,10 +42,10 @@ This document lists the third-party components used across the ecosystem, explai
 | **CommunityToolkit.Mvvm** | Microsoft | MIT | MVVM source generators and commands |
 | **Microsoft.Extensions.DependencyInjection** | Microsoft | MIT | Service container |
 | **AvalonEdit** | `icsharpcode/AvalonEdit` | MIT | Luau & MXML code editor |
-| **Dirkster.AvalonDock** *(+ VS2013 Theme)* | `Dirkster99/AvalonDock` | Ms-PL | Dockable IDE panels |
+| **Dirkster.AvalonDock** *(+ VS2013 Theme)* | `Dirkster99/AvalonDock` | Ms-PL ([`MS-PL.txt`](third_party_licenses/MS-PL.txt)) | Dockable IDE panels |
 | **HelixToolkit.Wpf** | `helix-toolkit/helix-toolkit` | MIT | Interactive 3D mesh & animation viewport |
 | **Pfim** | `nickbabcock/Pfim` | MIT | Fast `.dds` texture decoding in C# |
-| **NAudio & NAudio.Vorbis** | `naudio/NAudio` | MIT | Audio playback helpers |
+| **NAudio, NAudio.Vorbis & NVorbis** | `naudio/NAudio`, `NVorbis` | MIT ([`MIT-NVORBIS.txt`](third_party_licenses/MIT-NVORBIS.txt)) | Audio playback helpers |
 | **xUnit & Microsoft.NET.Test.Sdk** *(dev/test only)* | `xunit/xunit`, Microsoft | Apache-2.0 / MIT | Automated unit tests (`OrionStudio.Tests`) |
 
 ---

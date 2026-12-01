@@ -81,6 +81,13 @@ struct DiagnosticsSnapshotV1 {
     int32_t height = 0;
 };
 
+struct AudioSettingsV1 {
+    bool valid = false;
+    float music_volume = 1.0f;
+    float sfx_volume = 1.0f;
+    float voice_volume = 1.0f;
+};
+
 struct EventQueueStatsV1 {
     uint32_t queued = 0;
     uint64_t total_pushed = 0;
@@ -301,6 +308,8 @@ public:
     virtual uint32_t PlayNativeSFX(const std::string& event_name, uint64_t game_obj_id) = 0;
     virtual bool MuteVanillaMusic(bool mute) = 0;
     virtual bool SetAudioMuffle(float amount) = 0;
+    virtual AudioSettingsV1 GetAudioSettings() = 0;
+    virtual float GetMusicVolume() = 0;
 
     // Game, Universe & Biome
     virtual PlayerSnapshotV1 GetPlayerSnapshot() = 0;
@@ -423,5 +432,8 @@ public:
     virtual bool RemoveBasePart(const std::string& base_id, int32_t part_uid) = 0;
     virtual RenderTargetInfoV1 GetRenderTargetInfo() = 0;
 };
+
+static_assert(sizeof(AudioSettingsV1) == 16, "OrionApiV1 ABI layout changed: AudioSettingsV1");
+static_assert(sizeof(EngineEventV1) > 0, "OrionApiV1 ABI layout check");
 
 } // namespace orion::contract

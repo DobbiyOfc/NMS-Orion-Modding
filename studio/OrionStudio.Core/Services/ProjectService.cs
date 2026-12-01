@@ -60,6 +60,17 @@ public sealed partial class ProjectService
         File.WriteAllText(_recentFilePath, JsonSerializer.Serialize(entries.ToList(), JsonOpts));
     }
 
+    public static string GenerateNextModName(string parentDir, string basePrefix = "Mod")
+    {
+        for (int i = 1; i <= 9999; i++)
+        {
+            var candidate = $"{basePrefix} {i}";
+            if (string.IsNullOrWhiteSpace(parentDir) || !Directory.Exists(Path.Combine(parentDir, candidate)))
+                return candidate;
+        }
+        return $"{basePrefix} {DateTime.Now:HHmmss}";
+    }
+
     public async Task<OrionProject> CreateProjectAsync(
         string name,
         string parentDir,
@@ -68,12 +79,53 @@ public sealed partial class ProjectService
         CancellationToken ct = default,
         string backendPluginId = "orion-luau")
     {
+        if (string.IsNullOrWhiteSpace(name))
+            name = GenerateNextModName(parentDir);
+
         var modId = SlugRegex().Replace(name.ToLowerInvariant(), "_").Trim('_');
         if (string.IsNullOrEmpty(modId)) modId = "orion_mod";
 
         var rootDir = Path.Combine(parentDir, name);
         var normalizedBackend = string.IsNullOrWhiteSpace(backendPluginId) ? "orion-luau" : backendPluginId.Trim().ToLowerInvariant();
-        if (normalizedBackend == "orion-luau")
+        var profile = normalizedBackend switch
+        {
+            "nms-patch" => "patch",
+            "nms-asset" => "asset",
+            "orion-hybrid" => "hybrid",
+            _ => "luau"
+        };
+        var sourceRoot = "source";
+        var rawRoot = "raw";
+
+        if (normalizedBackend is "nms-patch" or "nms-asset")
+        {
+            Directory.CreateDirectory(rootDir);
+            Directory.CreateDirectory(Path.Combine(rootDir, "GLOBALS"));
+            if (normalizedBackend == "nms-asset")
+            {
+                Directory.CreateDirectory(Path.Combine(rootDir, "MODELS"));
+                Directory.CreateDirectory(Path.Combine(rootDir, "TEXTURES"));
+                Directory.CreateDirectory(Path.Combine(rootDir, "AUDIO"));
+            }
+            var manifest = new OrionModManifest
+            {
+                Id = modId,
+                Name = name,
+                Author = string.IsNullOrWhiteSpace(author) ? "Developer" : author,
+                Entry = "",
+                Profile = profile,
+                MaxFrameBudgetMs = 0.5,
+                MaxMemoryMb = 32
+            };
+            await File.WriteAllTextAsync(Path.Combine(rootDir, "orion_mod.json"), JsonSerializer.Serialize(manifest, JsonOpts), ct);
+            var readme = normalizedBackend == "nms-patch"
+                ? $"# {name} (Zero-Runtime Data Patch .EXML)\n\nPlace *.GLOBAL.EXML patches inside GLOBALS/ and deploy directly to GAMEDATA\\MODS\\{name}\\.\nNo DLLs required!\n"
+                : $"# {name} (Zero-Runtime Asset Mod)\n\nPlace *.MBIN, LocTable.MXML, MODELS/, TEXTURES/, AUDIO/ here and deploy directly to GAMEDATA\\MODS\\{name}\\.\nNo DLLs required!\n";
+            await File.WriteAllTextAsync(Path.Combine(rootDir, "README.md"), readme, ct);
+            sourceRoot = ".";
+            rawRoot = ".";
+        }
+        else if (normalizedBackend is "orion-luau" or "orion-hybrid")
         {
             foreach (var sub in new[]
             {
@@ -83,6 +135,11 @@ public sealed partial class ProjectService
             {
                 Directory.CreateDirectory(Path.Combine(rootDir, sub));
             }
+            if (normalizedBackend == "orion-hybrid")
+            {
+                foreach (var sub in new[] { "GLOBALS", "MODELS", "TEXTURES", "AUDIO" })
+                    Directory.CreateDirectory(Path.Combine(rootDir, sub));
+            }
 
             var typesSrc = string.IsNullOrEmpty(_cli.SdkRoot) ? string.Empty : Path.Combine(_cli.SdkRoot, "luau", "types", "orion.v1.d.luau");
             var typesDest = Path.Combine(rootDir, ".orion", "orion.v1.d.luau");
@@ -91,7 +148,12 @@ public sealed partial class ProjectService
             else
                 await File.WriteAllTextAsync(typesDest, "-- Standalone @orion/v1 type stub\ndeclare orion: any\n", ct);
 
-            var luaurc = new { languageMode = "strict", aliases = new { orion = ".orion/orion.v1.d.luau" } };
+            var typesV2Src = string.IsNullOrEmpty(_cli.SdkRoot) ? string.Empty : Path.Combine(_cli.SdkRoot, "luau", "types", "orion.v2.d.luau");
+            var typesV2Dest = Path.Combine(rootDir, ".orion", "orion.v2.d.luau");
+            if (_cli.IsSdkAvailable && !string.IsNullOrEmpty(typesV2Src) && File.Exists(typesV2Src))
+                File.Copy(typesV2Src, typesV2Dest, true);
+
+            var luaurc = new { languageMode = "strict", aliases = new { orion = ".orion/orion.v1.d.luau", orion_v2 = ".orion/orion.v2.d.luau" } };
             await File.WriteAllTextAsync(Path.Combine(rootDir, ".luaurc"), JsonSerializer.Serialize(luaurc, JsonOpts), ct);
 
             var manifest = new OrionModManifest
@@ -100,6 +162,7 @@ public sealed partial class ProjectService
                 Name = name,
                 Author = string.IsNullOrWhiteSpace(author) ? "Developer" : author,
                 Entry = "main",
+                Profile = profile,
                 Codegen = template == ProjectTemplateKind.Actor3D ? ["main"] : []
             };
             await File.WriteAllTextAsync(Path.Combine(rootDir, "orion_mod.json"), JsonSerializer.Serialize(manifest, JsonOpts), ct);
@@ -122,6 +185,9 @@ public sealed partial class ProjectService
             ModId = modId,
             RootDirectory = rootDir,
             Template = template,
+            Profile = profile,
+            SourceRoot = sourceRoot,
+            RawRoot = rawRoot,
             BackendPluginId = normalizedBackend,
             LastOpenedUtc = DateTime.UtcNow
         };
@@ -176,19 +242,35 @@ public sealed partial class ProjectService
                 ? JsonSerializer.Deserialize<OrionModManifest>(await File.ReadAllTextAsync(manifestPath, ct))
                 : null;
             var detectedBackend = manifest is not null
-                ? OrionStudio.Core.Plugins.ProjectBackendResolver.OrionLuau
+                ? (manifest.Profile is "patch" ? OrionStudio.Core.Plugins.ProjectBackendResolver.NmsPatch
+                   : manifest.Profile is "asset" ? OrionStudio.Core.Plugins.ProjectBackendResolver.NmsAsset
+                   : OrionStudio.Core.Plugins.ProjectBackendResolver.HybridMod)
                 : DetectBackendFromDirectory(dir);
+            var detectedProfile = manifest?.Profile is { Length: > 0 }
+                ? manifest.Profile
+                : (detectedBackend == OrionStudio.Core.Plugins.ProjectBackendResolver.NmsPatch ? "patch"
+                   : detectedBackend == OrionStudio.Core.Plugins.ProjectBackendResolver.NmsAsset ? "asset"
+                   : "hybrid");
             proj = new OrionProject
             {
                 Name = manifest?.Name is { Length: > 0 } ? manifest.Name : new DirectoryInfo(dir).Name,
                 ModId = manifest?.Id ?? new DirectoryInfo(dir).Name.ToLowerInvariant(),
                 RootDirectory = dir,
+                Profile = detectedProfile,
                 SourceRoot = Directory.Exists(Path.Combine(dir, "ModScript")) && detectedBackend == OrionStudio.Core.Plugins.ProjectBackendResolver.AmumssLua
                     ? "ModScript"
-                    : (Directory.Exists(Path.Combine(dir, "source")) ? "source" : "src"),
-                RawRoot = Directory.Exists(Path.Combine(dir, "raw")) ? "raw" : "assets",
+                    : (Directory.Exists(Path.Combine(dir, "source")) ? "source"
+                       : (Directory.Exists(Path.Combine(dir, "src")) ? "src" : ".")),
+                RawRoot = Directory.Exists(Path.Combine(dir, "raw")) ? "raw"
+                          : (Directory.Exists(Path.Combine(dir, "assets")) ? "assets" : "."),
                 BackendPluginId = detectedBackend
             };
+        }
+
+        var autoManifestPath = Path.Combine(dir, "orion_mod.json");
+        if (!File.Exists(autoManifestPath))
+        {
+            EnsureOrionManifest(dir, proj);
         }
 
         proj.LastOpenedUtc = DateTime.UtcNow;
@@ -196,10 +278,169 @@ public sealed partial class ProjectService
         return proj;
     }
 
+    public (bool Created, string ManifestPath) EnsureOrionManifestForPath(string fullPath, OrionProject? activeProject = null)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath)) return (false, string.Empty);
+
+        string targetDir;
+        if (activeProject is not null && !string.IsNullOrWhiteSpace(activeProject.RootDirectory))
+        {
+            var rootNorm = Path.GetFullPath(activeProject.RootDirectory).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            var fileNorm = Path.GetFullPath(fullPath);
+            if (fileNorm.StartsWith(rootNorm, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fileNorm.TrimEnd('\\', '/'), activeProject.RootDirectory.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            {
+                targetDir = activeProject.RootDirectory;
+            }
+            else
+            {
+                targetDir = ResolveProjectRootForFile(fullPath);
+            }
+        }
+        else
+        {
+            targetDir = ResolveProjectRootForFile(fullPath);
+        }
+
+        if (string.IsNullOrWhiteSpace(targetDir) || !Directory.Exists(targetDir))
+            return (false, string.Empty);
+
+        var manifestPath = Path.Combine(targetDir, "orion_mod.json");
+        if (File.Exists(manifestPath))
+            return (false, manifestPath);
+
+        var entryRel = File.Exists(fullPath) && fullPath.EndsWith(".luau", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetRelativePath(targetDir, fullPath).Replace('\\', '/')
+            : null;
+        EnsureOrionManifest(targetDir, activeProject, entryRel);
+        return (true, manifestPath);
+    }
+
+    private static string ResolveProjectRootForFile(string fullPath)
+    {
+        var dir = Directory.Exists(fullPath) ? fullPath : (Path.GetDirectoryName(fullPath) ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(dir)) return string.Empty;
+
+        var cur = new DirectoryInfo(dir);
+        for (int i = 0; i < 4 && cur is not null; i++)
+        {
+            if (File.Exists(Path.Combine(cur.FullName, "orion_mod.json")) ||
+                File.Exists(Path.Combine(cur.FullName, ".orionproj")))
+                return cur.FullName;
+            cur = cur.Parent;
+        }
+
+        var di = new DirectoryInfo(dir);
+        if ((di.Name.Equals("src", StringComparison.OrdinalIgnoreCase) ||
+             di.Name.Equals("source", StringComparison.OrdinalIgnoreCase) ||
+             di.Name.Equals("assets", StringComparison.OrdinalIgnoreCase) ||
+             di.Name.Equals("raw", StringComparison.OrdinalIgnoreCase)) && di.Parent is not null)
+        {
+            return di.Parent.FullName;
+        }
+        return dir;
+    }
+
+    private static void EnsureOrionManifest(string dir, OrionProject? proj = null, string? preferredEntry = null)
+    {
+        var autoManifestPath = Path.Combine(dir, "orion_mod.json");
+        if (File.Exists(autoManifestPath)) return;
+
+        var entryCandidate = !string.IsNullOrWhiteSpace(preferredEntry) ? preferredEntry
+            : File.Exists(Path.Combine(dir, "src", "main.luau")) ? "src/main.luau"
+            : (File.Exists(Path.Combine(dir, "source", "main.luau")) ? "source/main.luau"
+            : (File.Exists(Path.Combine(dir, "main.luau")) ? "main.luau" : string.Empty));
+        var dirName = new DirectoryInfo(dir).Name;
+        var safeId = new string((proj?.ModId ?? dirName).ToLowerInvariant()
+            .Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '_').ToArray()).Trim('_');
+        if (string.IsNullOrWhiteSpace(safeId)) safeId = "orion_mod";
+
+        var autoManifest = new OrionModManifest
+        {
+            Id = safeId,
+            Name = string.IsNullOrWhiteSpace(proj?.Name) ? dirName : proj.Name,
+            Version = "1.0.0",
+            Author = Environment.UserName,
+            Profile = string.IsNullOrWhiteSpace(proj?.Profile) ? "hybrid" : proj.Profile,
+            Entry = entryCandidate,
+            MaxFrameBudgetMs = 0.5,
+            MaxMemoryMb = 32
+        };
+        File.WriteAllText(autoManifestPath, JsonSerializer.Serialize(autoManifest, JsonOpts));
+    }
+
+    public OrionModManifest LoadModManifest(string modDir, OrionProject? proj = null)
+    {
+        var manifestPath = Path.Combine(modDir, "orion_mod.json");
+        if (File.Exists(manifestPath))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<OrionModManifest>(File.ReadAllText(manifestPath));
+                if (parsed is not null)
+                    return parsed;
+            }
+            catch { /* fall back to default manifest below */ }
+        }
+
+        var dirName = new DirectoryInfo(modDir).Name;
+        var safeId = SlugRegex().Replace((proj?.ModId ?? dirName).ToLowerInvariant(), "_").Trim('_');
+        if (string.IsNullOrWhiteSpace(safeId)) safeId = "orion_mod";
+
+        return new OrionModManifest
+        {
+            Id = safeId,
+            Name = string.IsNullOrWhiteSpace(proj?.Name) ? dirName : proj.Name,
+            Version = "1.0.0",
+            Author = Environment.UserName,
+            ApiVersion = "1.0",
+            Entry = "main",
+            Profile = string.IsNullOrWhiteSpace(proj?.Profile) ? "hybrid" : proj.Profile,
+            MaxFrameBudgetMs = 0.5,
+            MaxMemoryMb = 32
+        };
+    }
+
+    public string SaveModManifest(string modDir, OrionModManifest manifest)
+    {
+        Directory.CreateDirectory(modDir);
+        var manifestPath = Path.Combine(modDir, "orion_mod.json");
+        var json = JsonSerializer.Serialize(manifest, JsonOpts);
+        File.WriteAllText(manifestPath, json);
+        return manifestPath;
+    }
+
+    public static List<string> ValidateModManifest(OrionModManifest manifest)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(manifest.Id) || !ModIdRegex().IsMatch(manifest.Id))
+            errors.Add("'id' must match ^[a-z0-9_]+$ (lowercase letters, digits, underscores).");
+        if (string.IsNullOrWhiteSpace(manifest.Version))
+            errors.Add("'version' is required.");
+        if (!string.Equals(manifest.ApiVersion, "1.0", StringComparison.Ordinal))
+            errors.Add("'api_version' must be '1.0'.");
+        if (string.IsNullOrWhiteSpace(manifest.Entry) && manifest.Profile is not ("patch" or "asset"))
+            errors.Add("'entry' is required for Luau/Hybrid mods.");
+        if (manifest.MaxFrameBudgetMs < 0.05 || manifest.MaxFrameBudgetMs > 10.0)
+            errors.Add("'max_frame_budget_ms' must be between 0.05 and 10.0 ms.");
+        if (manifest.MaxMemoryMb < 4 || manifest.MaxMemoryMb > 512)
+            errors.Add("'max_memory_mb' must be between 4 and 512 MB.");
+        return errors;
+    }
+
+    [GeneratedRegex("^[a-z0-9_]+$")]
+    private static partial Regex ModIdRegex();
+
     public List<ProjectTreeNode> BuildProjectTree(OrionProject proj, string filterBucket = "ALL")
     {
         var result = new List<ProjectTreeNode>();
         if (!Directory.Exists(proj.RootDirectory)) return result;
+
+        if (proj.SourceRoot == "." || proj.Profile is "patch" or "asset")
+        {
+            result.Add(BuildFolderNode(proj.RootDirectory, proj.RootDirectory, "source", "folder-source"));
+            return result;
+        }
 
         var buckets = new (string dir, string bucket, string icon)[]
         {
@@ -806,9 +1047,17 @@ public sealed partial class ProjectService
             if (Directory.Exists(Path.Combine(dir, "ModScript")) ||
                 Directory.EnumerateFiles(dir, "*.lua", SearchOption.AllDirectories).Any())
                 return OrionStudio.Core.Plugins.ProjectBackendResolver.AmumssLua;
+            if (Directory.EnumerateFiles(dir, "*.exml", SearchOption.AllDirectories).Any() ||
+                Directory.Exists(Path.Combine(dir, "GLOBALS")))
+                return OrionStudio.Core.Plugins.ProjectBackendResolver.NmsPatch;
+            if (Directory.EnumerateFiles(dir, "*.mbin", SearchOption.AllDirectories).Any() ||
+                Directory.EnumerateFiles(dir, "*.dds", SearchOption.AllDirectories).Any() ||
+                Directory.EnumerateFiles(dir, "*.wem", SearchOption.AllDirectories).Any() ||
+                File.Exists(Path.Combine(dir, "LocTable.MXML")))
+                return OrionStudio.Core.Plugins.ProjectBackendResolver.NmsAsset;
         }
-        catch { /* fallback to OrionLuau */ }
-        return OrionStudio.Core.Plugins.ProjectBackendResolver.OrionLuau;
+        catch { /* fallback to NmsAsset for generic loose folders */ }
+        return OrionStudio.Core.Plugins.ProjectBackendResolver.NmsAsset;
     }
 
     [GeneratedRegex("[^a-z0-9_]")]

@@ -965,6 +965,19 @@ public partial class WorkspaceView : UserControl
             ed.DataContextChanged += (_, _) => SyncLuauEditorToContext(ed, state);
             if (Application.Current is App app && app.Services.GetService(typeof(OrionStudio.Core.Services.StudioSettingsService)) is OrionStudio.Core.Services.StudioSettingsService settings)
                 OrionStudio.UI.Services.LuauEditorEnhancer.Attach(ed, settings);
+
+            AttachPowerTools(ed, () =>
+            {
+                if (ed.DataContext is LuauDocumentViewModel lvm)
+                {
+                    var ext = System.IO.Path.GetExtension(lvm.FilePath ?? "").ToLowerInvariant();
+                    if (ext == ".exml" || ext == ".mxml" || ext == ".xml") return "xml";
+                    if (ext == ".json") return "json";
+                    if (ext == ".py") return "py";
+                    if (ext == ".glsl" || ext == ".frag" || ext == ".vert" || ext == ".hlsl") return "glsl";
+                }
+                return "luau";
+            });
         }
 
         SyncLuauEditorToContext(ed, state);
@@ -1022,6 +1035,7 @@ public partial class WorkspaceView : UserControl
                     currentVm.DocumentText = ed.Text;
             };
             ed.DataContextChanged += (_, _) => SyncDeltaEditorToContext(ed, state);
+            AttachPowerTools(ed, () => "json");
         }
 
         SyncDeltaEditorToContext(ed, state);
@@ -1077,9 +1091,78 @@ public partial class WorkspaceView : UserControl
                     currentVm.GlslCode = ed.Text;
             };
             ed.DataContextChanged += (_, _) => SyncShaderEditorToContext(ed, state);
+            AttachPowerTools(ed, () => "glsl");
         }
 
         SyncShaderEditorToContext(ed, state);
+    }
+
+    private void AttachPowerTools(TextEditor ed, Func<string> getCommentStyle)
+    {
+        OrionStudio.UI.Controls.FindReplaceOverlay? overlay = null;
+        TextBlock? caretLabel = null;
+        if (ed.Parent is Grid parentGrid)
+        {
+            overlay = parentGrid.Children.OfType<OrionStudio.UI.Controls.FindReplaceOverlay>().FirstOrDefault();
+            foreach (var border in parentGrid.Children.OfType<Border>())
+            {
+                if (border.Child is DockPanel dp)
+                    caretLabel = dp.Children.OfType<TextBlock>().FirstOrDefault(tb => Equals(tb.Tag, "CaretStatus"));
+            }
+        }
+        OrionStudio.UI.Services.CodeEditorPowerTools.Attach(
+            ed,
+            overlay,
+            getCommentStyle,
+            (ln, col) =>
+            {
+                if (caretLabel is not null)
+                    caretLabel.Text = $"Ln {ln}, Col {col}  |  UTF-8";
+            },
+            () => OpenFindInFilesDialog(ed.SelectedText));
+    }
+
+    private void OpenFindInFilesDialog(string? initialQuery = null)
+    {
+        if (DataContext is not WorkspaceViewModel vm || vm.ActiveProject is null) return;
+        var win = new Dialogs.FindInFilesWindow(vm.ActiveProject.RootDirectory, (path, line) =>
+        {
+            vm.OpenFile(path);
+            if (_activeLuauEditor is not null)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    var targetLine = Math.Clamp(line, 1, _activeLuauEditor.LineCount);
+                    _activeLuauEditor.TextArea.Caret.Line = targetLine;
+                    _activeLuauEditor.ScrollToLine(targetLine);
+                    _activeLuauEditor.Focus();
+                });
+            }
+        }, initialQuery)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        win.Show();
+    }
+
+    private void OnFindInFilesClick(object sender, RoutedEventArgs e)
+        => OpenFindInFilesDialog(_activeLuauEditor?.SelectedText);
+
+    private void OnOpenVisualPropertyEditorClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not WorkspaceViewModel vm || vm.ActiveDocument is null) return;
+        var path = vm.ActiveDocument.FilePath;
+        if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path) ||
+            !(path.EndsWith(".exml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".mxml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(Window.GetWindow(this), "Open an .EXML or .MXML file first to use the Visual Property Editor.", "Visual Property Editor", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new Dialogs.ExmlPropertyEditorWindow(path) { Owner = Window.GetWindow(this) };
+        if (dlg.ShowDialog() == true)
+        {
+            vm.OpenFile(path);
+        }
     }
 
     private static void SyncShaderEditorToContext(TextEditor ed, EditorBindingState state)

@@ -24,5 +24,6 @@ Dynamic planetary weather & hypercane storm system for No Man's Sky: escalates s
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionHypercanes
-orion.bat install sdk\projects\OrionHypercanes
+orion.bat build sdk\projects\OrionHypercanes --out orionhypercanes.orionmod
+orion.bat install orionhypercanes.orionmod
 ```

@@ -13,6 +13,8 @@ public sealed class LogEntry
 {
     public DateTime Timestamp { get; init; } = DateTime.Now;
     public LogSeverity Severity { get; init; } = LogSeverity.Important;
+    public string Source { get; init; } = "Studio";
+    public string ModId { get; init; } = string.Empty;
     public string Message { get; init; } = string.Empty;
 
     public string SeverityCode => Severity switch
@@ -33,7 +35,9 @@ public sealed class LogEntry
         _ => "#CCCCCC"
     };
 
-    public string FormattedLine => $"[{Timestamp:HH:mm:ss}] [{Severity}] {Message}";
+    public string FormattedLine => string.IsNullOrEmpty(Source) || Source == "Studio"
+        ? $"[{Timestamp:HH:mm:ss}] [{Severity}] {Message}"
+        : $"[{Timestamp:HH:mm:ss}] [{Source}] {Message}";
 }
 
 public enum PluginCategory

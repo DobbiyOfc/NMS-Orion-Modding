@@ -62,7 +62,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private string _pakFilterSummary = "Loading PCBANKS index...";
     [ObservableProperty] private bool _modBrowserOnly;
     [ObservableProperty] private int _liveConflictCount;
-    [ObservableProperty] private int _activeOutputTabIndex; // 0 = Log, 1 = Test Runner & Logs, 2 = Live Runtime, 3 = Luau Live REPL
+    [ObservableProperty] private int _activeOutputTabIndex; // 0 = Output (Unified), 1 = Tests, 2 = Console / REPL
     [ObservableProperty] private LiveTelemetrySnapshot _liveTelemetry = new();
     [ObservableProperty] private string _replInput = "return orion.player.get().units";
     public ObservableCollection<string> ReplHistory { get; } = [];
@@ -71,13 +71,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     [ObservableProperty] private string _testStatusColorHex = "#94A3B8";
     [ObservableProperty] private bool _isRunningTests;
 
-    // Dev-only Real-Time Logs & Console
-    [ObservableProperty] private bool _isDeveloperMode;
+    // Unified Real-Time Output & NMS Live State
+    [ObservableProperty] private string _outputSourceFilter = "ALL"; // ALL | Build | Test | Live
+    [ObservableProperty] private string _outputSearchQuery = string.Empty;
+    [ObservableProperty] private int _outputErrorCount;
+    [ObservableProperty] private bool _isNmsRunning;
     [ObservableProperty] private bool _isLiveLogConnected;
+    [ObservableProperty] private bool _isDevLogPaused;
+    [ObservableProperty] private bool _devAutoScroll = true;
+
+    // Dev-only Real-Time Logs & Console (legacy props kept for compatibility)
+    [ObservableProperty] private bool _isDeveloperMode;
     [ObservableProperty] private bool _devFilterErrorsOnly;
     [ObservableProperty] private string _devFilterQuery = string.Empty;
-    [ObservableProperty] private bool _devAutoScroll = true;
-    [ObservableProperty] private bool _isDevLogPaused;
     [ObservableProperty] private string _devConsoleInput = string.Empty;
     public ObservableCollection<DevConsoleLine> FilteredDevConsoleLines { get; } = [];
 
@@ -115,6 +121,33 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     public event EventHandler<AssetPreviewRequest>? AssetPreviewRequested;
     public event EventHandler<StudioOperationState>? OperationFeedbackRequested;
     public event EventHandler<string?>? ModGuardRequested;
+    public event EventHandler? ModManifestEditorRequested;
+
+    [RelayCommand]
+    private void OpenModManifestEditor() => ModManifestEditorRequested?.Invoke(this, EventArgs.Empty);
+
+    public ModManifestEditorViewModel? CreateModManifestEditorViewModel()
+    {
+        if (ActiveProject is null || string.IsNullOrWhiteSpace(ActiveProject.RootDirectory))
+            return null;
+        return new ModManifestEditorViewModel(_projects, ActiveProject.RootDirectory, ActiveProject);
+    }
+
+    public void OnModManifestSaved(string savedPath)
+    {
+        if (ActiveProject is not null)
+        {
+            var manifest = _projects.LoadModManifest(ActiveProject.RootDirectory, ActiveProject);
+            if (!string.IsNullOrWhiteSpace(manifest.Name))
+                ActiveProject.Name = manifest.Name;
+            if (!string.IsNullOrWhiteSpace(manifest.Id))
+                ActiveProject.ModId = manifest.Id;
+            if (!string.IsNullOrWhiteSpace(manifest.Profile))
+                ActiveProject.Profile = manifest.Profile;
+            RefreshProjectTree();
+        }
+        AppendLog(LogSeverity.Success, $"Saved orion_mod.json -> {savedPath}");
+    }
 
     [RelayCommand]
     private void ToggleBottomPanel() => IsBottomPanelVisible = !IsBottomPanelVisible;
@@ -152,8 +185,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
         _ = LoadPakIndexAsync();
         IsDeveloperMode = _settings.Current.DeveloperMode;
-        if (IsDeveloperMode)
-            StartLiveLogWatcher();
+        StartLiveLogWatcher();
         AppendLog(LogSeverity.Success, $"Orion Studio workspace initialized ({_allApiItems.Count} @orion/v1 API symbols loaded).");
     }
 
@@ -301,6 +333,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         var backend = OrionStudio.Core.Plugins.ProjectBackendResolver.CreateBackend(ActiveBackendId, _communityInstaller);
         ActiveBackendLabel = backend?.DisplayName ?? "Orion NMS Luau";
 
+        var (manifestCreated, manifestPath) = _projects.EnsureOrionManifestForPath(project.RootDirectory, project);
+        if (manifestCreated)
+            AppendLog(LogSeverity.Important, $"Auto-created missing orion_mod.json -> {manifestPath}");
+
         RefreshProjectTree();
         OpenDocuments.Clear();
 
@@ -401,6 +437,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     private void SetWorkspacePackageMode(string? mode)
     {
         WorkspacePackageMode = string.Equals(mode, "pak", StringComparison.OrdinalIgnoreCase) ? "pak" : "loose";
+        if (WorkspacePackageMode == "pak")
+            AppendLog(LogSeverity.Warning, "[Legacy] .pak archives are ignored by NMS 5.50+ in GAMEDATA/MODS. Loose Files is recommended.");
         OnPropertyChanged(nameof(IsLoosePackageMode));
         OnPropertyChanged(nameof(IsPakPackageMode));
     }
@@ -911,6 +949,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject
 
     public void OpenFile(string fullPath)
     {
+        var (manifestCreated, manifestPath) = _projects.EnsureOrionManifestForPath(fullPath, ActiveProject);
+        if (manifestCreated)
+        {
+            AppendLog(LogSeverity.Important, $"Auto-created missing orion_mod.json -> {manifestPath}");
+            RefreshProjectTree();
+        }
+
         var existing = OpenDocuments.FirstOrDefault(d => string.Equals(d.FilePath, fullPath, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
@@ -930,7 +975,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             RuntimeInfo = kind is AssetDomainKind.Luau or AssetDomainKind.HudLuau ? "Luau @orion/v1" : "NMS Asset"
         };
 
-        if (kind is AssetDomainKind.Luau or AssetDomainKind.HudLuau)
+        var isXmlData = fullPath.EndsWith(".exml", StringComparison.OrdinalIgnoreCase) ||
+                        fullPath.EndsWith(".mxml", StringComparison.OrdinalIgnoreCase) ||
+                        fullPath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+
+        if (kind is AssetDomainKind.Luau or AssetDomainKind.HudLuau || isXmlData)
         {
             var code = File.Exists(fullPath) ? File.ReadAllText(fullPath) : "";
             var doc = new LuauDocumentViewModel(
@@ -1389,6 +1438,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         };
 
         await File.WriteAllTextAsync(fullPath, content);
+        var (manifestCreated, manifestPath) = _projects.EnsureOrionManifestForPath(fullPath, ActiveProject);
+        if (manifestCreated)
+            AppendLog(LogSeverity.Important, $"Auto-created missing orion_mod.json -> {manifestPath}");
         RefreshProjectTree();
         OpenFile(fullPath);
         AppendLog(LogSeverity.Success, $"Created {Path.GetFileName(fullPath)}");
@@ -1751,6 +1803,150 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         return string.IsNullOrWhiteSpace(configuredGameDir)
             ? StudioSettingsService.DetectNmsGameDir()
             : configuredGameDir;
+    }
+
+    [RelayCommand]
+    private async Task EnableLiveHotReloadAsync(bool enable = true)
+    {
+        var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
+        var args = new List<string> { "hot-reload", "--game-dir", gameRoot };
+        if (!enable) args.Add("--disable");
+        var res = await _cli.RunOrionAsync(args.ToArray(), AppendLog);
+        AppendLog(res.ExitCode == 0 ? LogSeverity.Success : LogSeverity.Error,
+            res.ExitCode == 0
+                ? $"HotReloadModGlobals {(enable ? "ENABLED" : "DISABLED")} in GAMEDATA\\MODS\\OrionHotReload."
+                : $"HotReload toggle failed: {res.StdErr}");
+    }
+
+    [RelayCommand]
+    private async Task SaveAsExmlPatchAsync()
+    {
+        if (ActiveProject is null || ActiveDocument is null || string.IsNullOrWhiteSpace(ActiveDocument.FilePath))
+        {
+            AppendLog(LogSeverity.Warning, "Open a modified .MXML/.EXML document first.");
+            return;
+        }
+        await SaveAllAsync();
+        var fileName = Path.GetFileName(ActiveDocument.FilePath);
+        var outExmlName = fileName.EndsWith(".MXML", StringComparison.OrdinalIgnoreCase)
+            ? fileName[..^5] + ".EXML"
+            : (fileName.EndsWith(".EXML", StringComparison.OrdinalIgnoreCase) ? fileName : fileName + ".EXML");
+        var routedRel = outExmlName.EndsWith(".GLOBAL.EXML", StringComparison.OrdinalIgnoreCase)
+            ? Path.Combine("GLOBALS", outExmlName)
+            : outExmlName;
+        var outPath = Path.Combine(ActiveProject.RootDirectory, routedRel);
+        Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+
+        var origBackup = ActiveDocument.FilePath + ".orig";
+        if (File.Exists(origBackup))
+        {
+            var res = await _cli.RunOrionAsync(
+                ["exml-patch", origBackup, ActiveDocument.FilePath, "--out", outPath, "--project-dir", ActiveProject.RootDirectory],
+                AppendLog);
+            if (res.ExitCode == 0)
+            {
+                RefreshProjectTree();
+                AppendLog(LogSeverity.Success, $"Saved minimal EXML patch -> {routedRel}");
+                return;
+            }
+        }
+        File.Copy(ActiveDocument.FilePath, outPath, overwrite: true);
+        RefreshProjectTree();
+        AppendLog(LogSeverity.Success, $"Saved EXML patch (routed) -> {routedRel}");
+    }
+
+    [RelayCommand]
+    private async Task ExportLiveTweaksAsExmlAsync()
+    {
+        if (ActiveProject is null)
+        {
+            AppendLog(LogSeverity.Warning, "Open or create a project first.");
+            return;
+        }
+        var diffJson = Path.Combine(ActiveProject.RootDirectory, "globals_diff.json");
+        if (!File.Exists(diffJson))
+        {
+            AppendLog(LogSeverity.Important, "No globals_diff.json found in project; place live globals diffs in globals_diff.json to export as Zero-Runtime EXML.");
+            return;
+        }
+        var outDir = Path.Combine(ActiveProject.RootDirectory, "dist_exml", ActiveProject.Name);
+        var res = await _cli.RunOrionAsync(["export-exml", diffJson, outDir], AppendLog);
+        AppendLog(res.ExitCode == 0 ? LogSeverity.Success : LogSeverity.Error,
+            res.ExitCode == 0 ? $"Exported Zero-Runtime .EXML mod -> {outDir}" : $"EXML export failed: {res.StdErr}");
+    }
+
+    [RelayCommand]
+    private async Task ValidateDepotAssetsAsync()
+    {
+        if (ActiveProject is null) return;
+        var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
+        var res = await _cli.RunOrionAsync(["validate-assets", ActiveProject.RootDirectory, "--game-dir", gameRoot], AppendLog);
+        AppendLog(res.ExitCode == 0 ? LogSeverity.Success : LogSeverity.Warning,
+            res.ExitCode == 0
+                ? "Depot Asset Validator: All MODELS/TEXTURES/AUDIO references verified!"
+                : "Depot Asset Validator found missing asset references (see log above).");
+    }
+
+    [RelayCommand]
+    private async Task FindReferencesInGameAsync(string? query)
+    {
+        var q = string.IsNullOrWhiteSpace(query)
+            ? (ActiveDocument is not null && !string.IsNullOrWhiteSpace(ActiveDocument.FilePath) ? Path.GetFileNameWithoutExtension(ActiveDocument.FilePath) : "")
+            : query;
+        if (string.IsNullOrWhiteSpace(q)) return;
+        var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
+        AppendLog(LogSeverity.Important, $"Searching inverse references in PCBANKS for '{q}'...");
+        await _cli.RunOrionAsync(["find-refs", q, "--game-dir", gameRoot], AppendLog);
+    }
+
+    [RelayCommand]
+    private void OpenInBlender(string? filePath)
+    {
+        var target = filePath;
+        if (string.IsNullOrWhiteSpace(target) && ActiveProject is not null)
+        {
+            target = Directory.EnumerateFiles(ActiveProject.RootDirectory, "*.*", SearchOption.AllDirectories)
+                .FirstOrDefault(f => f.EndsWith(".blend", StringComparison.OrdinalIgnoreCase)
+                                  || f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)
+                                  || f.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase));
+        }
+        if (string.IsNullOrWhiteSpace(target) || !File.Exists(target))
+        {
+            AppendLog(LogSeverity.Warning, "No .blend/.glb/.fbx file found in project to open in Blender.");
+            return;
+        }
+        var blenderExe = FindBlenderExecutable();
+        if (blenderExe is null)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target) { UseShellExecute = true });
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(blenderExe, $"\"{target}\"") { UseShellExecute = false });
+        AppendLog(LogSeverity.Success, $"Opened in Blender: {Path.GetFileName(target)}");
+    }
+
+    [RelayCommand]
+    private async Task RunAutomationMacroAsync(string? scriptPath)
+    {
+        if (ActiveProject is null || string.IsNullOrWhiteSpace(scriptPath) || !File.Exists(scriptPath)) return;
+        AppendLog(LogSeverity.Important, $"Running Studio Automation Macro: {Path.GetFileName(scriptPath)}...");
+        var res = await _cli.RunOrionAsync(["query", "--script", scriptPath], AppendLog);
+        RefreshProjectTree();
+        AppendLog(res.ExitCode == 0 ? LogSeverity.Success : LogSeverity.Error,
+            res.ExitCode == 0 ? "Automation macro completed." : $"Macro failed: {res.StdErr}");
+    }
+
+    private static string? FindBlenderExecutable()
+    {
+        var bfDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation");
+        if (Directory.Exists(bfDir))
+        {
+            var exe = Directory.EnumerateFiles(bfDir, "blender.exe", SearchOption.AllDirectories)
+                .OrderByDescending(p => p)
+                .FirstOrDefault();
+            if (exe is not null) return exe;
+        }
+        return null;
     }
 
     private string? FindBuiltOrionMod(string projectRoot, string modId)

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace OrionStudio.Core.Models;
@@ -15,13 +16,19 @@ public enum ProjectTemplateKind
     TableEditor,
     AssetReplacement,
     GuiMenuMod,
-    RuntimeHookMod
+    RuntimeHookMod,
+    ZeroRuntimePatch,
+    ZeroRuntimeAsset,
+    HybridMod
 }
 
 public sealed class OrionProject
 {
     [JsonPropertyName("schema_version")]
     public string SchemaVersion { get; set; } = "1.0";
+
+    [JsonPropertyName("profile")]
+    public string Profile { get; set; } = "luau";
 
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
@@ -84,6 +91,9 @@ public sealed class OrionModManifest
     [JsonPropertyName("entry")]
     public string Entry { get; set; } = "main";
 
+    [JsonPropertyName("profile")]
+    public string Profile { get; set; } = "luau";
+
     [JsonPropertyName("max_frame_budget_ms")]
     public double MaxFrameBudgetMs { get; set; } = 0.5;
 
@@ -95,4 +105,10 @@ public sealed class OrionModManifest
 
     [JsonPropertyName("codegen")]
     public List<string> Codegen { get; set; } = [];
+
+    [JsonPropertyName("native_extensions")]
+    public List<string> NativeExtensions { get; set; } = [];
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtraFields { get; set; }
 }

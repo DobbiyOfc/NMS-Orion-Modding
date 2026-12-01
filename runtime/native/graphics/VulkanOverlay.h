@@ -63,7 +63,11 @@ public:
     }
 
     ~VulkanOverlayHook() {
-        StopOverlayWindow();
+        // Never block with .join() inside a function-local static destructor (runs under Loader Lock).
+        overlay_stop_.store(true);
+        if (overlay_thread_.joinable()) {
+            overlay_thread_.detach();
+        }
     }
 
     void SetVisible(bool v) noexcept {
@@ -152,7 +156,8 @@ public:
         return s;
     }
 
-    // Installs a 14-byte absolute x64 detour on vulkan-1.dll!vkQueuePresentKHR.
+    // Installs a safe x64 detour on vulkan-1.dll!vkQueuePresentKHR.
+    // Resolves E9/FF25 thunks before patching and refuses 0xEB short-jump prologues.
     // Returns 0 on success, 1 if already installed, negative on error.
     int32_t Install() noexcept {
         if (installed_.load()) return 1;
@@ -161,26 +166,45 @@ public:
         void* target = reinterpret_cast<void*>(GetProcAddress(hVk, "vkQueuePresentKHR"));
         if (!target) return -2;
 
-        uint8_t* tramp = static_cast<uint8_t*>(
-            VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE)
-        );
-        if (!tramp) return -3;
+        const auto* bytes = reinterpret_cast<const uint8_t*>(target);
+        if (bytes[0] == 0xEB) return -5; // Refuse short-jump hotpatch prologue
 
         std::memcpy(orig_bytes_, target, 14);
-        std::memcpy(tramp, target, 14);
 
-        uint64_t back_addr = reinterpret_cast<uint64_t>(target) + 14;
-        tramp[14] = 0xFF;
-        tramp[15] = 0x25;
-        uint32_t zero = 0;
-        std::memcpy(tramp + 16, &zero, 4);
-        std::memcpy(tramp + 20, &back_addr, 8);
+        void* resolved_orig = nullptr;
+        uint8_t* tramp = nullptr;
 
-        orig_fn_ = reinterpret_cast<PFN_vkQueuePresentKHR>(tramp);
+        if (bytes[0] == 0xE9) {
+            int32_t rel = 0;
+            std::memcpy(&rel, bytes + 1, 4);
+            resolved_orig = reinterpret_cast<uint8_t*>(target) + 5 + rel;
+        } else if (bytes[0] == 0xFF && bytes[1] == 0x25) {
+            int32_t rel = 0;
+            std::memcpy(&rel, bytes + 2, 4);
+            void* const* slot = reinterpret_cast<void* const*>(reinterpret_cast<uint8_t*>(target) + 6 + rel);
+            resolved_orig = *slot;
+        } else {
+            tramp = static_cast<uint8_t*>(
+                VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE)
+            );
+            if (!tramp) return -3;
+
+            std::memcpy(tramp, target, 14);
+            uint64_t back_addr = reinterpret_cast<uint64_t>(target) + 14;
+            tramp[14] = 0xFF;
+            tramp[15] = 0x25;
+            uint32_t zero = 0;
+            std::memcpy(tramp + 16, &zero, 4);
+            std::memcpy(tramp + 20, &back_addr, 8);
+            resolved_orig = tramp;
+        }
+
+        orig_fn_ = reinterpret_cast<PFN_vkQueuePresentKHR>(resolved_orig);
         target_addr_ = target;
         trampoline_ = tramp;
 
         uint8_t patch[14]{};
+        uint32_t zero = 0;
         uint64_t hook_addr = reinterpret_cast<uint64_t>(&HookedQueuePresentKHR);
         patch[0] = 0xFF;
         patch[1] = 0x25;
@@ -189,7 +213,7 @@ public:
 
         DWORD old_prot = 0;
         if (!VirtualProtect(target, 14, PAGE_EXECUTE_READWRITE, &old_prot)) {
-            VirtualFree(tramp, 0, MEM_RELEASE);
+            if (tramp) VirtualFree(tramp, 0, MEM_RELEASE);
             trampoline_ = nullptr;
             orig_fn_ = nullptr;
             return -4;
@@ -212,8 +236,10 @@ public:
             VirtualProtect(target_addr_, 14, old_prot, &old_prot);
             FlushInstructionCache(GetCurrentProcess(), target_addr_, 14);
         }
+        // Keep trampoline retired rather than calling VirtualFree immediately while render threads may execute it.
         if (trampoline_) {
-            VirtualFree(trampoline_, 0, MEM_RELEASE);
+            std::lock_guard<std::mutex> lk(mtx_);
+            retired_trampolines_.push_back(trampoline_);
             trampoline_ = nullptr;
         }
         orig_fn_ = nullptr;
@@ -597,6 +623,7 @@ private:
     PFN_vkQueuePresentKHR orig_fn_ = nullptr;
     void* target_addr_ = nullptr;
     void* trampoline_ = nullptr;
+    std::vector<void*> retired_trampolines_;
     uint8_t orig_bytes_[14]{};
 };
 

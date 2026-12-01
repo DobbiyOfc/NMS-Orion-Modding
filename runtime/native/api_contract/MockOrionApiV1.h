@@ -89,6 +89,8 @@ public:
     uint32_t PlayNativeSFX(const std::string&, uint64_t) override { return 1; }
     bool MuteVanillaMusic(bool mute) override { vanilla_music_muted_ = mute; return true; }
     bool SetAudioMuffle(float amount) override { audio_muffle_ = amount; return true; }
+    AudioSettingsV1 GetAudioSettings() override { return AudioSettingsV1{true, 1.0f, 1.0f, 1.0f}; }
+    float GetMusicVolume() override { return 1.0f; }
 
     PlayerSnapshotV1 GetPlayerSnapshot() override { return player_; }
     TelemetrySnapshotV1 GetTelemetry() override { return telemetry_; }
@@ -162,10 +164,39 @@ public:
         out_addr = cur;
         return true;
     }
-    bool SafeReadU64(uint64_t, uint64_t& out_val) override { out_val = 0xDEADBEEF; return true; }
-    bool SafeReadInt32(uint64_t, int32_t& out_val) override { out_val = 42; return true; }
-    bool SafeReadFloat(uint64_t, float& out_val) override { out_val = 3.14f; return true; }
-    bool SafeReadBytes(uint64_t, std::vector<uint8_t>& out_buf, int32_t len) override {
+    bool SafeReadU64(uint64_t addr, uint64_t& out_val) override {
+        auto it = mock_mem_.find(addr);
+        if (it != mock_mem_.end() && it->second.size() >= 8) {
+            std::memcpy(&out_val, it->second.data(), 8);
+            return true;
+        }
+        out_val = 0xDEADBEEF;
+        return true;
+    }
+    bool SafeReadInt32(uint64_t addr, int32_t& out_val) override {
+        auto it = mock_mem_.find(addr);
+        if (it != mock_mem_.end() && it->second.size() >= 4) {
+            std::memcpy(&out_val, it->second.data(), 4);
+            return true;
+        }
+        out_val = 42;
+        return true;
+    }
+    bool SafeReadFloat(uint64_t addr, float& out_val) override {
+        auto it = mock_mem_.find(addr);
+        if (it != mock_mem_.end() && it->second.size() >= 4) {
+            std::memcpy(&out_val, it->second.data(), 4);
+            return true;
+        }
+        out_val = 3.14f;
+        return true;
+    }
+    bool SafeReadBytes(uint64_t addr, std::vector<uint8_t>& out_buf, int32_t len) override {
+        auto it = mock_mem_.find(addr);
+        if (it != mock_mem_.end() && len > 0 && static_cast<int32_t>(it->second.size()) >= len) {
+            out_buf.assign(it->second.begin(), it->second.begin() + len);
+            return true;
+        }
         out_buf.assign(len > 0 ? len : 0, 0x90);
         return true;
     }

@@ -1,6 +1,7 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
 #include "native/luau/OrionScreenBuiltin.h"
+#include "native/luau/OrionV2Builtin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>
@@ -51,6 +52,31 @@ int OrionLuauHost::RequireModule(LuauModInstance* mod, lua_State* L, const std::
         }
         lua_pushvalue(L, -1);
         mod->require_cache["@orion/screen"] = lua_ref(L, -1);
+        lua_pop(L, 1);
+        return 1;
+    }
+
+    if (name == "@orion/v2") {
+        auto it = mod->require_cache.find("@orion/v2");
+        if (it != mod->require_cache.end()) {
+            lua_getref(L, it->second);
+            return 1;
+        }
+        Luau::CompileOptions opts;
+        opts.optimizationLevel = 2;
+        opts.debugLevel = 1;
+        std::string bc = Luau::compile(kOrionV2BuiltinSource, opts);
+        if (!bc.empty() && bc[0] == '\0') {
+            luaL_error(L, "Compile error in @orion/v2: %s", bc.substr(1).c_str());
+        }
+        if (luau_load(L, "@orion/v2", bc.data(), bc.size(), 0) != 0) {
+            lua_error(L);
+        }
+        if (lua_pcall(L, 0, 1, 0) != LUA_OK) {
+            lua_error(L);
+        }
+        lua_pushvalue(L, -1);
+        mod->require_cache["@orion/v2"] = lua_ref(L, -1);
         lua_pop(L, 1);
         return 1;
     }

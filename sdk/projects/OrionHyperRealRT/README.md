@@ -4,7 +4,7 @@
 - **Permissions:** None (fully sandboxed)
 
 ## Overview
-Real-time Vulkan Ray-Tracing / SSR / Volumetric post-processing suite with an interactive 1:1 native Hello Games NGUI settings menu and animated cursor/sliders.
+Screen-space Vulkan post-processing shader suite (SSR, bloom, and filmic tonemapping overrides) with an interactive 1:1 native Hello Games NGUI settings menu and animated cursor/sliders.
 
 ## How It Works
 1. **Modular Architecture**:
@@ -24,5 +24,6 @@ Real-time Vulkan Ray-Tracing / SSR / Volumetric post-processing suite with an in
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionHyperRealRT
-orion.bat install sdk\projects\OrionHyperRealRT
+orion.bat build sdk\projects\OrionHyperRealRT --out orionhyperrealrt.orionmod
+orion.bat install orionhyperrealrt.orionmod
 ```

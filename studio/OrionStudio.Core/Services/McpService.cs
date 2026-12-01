@@ -227,13 +227,17 @@ public sealed class McpService
         JsonObject rootObj;
         if (File.Exists(targetPath))
         {
-            try
-            {
-                rootObj = JsonNode.Parse(await File.ReadAllTextAsync(targetPath)) as JsonObject ?? new JsonObject();
-            }
-            catch
+            var raw = await File.ReadAllTextAsync(targetPath);
+            if (string.IsNullOrWhiteSpace(raw))
             {
                 rootObj = new JsonObject();
+            }
+            else
+            {
+                var docOpts = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+                rootObj = JsonNode.Parse(raw, null, docOpts) as JsonObject
+                    ?? throw new InvalidDataException($"Existing MCP config '{targetPath}' is not a JSON object; aborting to avoid overwriting your other MCP servers.");
+                File.Copy(targetPath, targetPath + ".bak", overwrite: true);
             }
         }
         else
@@ -260,20 +264,9 @@ public sealed class McpService
 
         SaveConfig(config);
 
-        var args = new StringBuilder($"\"{script}\"");
-        if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
-            args.Append($" --project \"{config.TargetProjectDir}\"");
-        if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
-            args.Append($" --game-dir \"{config.NmsGameDir}\"");
-        if (config.ReadOnly)
-            args.Append(" --read-only");
-        if (config.AllowLiveIpc)
-            args.Append(" --allow-live-ipc");
-
         var psi = new ProcessStartInfo
         {
             FileName = GetPythonExecutable(),
-            Arguments = args.ToString(),
             WorkingDirectory = _cli.RepoRoot,
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -283,6 +276,21 @@ public sealed class McpService
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+        psi.ArgumentList.Add(script);
+        if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
+        {
+            psi.ArgumentList.Add("--project");
+            psi.ArgumentList.Add(config.TargetProjectDir);
+        }
+        if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
+        {
+            psi.ArgumentList.Add("--game-dir");
+            psi.ArgumentList.Add(config.NmsGameDir);
+        }
+        if (config.ReadOnly)
+            psi.ArgumentList.Add("--read-only");
+        if (config.AllowLiveIpc)
+            psi.ArgumentList.Add("--allow-live-ipc");
         psi.Environment["PYTHONPATH"] = _cli.RepoRoot;
 
         var sw = Stopwatch.StartNew();

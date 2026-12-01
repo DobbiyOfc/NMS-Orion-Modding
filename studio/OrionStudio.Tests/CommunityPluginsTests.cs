@@ -55,10 +55,10 @@ public sealed class CommunityPluginsTests
             await pyBackend.ScaffoldProjectAsync(pyDir, "MyPyMod", "Dev");
             Assert.Equal(ProjectBackendResolver.NmsPy, ProjectBackendResolver.ResolveBackendId(null, pyDir));
 
-            // 4. Default Orion Luau
+            // 4. Default Orion Hybrid
             var luauDir = Path.Combine(tmp, "luau_proj");
             Directory.CreateDirectory(luauDir);
-            Assert.Equal(ProjectBackendResolver.OrionLuau, ProjectBackendResolver.ResolveBackendId(null, luauDir));
+            Assert.Equal(ProjectBackendResolver.HybridMod, ProjectBackendResolver.ResolveBackendId(null, luauDir));
         }
         finally
         {
@@ -82,7 +82,8 @@ public sealed class CommunityPluginsTests
             Assert.True(ok);
             Assert.True(installer.IsPluginInstalled(ProjectBackendResolver.AmumssLua));
             Assert.True(File.Exists(Path.Combine(fakeAmumss, "orion_amumss_runner.bat")));
-            Assert.True(SemanticAnchorPatcher.HasOrionBridge(Path.Combine(fakeAmumss, "BUILDMOD.bat")));
+            // User's linked BUILDMOD.bat must never be mutated in-place
+            Assert.False(SemanticAnchorPatcher.HasOrionBridge(Path.Combine(fakeAmumss, "BUILDMOD.bat")));
 
             var api = await new AmumssLuaBackend(installer).ExtractApiCatalogAsync();
             Assert.Contains(api, a => a.Signature == "NMS_MOD_DEFINITION_CONTAINER");

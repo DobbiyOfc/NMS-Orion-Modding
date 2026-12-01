@@ -72,7 +72,6 @@ public sealed class ModGuardService
             foreach (var dir in Directory.GetDirectories(modsRoot).OrderBy(d => d))
             {
                 var name = Path.GetFileName(dir);
-                if (name.Equals("OrionMods", StringComparison.OrdinalIgnoreCase)) continue;
                 var isDisabledPrefix = name.StartsWith("_DISABLED_", StringComparison.OrdinalIgnoreCase);
                 var cleanName = isDisabledPrefix ? name["_DISABLED_".Length..] : name;
                 bool enabled = !isDisabledPrefix;
@@ -122,30 +121,6 @@ public sealed class ModGuardService
                         FullPath = file,
                         BadgeColorHex = "#38BDF8",
                         LocationHint = "GAMEDATA\\MODS",
-                        IsEnabled = enabled
-                    });
-                }
-            }
-
-            // 2. GAMEDATA\MODS\OrionMods\*.orionmod
-            var orionModsDir = Path.Combine(modsRoot, "OrionMods");
-            if (Directory.Exists(orionModsDir))
-            {
-                foreach (var file in Directory.GetFiles(orionModsDir).OrderBy(f => f))
-                {
-                    var name = Path.GetFileName(file);
-                    var lower = name.ToLowerInvariant();
-                    if (!lower.EndsWith(".orionmod") && !lower.EndsWith(".orionmod.disabled")) continue;
-                    bool enabled = lower.EndsWith(".orionmod");
-                    var cleanName = enabled ? name : name[..^".disabled".Length];
-                    result.Add(new UniversalModEntry
-                    {
-                        Id = $"orionmods:{cleanName}",
-                        Name = cleanName,
-                        Backend = "Orion Luau",
-                        FullPath = file,
-                        BadgeColorHex = "#38BDF8",
-                        LocationHint = "GAMEDATA\\MODS\\OrionMods",
                         IsEnabled = enabled
                     });
                 }
@@ -260,11 +235,34 @@ public sealed class ModGuardService
         {
             var names = string.Join(", ", kv.Value.Select(m => m.Name));
             foreach (var m in kv.Value) m.ConflictCount++;
+
+            string detail = $"Modified by multiple enabled mods: {names}. Disable one or merge.";
+            if (kv.Key.EndsWith(".EXML", StringComparison.OrdinalIgnoreCase))
+            {
+                var propSets = kv.Value
+                    .Select(m => ExtractExmlPropertyNames(Path.Combine(m.FullPath, kv.Key)))
+                    .ToList();
+                var overlappingProps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < propSets.Count; i++)
+                {
+                    for (int j = i + 1; j < propSets.Count; j++)
+                    {
+                        foreach (var p in propSets[i])
+                            if (propSets[j].Contains(p)) overlappingProps.Add(p);
+                    }
+                }
+                if (overlappingProps.Count > 0)
+                {
+                    var sample = string.Join(", ", overlappingProps.Take(8));
+                    detail = $"Overlapping EXML properties ({overlappingProps.Count}): {sample}. Mods: {names} (NMS loads in reverse alphabetical order).";
+                }
+            }
+
             issues.Add(new ModAuditIssue(
                 "WARN",
                 "CONFLICT",
                 $"File collision: {kv.Key}",
-                $"Modified by multiple enabled mods: {names}. Disable one or merge.",
+                detail,
                 "#FBBF24"));
         }
 
@@ -348,7 +346,6 @@ public sealed class ModGuardService
         if (!string.IsNullOrWhiteSpace(nmsGameDir))
         {
             candidateLogs.Add(Path.Combine(nmsGameDir, "Binaries", "OrionData", "orion_luau.log"));
-            candidateLogs.Add(Path.Combine(nmsGameDir, "Binaries", "OrionMods", "orion_luau.log"));
         }
 
         foreach (var orionLog in candidateLogs.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -516,6 +513,24 @@ public sealed class ModGuardService
             if (changed) doc.Save(path);
         }
         catch { }
+    }
+
+    private static HashSet<string> ExtractExmlPropertyNames(string exmlPath)
+    {
+        var props = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!File.Exists(exmlPath)) return props;
+            var doc = System.Xml.Linq.XDocument.Load(exmlPath);
+            foreach (var el in doc.Descendants("Property"))
+            {
+                var nameAttr = el.Attribute("name")?.Value;
+                if (!string.IsNullOrWhiteSpace(nameAttr))
+                    props.Add(nameAttr);
+            }
+        }
+        catch { /* ignore malformed EXML */ }
+        return props;
     }
 
     private static string NormalizeGameRoot(string nmsGameDir)

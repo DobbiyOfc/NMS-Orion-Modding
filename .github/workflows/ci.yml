@@ -11,19 +11,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Python dependencies
+      - name: Install Python dependencies & Ninja
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install --upgrade pip
-          .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt ninja
 
       - name: Setup MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
@@ -41,6 +39,12 @@ jobs:
           .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
           .\.venv\Scripts\python.exe toolchain\scripts\package_release.py
 
+      - name: Upload Release Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrionCore-win64
+          path: dist/OrionCore-v*-win64.*
+
   studio:
     runs-on: windows-latest
     steps:
@@ -53,3 +57,7 @@ jobs:
 
       - name: Run Orion Studio Unit Tests
         run: dotnet test studio/OrionStudio.sln -c Release
+
+      - name: Publish Orion Studio (win-x64)
+        run: |
+          dotnet publish studio/OrionStudio.UI/OrionStudio.UI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o studio/dist

@@ -11,18 +11,18 @@
   - Examples: `"building.free_build"`, `"camera.fov"`, `"combat.peaceful_sentinels"`, `"inventory.allow_sorting"`, `"multitool.instant_scan"`, `"player.heal"`, `"player.super_jetpack"`, `"ship.boost_mode"`.
 - `orion.domains.list() -> { string }`
 
-## `orion.events` & `orion.services`
-- `orion.events.onFrame(callback: (dt: number) -> ())`
-- `orion.events.on(eventName: string, callback: (payload: any) -> ())`
+## `orion.scheduler`, `orion.events` & `orion.services`
+- `orion.scheduler.onFrame(callback: (dt: number, tick: number) -> ()) -> number`
+- `orion.events.on(eventName: string, callback: (payload: any) -> ()) -> number`
 - `orion.events.emit(eventName: string, payload?: any)`
-- `orion.services.register(serviceName: string, handler: (...any) -> ...any)`
-- `orion.services.call(serviceName: string, ...any) -> ...any`
+- `orion.services.register(serviceName: string, handler: (req: { [string]: any }) -> { [string]: any })`
+- `orion.services.call(serviceName: string, req: { [string]: any }) -> { [string]: any }?`
 
 ## `orion.storage`, `orion.assets` & `orion.runtime`
 - `orion.storage.load(key: string, defaultValue?: table) -> table`
 - `orion.storage.save(key: string, value: table) -> boolean`
 - *(See [Orion Mod Saves Guide](../SDK/orion-mod-saves.md) for full examples and Save Editor usage.)*
-- `orion.assets.read(relPath: string) -> string`
+- `orion.assets.readBytes(relPath: string) -> string?`
 - `orion.runtime.log(level: string, message: string)`
 
 ### Example
@@ -33,7 +33,7 @@ local orion = require("@orion/v1")
 orion.domains.recipe("multitool.instant_scan", true)
 orion.globals.set("GcPlayerGlobals", "GroundRunSpeed", 14.0)
 
-orion.events.on("STORM_STARTED", function(payload)
-    orion.hud.toast("Storm started!")
+orion.events.on("STORM_STARTED", function(_payload)
+    orion.notifications.show("Weather Alert", "Storm started!", 4.0, "warning")
 end)
 ```

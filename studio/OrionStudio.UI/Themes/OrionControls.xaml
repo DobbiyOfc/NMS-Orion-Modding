@@ -140,13 +140,17 @@
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="2" Padding="{TemplateBinding Padding}">
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#464C5C" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#1B1E25" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -162,6 +166,31 @@
         <Setter Property="BorderBrush" Value="#3B82F6" />
         <Setter Property="Foreground" Value="#FFFFFF" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#3B82F6" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#60A5FA" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#1D4ED8" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="OrionToolButton" TargetType="Button">
@@ -181,14 +210,42 @@
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="2" Padding="{TemplateBinding Padding}">
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Surface}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.BorderStrong}" />
+                            <Setter TargetName="Bd" Property="Background" Value="#1D222D" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#2D3342" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#161922" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="OrionWindowButton" TargetType="Button">
+        <Setter Property="Width" Value="42" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="#94A3B8" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#1E232E" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -197,14 +254,104 @@
         </Setter>
     </Style>
 
-    <Style x:Key="OrionInput" TargetType="TextBox">
-        <Setter Property="Background" Value="#121418" />
-        <Setter Property="Foreground" Value="{StaticResource Brush.TextMain}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Brush.BorderStrong}" />
+    <Style x:Key="OrionWindowCloseButton" TargetType="Button" BasedOn="{StaticResource OrionWindowButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#C42B1C" />
+                            <Setter Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Sleek Toggle Switch for Settings -->
+    <Style x:Key="OrionToggleSwitch" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Track" Width="38" Height="20" CornerRadius="10"
+                            Background="#242936" BorderBrush="#33394A" BorderThickness="1" Padding="2">
+                        <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#94A3B8" HorizontalAlignment="Left" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Track" Property="BorderBrush" Value="#4B556B" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Track" Property="Background" Value="#1D4ED8" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="#3B82F6" />
+                            <Setter TargetName="Thumb" Property="Fill" Value="#FFFFFF" />
+                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="OrionCard" TargetType="Border">
+        <Setter Property="Background" Value="#151820" />
+        <Setter Property="BorderBrush" Value="#242936" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="6,4" />
-        <Setter Property="CaretBrush" Value="#FFFFFF" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="18" />
+    </Style>
+
+    <Style x:Key="OrionKeycap" TargetType="Border">
+        <Setter Property="Background" Value="#1C202B" />
+        <Setter Property="BorderBrush" Value="#2E3545" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,2" />
+    </Style>
+
+    <Style x:Key="OrionInput" TargetType="TextBox">
+        <Setter Property="Background" Value="#111319" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextMain}" />
+        <Setter Property="BorderBrush" Value="#2A303E" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="9,6" />
+        <Setter Property="CaretBrush" Value="#38BDF8" />
         <Setter Property="FontSize" Value="12" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#3B4356" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#38BDF8" />
+                            <Setter TargetName="Bd" Property="Background" Value="#13161F" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Custom Dark TabControl & TabItem (distinct Orion dark tab bar!) -->
@@ -309,8 +456,8 @@
     <!-- Custom Colored Orion Dropdown Menus -->
     <Style x:Key="OrionDropdownSeparator" TargetType="Separator">
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="8,4" />
-        <Setter Property="Background" Value="#252934" />
+        <Setter Property="Margin" Value="10,5" />
+        <Setter Property="Background" Value="#232834" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Separator">
@@ -320,32 +467,57 @@
         </Setter>
     </Style>
 
+    <Style x:Key="OrionDropdownSectionHeader" TargetType="MenuItem">
+        <Setter Property="IsEnabled" Value="False" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <TextBlock Text="{TemplateBinding Header}"
+                               FontSize="10" FontWeight="Bold"
+                               Foreground="#64748B"
+                               Margin="12,6,12,2" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="OrionDropdownItem" TargetType="MenuItem">
         <Setter Property="Foreground" Value="#D8DCE6" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="#38BDF8" />
-        <Setter Property="Padding" Value="10,7,14,7" />
+        <Setter Property="Padding" Value="10,7,10,7" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3" Margin="4,1" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Margin="5,1" Padding="{TemplateBinding Padding}">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="14" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Ellipse x:Name="AccentDot" Grid.Column="0" Width="6" Height="6" Fill="{TemplateBinding BorderBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Opacity="0.85" />
-                            <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" Margin="4,0,16,0" />
-                            <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="#6B7280" FontFamily="{StaticResource Font.Code}" FontSize="10.5" VerticalAlignment="Center" />
+                            <Ellipse x:Name="AccentDot" Grid.Column="0" Width="6" Height="6" Fill="{TemplateBinding BorderBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Opacity="0.8" />
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" Margin="4,0,18,0" />
+                            <Border x:Name="ShortcutBadge" Grid.Column="2" Background="#1C202B" BorderBrush="#2A303E" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding InputGestureText}" Foreground="#94A3B8" FontFamily="{StaticResource Font.Code}" FontSize="10" VerticalAlignment="Center" />
+                            </Border>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="InputGestureText" Value="">
+                            <Setter TargetName="ShortcutBadge" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="InputGestureText" Value="{x:Null}">
+                            <Setter TargetName="ShortcutBadge" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#212633" />
+                            <Setter TargetName="Bd" Property="Background" Value="#1E2433" />
                             <Setter TargetName="AccentDot" Property="Opacity" Value="1" />
+                            <Setter TargetName="ShortcutBadge" Property="Background" Value="#252C3D" />
+                            <Setter TargetName="ShortcutBadge" Property="BorderBrush" Value="#3B455E" />
                             <Setter Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -359,18 +531,21 @@
     </Style>
 
     <Style x:Key="OrionDropdownMenu" TargetType="ContextMenu">
-        <Setter Property="Background" Value="#14171F" />
-        <Setter Property="BorderBrush" Value="#2A303D" />
+        <Setter Property="Background" Value="#13161E" />
+        <Setter Property="BorderBrush" Value="#2A303E" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="HasDropShadow" Value="True" />
-        <Setter Property="MinWidth" Value="235" />
+        <Setter Property="MinWidth" Value="260" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
                     <Border Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="4" Padding="2,5">
+                            CornerRadius="8" Padding="3,6">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="5" Opacity="0.6" Color="#000000" />
+                        </Border.Effect>
                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                     </Border>
                 </ControlTemplate>

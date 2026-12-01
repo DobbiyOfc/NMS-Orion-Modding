@@ -19,5 +19,6 @@ Demonstrates reading embedded data-delta assets from a `.orionmod` package and r
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionLiveDeltaShowcase
-orion.bat install sdk\projects\OrionLiveDeltaShowcase
+orion.bat build sdk\projects\OrionLiveDeltaShowcase --out orionlivedeltashowcase.orionmod
+orion.bat install orionlivedeltashowcase.orionmod
 ```

@@ -334,10 +334,8 @@ struct Detour14 {
             VirtualProtect(target, 14, old_prot, &old_prot);
             FlushInstructionCache(GetCurrentProcess(), target, 14);
         }
-        if (trampoline) {
-            VirtualFree(trampoline, 0, MEM_RELEASE);
-            trampoline = nullptr;
-        }
+        // Retire trampoline instead of immediate VirtualFree while render threads may still be inside it.
+        trampoline = nullptr;
         target = nullptr;
         active = false;
     }
@@ -582,12 +580,24 @@ public:
 
             VkPipeline new_pipe = nullptr;
             if (fn_gp(tp.device, nullptr, 1, &pci, nullptr, &new_pipe) == 0 && new_pipe) {
+                VkPipeline replaced_pipe = nullptr;
                 {
                     std::unique_lock<std::shared_mutex> slk(swap_mtx_);
+                    auto prev_it = live_swaps_.find(tp.orig_pipeline);
+                    if (prev_it != live_swaps_.end()) {
+                        replaced_pipe = prev_it->second;
+                    }
                     live_swaps_[tp.orig_pipeline] = new_pipe;
+                }
+                if (replaced_pipe) {
+                    auto fn_dp = real_destroy_pipe_.load(std::memory_order_acquire);
+                    if (fn_dp) fn_dp(tp.device, replaced_pipe, nullptr);
                 }
                 has_live_swaps_.store(true, std::memory_order_release);
                 ++swapped;
+            } else {
+                auto fn_dsm = real_destroy_shader_.load(std::memory_order_acquire);
+                if (fn_dsm) fn_dsm(tp.device, new_mod, nullptr);
             }
         }
         return swapped;

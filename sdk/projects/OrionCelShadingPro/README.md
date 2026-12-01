@@ -23,5 +23,6 @@ Real-time Vulkan SPIR-V post-processing cel-shading mod with multiple presets (q
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionCelShadingPro
-orion.bat install sdk\projects\OrionCelShadingPro
+orion.bat build sdk\projects\OrionCelShadingPro --out orioncelshadingpro.orionmod
+orion.bat install orioncelshadingpro.orionmod
 ```

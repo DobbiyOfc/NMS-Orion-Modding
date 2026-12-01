@@ -9,6 +9,9 @@ namespace OrionStudio.Core.Plugins;
 public static class ProjectBackendResolver
 {
     public const string OrionLuau = "orion-luau";
+    public const string NmsPatch = "nms-patch";
+    public const string NmsAsset = "nms-asset";
+    public const string HybridMod = "orion-hybrid";
     public const string AmumssLua = "amumss-lua";
     public const string NmsPy = "nms-py";
 
@@ -20,7 +23,7 @@ public static class ProjectBackendResolver
 
         var dir = rootDir ?? project?.RootDirectory ?? string.Empty;
         if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
-            return OrionLuau;
+            return HybridMod;
 
         if (Directory.EnumerateFiles(dir, "*.lua", SearchOption.AllDirectories)
             .Any(f => File.ReadAllText(f).Contains("NMS_MOD_DEFINITION_CONTAINER", StringComparison.Ordinal)))
@@ -37,7 +40,7 @@ public static class ProjectBackendResolver
             }))
             return NmsPy;
 
-        return OrionLuau;
+        return HybridMod;
     }
 
     public static IModBackendPlugin? CreateBackend(string backendId, CommunityPluginInstallerService installer)
@@ -204,19 +207,48 @@ public sealed class AmumssLuaBackend(CommunityPluginInstallerService installer) 
 
     public async Task<CliExecutionResult> InstallAsync(OrionProject project, string nmsGameDir, Action<LogSeverity, string>? log, CancellationToken ct = default)
     {
+        var buildStartedUtc = DateTime.UtcNow.AddSeconds(-2);
         var res = await BuildAsync(project, log, ct);
         if (res.ExitCode != 0) return res;
         var amumssDir = ResolveAmumssRoot(installer.ResolveInstallDir(Id));
         var createdPaks = Path.Combine(amumssDir, "CreatedModPAKs");
         var modsDir = Path.Combine(nmsGameDir, "GAMEDATA", "MODS");
         Directory.CreateDirectory(modsDir);
+        int copiedCount = 0;
         if (Directory.Exists(createdPaks))
         {
+            // Only deploy outputs produced during this build or matching the current project name
+            foreach (var dir in Directory.GetDirectories(createdPaks))
+            {
+                var dirName = Path.GetFileName(dir);
+                bool matchesProject = dirName.Contains(project.Name, StringComparison.OrdinalIgnoreCase);
+                bool recentlyBuilt = Directory.GetLastWriteTimeUtc(dir) >= buildStartedUtc;
+                if (!matchesProject && !recentlyBuilt) continue;
+                var dstDir = Path.Combine(modsDir, dirName);
+                CopyDirectoryRecursive(dir, dstDir);
+                copiedCount++;
+            }
             foreach (var pak in Directory.GetFiles(createdPaks, "*.pak"))
-                File.Copy(pak, Path.Combine(modsDir, Path.GetFileName(pak)), overwrite: true);
+            {
+                var pakName = Path.GetFileName(pak);
+                bool matchesProject = pakName.Contains(project.Name, StringComparison.OrdinalIgnoreCase);
+                bool recentlyBuilt = File.GetLastWriteTimeUtc(pak) >= buildStartedUtc;
+                if (!matchesProject && !recentlyBuilt) continue;
+                File.Copy(pak, Path.Combine(modsDir, pakName), overwrite: true);
+                copiedCount++;
+            }
         }
-        log?.Invoke(LogSeverity.Success, $"[AMUMSS] Installed .PAK to {modsDir}");
+        log?.Invoke(LogSeverity.Success, $"[AMUMSS] Installed {copiedCount} output(s) to {modsDir}");
         return res;
+    }
+
+    private static void CopyDirectoryRecursive(string srcDir, string dstDir)
+    {
+        Directory.CreateDirectory(dstDir);
+        foreach (var file in Directory.GetFiles(srcDir))
+            File.Copy(file, Path.Combine(dstDir, Path.GetFileName(file)), overwrite: true);
+        foreach (var sub in Directory.GetDirectories(srcDir))
+            CopyDirectoryRecursive(sub, Path.Combine(dstDir, Path.GetFileName(sub)));
     }
 
     public Task<CliExecutionResult> LaunchAsync(OrionProject project, string nmsGameDir, Action<LogSeverity, string>? log, CancellationToken ct = default)

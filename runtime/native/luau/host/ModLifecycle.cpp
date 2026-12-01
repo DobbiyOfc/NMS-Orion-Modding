@@ -1,6 +1,5 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
-#include "native/luau/OrionScreenBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>
@@ -126,6 +125,35 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
             ext_api.abi_version = orion::extensions::ORION_EXT_ABI_VERSION;
             ext_api.mod_id = inst->mod_id.c_str();
             ext_api.host_ctx = inst.get();
+            ext_api.log_fn = [](const char* level, const char* mod_id_str, const char* msg) {
+                if (!msg) return;
+                // Safe stderr fallback if host is unavailable; avoids null-pointer crash in extensions.
+                std::fprintf(stderr, "[OrionExt][%s][%s] %s\n",
+                             level ? level : "INFO",
+                             mod_id_str ? mod_id_str : "ext",
+                             msg);
+            };
+            ext_api.register_luau_fn = [](void* ctx, const char* fn_name, int (*cfunc)(lua_State*)) -> bool {
+                auto* m = static_cast<LuauModInstance*>(ctx);
+                if (!m || !m->L || !fn_name || !fn_name[0] || !cfunc) return false;
+                lua_State* L = m->L;
+                lua_getglobal(L, "orion");
+                if (!lua_istable(L, -1)) {
+                    lua_pop(L, 1);
+                    return false;
+                }
+                lua_getfield(L, -1, "ext");
+                if (!lua_istable(L, -1)) {
+                    lua_pop(L, 1);
+                    lua_newtable(L);
+                    lua_pushvalue(L, -1);
+                    lua_setfield(L, -3, "ext");
+                }
+                lua_pushcfunction(L, cfunc, fn_name);
+                lua_setfield(L, -2, fn_name);
+                lua_pop(L, 2);
+                return true;
+            };
             std::string ext_err;
             if (!ext_host_.LoadForMod(inst->mod_id, full_dll.string(), ext_api, ext_err)) {
                 api_->Log("WARN", inst->mod_id, "Native extension skipped: " + ext_err);

@@ -3,9 +3,9 @@
 This step-by-step guide walks you through creating, testing, packing, and installing a complete *No Man's Sky* mod called **`StormBonus`**.
 
 To make sure you can **see it working immediately in-game**, `StormBonus` includes:
-1. **An instant on-screen toast** (`orion.hud.toast`) when you load into the game.
+1. **An instant on-screen notification** (`orion.notifications.show`) when you load into the game.
 2. **A live hotkey (`F8`)** that displays your current planet, biome, temperature, and stats on screen, and toggles **Instant Scan** (`orion.domains.recipe`).
-3. **Automatic storm rewards**: whenever a storm starts (`STORM_STARTED`), you get **+25 Nanites**, an on-screen toast, and persistent stat tracking via `orion.storage`.
+3. **Automatic storm rewards**: whenever a storm starts (`STORM_STARTED`), you get **+25 Nanites**, an on-screen notification, and persistent stat tracking via `orion.storage`.
 
 You can follow **Path A (VS Code + Terminal, no Studio required)** or **Path B (Orion Studio)**.
 
@@ -15,11 +15,11 @@ You can follow **Path A (VS Code + Terminal, no Studio required)** or **Path B (
 
 ### Path A — Terminal (SDK Only)
 ```powershell
-.\orion.bat new StormBonus --out sdk\projects\StormBonus
+.\orion.bat new StormBonus --dir sdk\projects\StormBonus
 ```
 
 ### Path B — Orion Studio
-1. Launch `OrionStudio.exe` (`studio\OrionStudio.exe`).
+1. Launch `OrionStudio.exe` (`studio\dist\OrionStudio.exe`).
 2. Click **New Mod Project** on the Welcome screen, name it `StormBonus`, and choose `sdk\projects\StormBonus`.
 
 ![New Mod Project Dialog](../images/studio/wpf_09_new_project_dialog.png)
@@ -90,7 +90,7 @@ function Mod.onBoot()
         if p.valid then
             announcedInWorld = true
             local place = biome.valid and biome.biomeName or "Deep Space"
-            orion.hud.toast("StormBonus Active | " .. place .. " | Press F8 for Status", 5.0)
+            orion.notifications.show("StormBonus Active", place .. " | Press F8 for Status", 5.0, "info")
         end
     end)
 
@@ -108,16 +108,18 @@ function Mod.onBoot()
         local biomeName = biome.valid and biome.biomeName or "Space"
         local units = p.valid and tostring(p.units) or "0"
 
-        orion.hud.toast(
+        orion.notifications.show(
+            "StormBonus",
             string.format(
-                "StormBonus | %s (%s) | Storms: %d | Instant Scan: %s | Units: %s",
+                "%s (%s) | Storms: %d | Instant Scan: %s | Units: %s",
                 biomeName,
                 temp,
                 saveData.stormsSurvived or 0,
                 scanLabel,
                 units
             ),
-            4.5
+            4.5,
+            "info"
         )
     end)
 
@@ -134,9 +136,11 @@ function Mod.onBoot()
         orion.storage.save("storm_stats", saveData)
 
         local temp = tonumber(ev.temp_c) or 0
-        orion.hud.toast(
+        orion.notifications.show(
+            "StormBonus",
             string.format("Storm #%d (%.1fC) -> +25 Nanites!", saveData.stormsSurvived, temp),
-            4.0
+            4.0,
+            "success"
         )
         orion.runtime.log("INFO", "[StormBonus] Awarded +25 Nanites on storm #" .. tostring(saveData.stormsSurvived))
     end)
@@ -164,8 +168,8 @@ return Mod
 # 1. Typecheck (--!strict) and validate orion_mod.json
 .\orion.bat check sdk\projects\StormBonus
 
-# 2. Pack into a distributable .orionmod archive
-.\orion.bat pack sdk\projects\StormBonus storm_bonus.orionmod
+# 2. Build into a distributable .orionmod archive
+.\orion.bat build sdk\projects\StormBonus --out storm_bonus.orionmod
 
 # 3. Ensure OrionCore.dll + winmm.dll are installed in NMS\Binaries\
 .\orion.bat install-runtime
@@ -177,18 +181,18 @@ return Mod
 ### Path B — Orion Studio
 1. Open `sdk\projects\StormBonus\src\main.luau` in the **Code** tab.
 2. Click **Build → Check** to verify `--!strict` types.
-3. Click **Build → Pack & Deploy** to compile and install directly into `NMS\BINARIES\OrionMods\`.
+3. Click **Build → Pack & Deploy** to compile and install directly into `NMS\GAMEDATA\MODS\`.
 
 ---
 
 ## Step 5: See It Working In-Game
 
 1. Launch *No Man's Sky* (via Steam or **Launch Game** in Orion Studio) and load any save.
-2. **Right after loading in**, you will see an on-screen toast:
+2. **Right after loading in**, you will see an on-screen notification:
    `StormBonus Active | <Biome> | Press F8 for Status`
 3. **Press `F8`** at any time to see your live biome, temperature, storm count, and Units on screen, and to toggle **Instant Scan** on your Multi-Tool.
-4. When a storm hits, you will automatically receive **+25 Nanites** and another on-screen toast.
-5. You can also inspect runtime logs in `NMS\BINARIES\OrionCore.log` or the Studio **Live Telemetry** panel.
+4. When a storm hits, you will automatically receive **+25 Nanites** and another on-screen notification.
+5. You can also inspect runtime logs in `orion_luau.log` (inside `runtime\mods_data\` or `GAMEDATA\MODS\`) or the Studio **Live Telemetry** panel.
 
 ---
 

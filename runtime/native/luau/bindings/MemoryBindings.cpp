@@ -1,6 +1,5 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
-#include "native/luau/OrionScreenBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>

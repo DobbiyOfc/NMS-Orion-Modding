@@ -189,7 +189,7 @@ private:
                 continue;
             }
 
-            double watchdog_ms = (target_class == TaskClass::Interval) ? 3000.0 : 1500.0;
+            double watchdog_ms = (target_class == TaskClass::Interval) ? 500.0 : 150.0;
             double task_deadline = cur + (watchdog_ms / 1000.0);
 
             double t0 = NowSeconds();
@@ -202,7 +202,7 @@ private:
 
             if (!ok) {
                 st.budget_overruns++;
-                if (st.budget_overruns >= 50) {
+                if (st.budget_overruns >= 10) {
                     st.suspended = true;
                 }
             }

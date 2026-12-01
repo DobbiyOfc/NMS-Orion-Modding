@@ -21,5 +21,6 @@ Reference showcase mod demonstrating Player, Environment, Universe, UI Observer,
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionReferenceMod
-orion.bat install sdk\projects\OrionReferenceMod
+orion.bat build sdk\projects\OrionReferenceMod --out orionreferencemod.orionmod
+orion.bat install orionreferencemod.orionmod
 ```

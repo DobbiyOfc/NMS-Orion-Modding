@@ -1,5 +1,10 @@
 # Expanded Gameplay, 3D World, Input & Rendering APIs (Phases 1–4)
 
+> [!WARNING]
+> **Implementation Status Notice:**
+> - **Live in `NMS.exe`:** `orion.shaders.*` (uniform bank), `orion.input.*` (Win32 keyboard/mouse + XInput gamepad), and `orion.notifications.show` (audio SFX + state).
+> - **Experimental / In-Memory Simulation (Not Yet Wired to `NMS.exe`):** `orion.camera`, `orion.transform`, `orion.inventory`, `orion.ship`, `orion.multitool`, `orion.save`, `orion.missions`, `orion.entities`, `orion.physics`, `orion.base`, and `orion.environment` write/teleport methods are backed by `OrionExpandedRuntime` (an in-memory simulator for offline/headless testing). In live production `NMS.exe`, these methods return `false` / empty results unless `ORION_ENABLE_EXPANDED_SIM=1` is explicitly set.
+
 All expanded APIs are retrocompatibly exposed under `require("@orion/v1")` and guarded by granular capabilities in `orion.capabilities.has(...)`.
 
 ## Phase 1 — Shaders Uniforms, Extended Input, Camera, Transform & Notifications

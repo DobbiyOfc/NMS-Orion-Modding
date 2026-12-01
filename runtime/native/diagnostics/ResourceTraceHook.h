@@ -103,11 +103,28 @@ private:
                (wcsstr(buf, L"ORIONCELSHADING") != nullptr);
     }
 
+    static std::string ResolveTraceLogPath() noexcept {
+        char env_buf[MAX_PATH]{};
+        DWORD n = GetEnvironmentVariableA("ORION_ROOT", env_buf, MAX_PATH);
+        std::string base;
+        if (n > 0 && n < MAX_PATH) {
+            base = std::string(env_buf) + "\\live_telemetry";
+        } else {
+            char exe_buf[MAX_PATH]{};
+            DWORD m = GetModuleFileNameA(nullptr, exe_buf, MAX_PATH);
+            std::string exe_dir = (m > 0 && m < MAX_PATH) ? std::string(exe_buf) : ".";
+            auto sep = exe_dir.find_last_of("\\/");
+            base = (sep != std::string::npos ? exe_dir.substr(0, sep) : ".") + "\\live_telemetry";
+        }
+        CreateDirectoryA(base.c_str(), nullptr);
+        return base + "\\orion_resource_trace.log";
+    }
+
     static void LogLine(const char* line) noexcept {
         auto& self = Instance();
         std::lock_guard<std::mutex> lk(self.mtx_);
-        // Use raw Win32 CreateFileA? Wait: we only hooked CreateFileW on NMS.exe, NOT inside OrionCore.dll!
-        FILE* f = std::fopen("D:\\NMS Modding\\live_telemetry\\orion_resource_trace.log", "a");
+        static const std::string log_path = ResolveTraceLogPath();
+        FILE* f = std::fopen(log_path.c_str(), "a");
         if (f) {
             std::fputs(line, f);
             std::fclose(f);

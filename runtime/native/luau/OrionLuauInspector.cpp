@@ -277,10 +277,26 @@ std::string OrionLuauHost::ExecuteInspectorCommand(const std::string& cmd_line) 
     }
     if (verb == "status") {
         auto ov = api_->GetVulkanOverlayStats();
-        return "{\"ok\":true,\"command\":\"status\",\"loaded_mods\":" + std::to_string(mods_.size()) +
-               ",\"overlay_visible\":" + std::string(inspector_overlay_visible_ ? "true" : "false") +
-               ",\"fps\":" + std::to_string(ov.fps) +
-               ",\"events_buffered\":" + std::to_string(event_history_.size()) + "}";
+        double total_frame_ms = 0.0;
+        size_t total_alloc_bytes = 0;
+        for (const auto& [id, m] : mods_) {
+            if (const auto* st = scheduler_.GetStats(id)) {
+                total_frame_ms += st->last_frame_ms;
+            }
+            total_alloc_bytes += m->allocated_bytes;
+        }
+        double allocated_mb = static_cast<double>(total_alloc_bytes) / (1024.0 * 1024.0);
+        auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        std::ostringstream oss;
+        oss << "{\"ok\":true,\"command\":\"status\",\"loaded_mods\":" << mods_.size()
+            << ",\"overlay_visible\":" << (inspector_overlay_visible_ ? "true" : "false")
+            << ",\"fps\":" << ov.fps
+            << ",\"lastFrameMs\":" << total_frame_ms
+            << ",\"allocatedMb\":" << allocated_mb
+            << ",\"events_buffered\":" << event_history_.size()
+            << ",\"timestampMs\":" << now_ms << "}";
+        return oss.str();
     }
     return "{\"ok\":false,\"error\":\"Unknown command: " + EscapeJsonStr(verb) + "\"}";
 }

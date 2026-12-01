@@ -221,6 +221,94 @@ public static partial class LuauEditorEnhancer
 
     private static Dictionary<string, List<OrionCompletionItem>> BuildDefaultApi() => new(StringComparer.OrdinalIgnoreCase)
     {
+        ["nms"] =
+        [
+            new("GetService", "(serviceName: string) -> Service", "Retrieve an @orion/v2 NMS service (Exosuit, Starship, Exocraft, World, Environment, HudService, ...)"),
+            new("ListServices", "() -> { string }", "List all available @orion/v2 services"),
+            new("BindToClose", "(fn: () -> ()) -> ()", "Register cleanup callback invoked on mod unload"),
+            new("Shutdown", "() -> ()", "Restore all modified NMS globals and run close hooks"),
+            new("Player", "PlayerService", "Traveler telemetry, teleport, Multi-Tool & currencies", CompletionKind.Namespace),
+            new("Exosuit", "ExosuitService", "Live GcPlayerGlobals: RunSpeed, WalkSpeed, Jetpack, Stamina & Combat", CompletionKind.Namespace),
+            new("Starship", "StarshipService", "Live GcSpaceshipGlobals: HoverMaxSpeed, PulseSpeed, Fuel & Summon", CompletionKind.Namespace),
+            new("Exocraft", "ExocraftService", "Live GcVehicleGlobals: Exocraft & Minotaur Mech tuning", CompletionKind.Namespace),
+            new("World", "WorldService", "Camera, GravityGun, Scanner, Raycast, Entities & Actors", CompletionKind.Namespace),
+            new("Environment", "EnvironmentService", "ClockTime, Storms, Fog, Exposure, Saturation & Signals", CompletionKind.Namespace),
+            new("RunService", "RunService", "Heartbeat, RenderStepped, Stepped & BindToRenderStep", CompletionKind.Namespace),
+            new("TweenService", "TweenService", "Smoothly interpolate Exosuit/Starship/Camera/Environment properties", CompletionKind.Namespace),
+            new("InputService", "InputService", "InputBegan, InputEnded, IsKeyDown, BindAction & Gamepad", CompletionKind.Namespace),
+            new("SoundService", "SoundService", "PlayAsset, Play3D, MuteVanillaMusic & Muffle", CompletionKind.Namespace),
+            new("HudService", "HudService", "Vulkan Overlay UI, @orion/screen, Toasts, Waypoints & NGUI", CompletionKind.Namespace),
+            new("SaveService", "SaveService", "Offline save metadata, active mission & persistent storage", CompletionKind.Namespace),
+            new("ShaderService", "ShaderService", "Vulkan SPIR-V uniforms & render target info", CompletionKind.Namespace),
+            new("BuildingService", "BuildingService", "Planet/Space base radius, complexity & parts", CompletionKind.Namespace),
+            new("InventoryService", "InventoryService", "AddItem, RemoveItem, HasItem & Recipes", CompletionKind.Namespace),
+            new("CollectionService", "CollectionService", "Tag and query mod objects/actors", CompletionKind.Namespace),
+            new("Debris", "DebrisService", "Auto-destroy items/connections after lifetime", CompletionKind.Namespace),
+            new("GameGlobals", "GameGlobalsService", "Dynamic proxy over all 34 NMS singletons (5,241+ fields)", CompletionKind.Namespace),
+            new("Vector3", "Vector3", "3D vector math (new, zero, one, Magnitude, Unit, Lerp)", CompletionKind.Namespace),
+            new("Color3", "Color3", "RGB/Hex colors (new, fromRGB, fromHex, Lerp, ToRGBA)", CompletionKind.Namespace),
+            new("TweenInfo", "TweenInfo", "Tween duration & easing configuration", CompletionKind.Namespace),
+            new("Enum", "Enum", "KeyCode, EasingStyle, EasingDirection, NotificationStyle", CompletionKind.Namespace),
+            new("task", "task", "task.spawn, task.delay, task.defer, task.cancel", CompletionKind.Namespace),
+        ],
+        ["Exosuit"] =
+        [
+            new("RunSpeed", "number", "Live GcPlayerGlobals.GroundRunSpeed", CompletionKind.Property),
+            new("WalkSpeed", "number", "Live GcPlayerGlobals.GroundWalkSpeed", CompletionKind.Property),
+            new("LowGRunSpeed", "number", "Live GcPlayerGlobals.GroundRunSpeedLowG", CompletionKind.Property),
+            new("SwimSpeed", "number", "Live GcPlayerGlobals.SurfaceSwimMaxSpeed", CompletionKind.Property),
+            new("JetpackMaxSpeed", "number", "Live GcPlayerGlobals.JetpackMaxSpeed", CompletionKind.Property),
+            new("JetpackForce", "number", "Live GcPlayerGlobals.JetpackForce", CompletionKind.Property),
+            new("JetpackUpForce", "number", "Live GcPlayerGlobals.JetpackUpForce", CompletionKind.Property),
+            new("JetpackFillRate", "number", "Live GcPlayerGlobals.JetpackFillRate", CompletionKind.Property),
+            new("StaminaRate", "number", "Live GcPlayerGlobals.StaminaRate (0 = infinite sprint)", CompletionKind.Property),
+            new("MeleeDamageScale", "number", "Live GcPlayerGlobals.MeleeDamageScale", CompletionKind.Property),
+            new("InteractRange", "number", "Live GcPlayerGlobals.InteractionButtonRange", CompletionKind.Property),
+            new("ShieldRechargeRate", "number", "Live GcPlayerGlobals.ShieldRechargeRate", CompletionKind.Property),
+            new("SetSpeedProfile", "(run, walk?, jetMax?, jetFill?) -> boolean", "Apply complete movement speed profile"),
+            new("EnableInfiniteSprint", "(enabled: boolean) -> ()", "Toggle infinite stamina sprint"),
+            new("EnableInfiniteJetpack", "(enabled: boolean) -> ()", "Toggle rapid mid-air jetpack recharge"),
+            new("GetPropertyChangedSignal", "(propName: string) -> OrionSignal", "Listen for changes on any Exosuit property"),
+            new("ResetAll", "() -> number", "Restore all modified Exosuit globals to vanilla"),
+        ],
+        ["HudService"] =
+        [
+            new("CreateScreen", "(name, options?) -> Screen", "Create an interactive Vulkan Overlay UI via @orion/screen (zero .MBIN)"),
+            new("SetOverlayVisible", "(visible: boolean) -> ()", "Show or hide immediate-mode Vulkan 2D overlay"),
+            new("BeginFrame", "() -> ()", "Begin immediate-mode Vulkan 2D HUD frame"),
+            new("DrawRect", "(x, y, w, h, color) -> ()", "Draw filled rectangle on Vulkan 2D overlay"),
+            new("DrawText", "(x, y, text, color?, scale?) -> ()", "Draw text on Vulkan 2D overlay"),
+            new("EndFrame", "() -> ()", "Present immediate-mode Vulkan 2D HUD frame"),
+            new("Notify", "(title, body, style?, duration?) -> ()", "Show Vulkan overlay toast notification"),
+            new("AddWaypoint", "(id, label, pos, color?) -> boolean", "Add 3D world-space waypoint marker"),
+            new("RemoveWaypoint", "(id: string) -> boolean", "Remove 3D waypoint marker"),
+            new("RegisterNguiLayer", "(name, mbinPath) -> boolean", "Register a native NGUI .MBIN layout layer"),
+        ],
+        ["RunService"] =
+        [
+            new("Heartbeat", "OrionSignal<dt, tick>", "Fires every frame after simulation", CompletionKind.NmsEvent),
+            new("RenderStepped", "OrionSignal<dt, tick>", "Fires every render frame", CompletionKind.NmsEvent),
+            new("Stepped", "OrionSignal<elapsed, dt>", "Fires every frame with elapsed time", CompletionKind.NmsEvent),
+            new("BindToRenderStep", "(name, priority, fn) -> ()", "Bind priority-sorted per-frame callback"),
+            new("UnbindFromRenderStep", "(name: string) -> ()", "Remove a bound render-step callback"),
+            new("IsInWorld", "() -> boolean", "True when traveler is loaded into the game world"),
+        ],
+        ["TweenService"] =
+        [
+            new("Create", "(target, tweenInfo, goals) -> Tween", "Create a smooth property interpolation tween"),
+        ],
+        ["Environment"] =
+        [
+            new("ClockTime", "number", "Time of day in hours (0..24)", CompletionKind.Property),
+            new("Exposure", "number", "Live GcGraphicsGlobals.HDRExposure", CompletionKind.Property),
+            new("Saturation", "number", "Live GcGraphicsGlobals.Saturation", CompletionKind.Property),
+            new("Contrast", "number", "Live GcGraphicsGlobals.Contrast", CompletionKind.Property),
+            new("StormChanged", "OrionSignal<boolean>", "Fires when a planetary storm starts or ends", CompletionKind.NmsEvent),
+            new("BiomeChanged", "OrionSignal<string>", "Fires when entering a new biome", CompletionKind.NmsEvent),
+            new("SetStorm", "(active: boolean, intensity?) -> boolean", "Trigger or clear planetary storms"),
+            new("ClearStorm", "() -> boolean", "Immediately clear active storm"),
+            new("FreezeTime", "(frozen: boolean) -> boolean", "Freeze or resume day/night cycle"),
+        ],
         ["orion"] =
         [
             new("audio", "namespace", "Audio playback, Wwise mute & low-pass muffle", CompletionKind.Namespace),
@@ -705,7 +793,7 @@ public static partial class LuauEditorEnhancer
             }
             else if (completionWindow is null && char.IsLetter(e.Text[0]))
             {
-                // Auto-trigger on 2+ typed word chars (Roblox Studio / VS Code behavior)
+                // Auto-trigger on 2+ typed word chars (modern IDE behavior)
                 int wordStart = FindWordStart(editor.Document, editor.CaretOffset);
                 string word = editor.Document.GetText(wordStart, editor.CaretOffset - wordStart);
                 if (word.Length == 2)

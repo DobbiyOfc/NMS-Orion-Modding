@@ -43,5 +43,5 @@ For mods with only `.MBIN`, `.DDS`, or `.SCENE.MBIN` files:
 > 3. Launch the game normally.
 
 **For Mod Manager Zip / `.orionmod`:**
-> 1. Install with your Mod Manager, or place `<mod_name>.orionmod` into `No Man's Sky\BINARIES\OrionMods\`.
+> 1. Install with your Mod Manager, or place `<mod_name>.orionmod` into `No Man's Sky\GAMEDATA\MODS\`.
 > 2. Make sure `winmm.dll` and `OrionCore.dll` are in `No Man's Sky\BINARIES\`.

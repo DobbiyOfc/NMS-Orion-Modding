@@ -43,7 +43,36 @@ public partial class MainWindow : Window
         {
             Dispatcher.Invoke(() => OpenModGuardWindow(reason));
         };
+        vm.Workspace.ModManifestEditorRequested += (_, _) =>
+        {
+            Dispatcher.Invoke(OpenModManifestEditorWindow);
+        };
+
+        Loaded += (_, _) =>
+        {
+            var settings = Application.Current is App app
+                ? app.Services.GetService(typeof(StudioSettingsService)) as StudioSettingsService
+                : null;
+            if (settings is not null && !settings.Current.OnboardingCompleted)
+                ShowSetupWizard(settings);
+        };
     }
+
+    private void ShowSetupWizard(StudioSettingsService? settings = null)
+    {
+        settings ??= Application.Current is App app
+            ? app.Services.GetService(typeof(StudioSettingsService)) as StudioSettingsService
+            : null;
+        if (settings is null) return;
+        SetupWizardOverlay.Initialize(_vm, settings, _cli);
+        SetupWizardOverlay.Visibility = Visibility.Visible;
+        SetupWizardOverlay.PlayEntranceAnimation();
+    }
+
+    private void OnOpenSetupWizardClick(object sender, RoutedEventArgs e) => ShowSetupWizard();
+
+    private sealed record PaletteCommandItem(string Title, string Category, Action Execute);
+    private List<PaletteCommandItem> _paletteCommands = [];
 
     private void OnWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -52,6 +81,134 @@ public partial class MainWindow : Window
             OpenModGuardWindow("Opened via F8");
             e.Handled = true;
         }
+        else if (e.Key == System.Windows.Input.Key.F5)
+        {
+            _vm.Workspace.SmartTestInGameCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.F6 && _vm.Workspace.IsOrionBackend)
+        {
+            _vm.Workspace.PackOrionModCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.K && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
+        {
+            OpenCommandPalette();
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Escape && CommandPaletteOverlay.Visibility == Visibility.Visible)
+        {
+            CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+        }
+    }
+
+    private void OnToolsHubClick(object sender, RoutedEventArgs e)
+    {
+        ToolsHubPopup.DataContext = DataContext;
+        ToolsHubPopup.IsOpen = !ToolsHubPopup.IsOpen;
+    }
+
+    private void OnCloseToolsHubClick(object sender, RoutedEventArgs e) => ToolsHubPopup.IsOpen = false;
+    private void OnOpenAnyAssetFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenAnyAssetMenuClick(sender, e); }
+    private void OnOpenAudioFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenAudioConverterClick(sender, e); }
+    private void OnOpenSaveFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenSaveEditorClick(sender, e); }
+    private void OnMergeModsFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnMergeModsMenuClick(sender, e); }
+
+    private void OnOpenCommandPaletteClick(object sender, RoutedEventArgs e) => OpenCommandPalette();
+
+    private void OpenCommandPalette()
+    {
+        _paletteCommands = BuildPaletteCommands();
+        CommandPaletteOverlay.Visibility = Visibility.Visible;
+        CommandPaletteInput.Text = string.Empty;
+        CommandPaletteList.ItemsSource = _paletteCommands;
+        if (CommandPaletteList.Items.Count > 0) CommandPaletteList.SelectedIndex = 0;
+        CommandPaletteInput.Focus();
+    }
+
+    private List<PaletteCommandItem> BuildPaletteCommands() =>
+    [
+        new("⚡ Test in Game / Deploy & Hot Reload (F5)", "Workflow", () => _vm.Workspace.SmartTestInGameCommand.Execute(null)),
+        new("✓ Validate Project (3-Layer Check)", "Workflow", () => _vm.Workspace.ValidateProjectCommand.Execute(null)),
+        new("🧪 Run Full Test Suite", "Workflow", () => _vm.Workspace.RunAdvancedTestsCommand.Execute(null)),
+        new("📦 Pack .orionmod (F6)", "Build", () => _vm.Workspace.PackOrionModCommand.Execute(null)),
+        new("💾 Save All Open Documents (Ctrl+S)", "Project", () => _vm.Workspace.SaveAllCommand.Execute(null)),
+        new("⚙ Edit Mod Manifest (orion_mod.json)", "Project", OpenModManifestEditorWindow),
+        new("📁 Toggle Project Explorer", "View", () => _vm.Workspace.ToggleProjectExplorerCommand.Execute(null)),
+        new("📦 Asset Browser (PCBANKS)", "Assets & 3D", () => _vm.Backstage.RequestAssetBrowserCommand.Execute(null)),
+        new("🧊 3D Importer / Converter", "Assets & 3D", () => _vm.Backstage.RequestConverterCommand.Execute(null)),
+        new("🎬 Animation Editor (3D Rig & Keyframes)", "Assets & 3D", () => _vm.Workspace.OpenAnimationEditorCommand.Execute(null)),
+        new("👁 Open 3D / DDS / NMS Previewer...", "Assets & 3D", () => OnOpenAnyAssetMenuClick(this, new RoutedEventArgs())),
+        new("🎵 Audio Player & WEM Converter", "Assets & 3D", () => OnOpenAudioConverterClick(this, new RoutedEventArgs())),
+        new("🔎 Game Data Browser (Localization / Catalog)", "Data", () => _vm.OpenGameResearchCommand.Execute(null)),
+        new("🧬 Schema & Type Inspector (RTTI)", "Data", () => _vm.OpenRttiExplorerCommand.Execute(null)),
+        new("⚡ Data Query Console", "Data", () => _vm.OpenQueryRunnerCommand.Execute(null)),
+        new("💾 Save Editor (.hg & Orion Mods)", "Data", () => OnOpenSaveEditorClick(this, new RoutedEventArgs())),
+        new("📘 API Catalog (@orion/v1)", "Data", () => _vm.OpenApiCatalogCommand.Execute(null)),
+        new("🛡 Mod Guard — Conflict & Crash Auditor (F8)", "Runtime", () => OpenModGuardWindow()),
+        new("⚔ Mod Conflicts Monitor (GAMEDATA/MODS)", "Runtime", () => _vm.OpenModConflictsCommand.Execute(null)),
+        new("🔀 Merge Mods (MBIN Conflict)", "Runtime", () => OnMergeModsMenuClick(this, new RoutedEventArgs())),
+        new("🩺 Schema Compatibility Check", "Runtime", () => _vm.OpenOodCheckerCommand.Execute(null)),
+        new("🔄 Sync OrionReflect", "Runtime", () => _vm.SyncReflectCommand.Execute(null)),
+        new("🧩 Extensions & Plugins", "Settings", () => _vm.ShowBackstageCommand.Execute("Plugins")),
+        new("🤖 MCP Server & AI Setup", "Settings", () => _vm.ShowBackstageCommand.Execute("Mcp")),
+        new("⚙ Studio Settings", "Settings", () => _vm.ShowBackstageCommand.Execute("Settings")),
+        new("✨ First-Time Setup Wizard", "Settings", () => ShowSetupWizard()),
+        new("🏠 Home / Welcome", "Navigation", () => _vm.ShowBackstageCommand.Execute("Welcome")),
+    ];
+
+    private void OnCommandPaletteBackdropClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource == CommandPaletteOverlay)
+            CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnCommandPaletteTextChanged(object sender, TextChangedEventArgs e)
+    {
+        var q = CommandPaletteInput.Text.Trim();
+        var filtered = string.IsNullOrEmpty(q)
+            ? _paletteCommands
+            : _paletteCommands.Where(c => c.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                                       || c.Category.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        CommandPaletteList.ItemsSource = filtered;
+        if (CommandPaletteList.Items.Count > 0) CommandPaletteList.SelectedIndex = 0;
+    }
+
+    private void OnCommandPaletteKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Down && CommandPaletteList.Items.Count > 0)
+        {
+            CommandPaletteList.SelectedIndex = Math.Min(CommandPaletteList.Items.Count - 1, CommandPaletteList.SelectedIndex + 1);
+            CommandPaletteList.ScrollIntoView(CommandPaletteList.SelectedItem);
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Up && CommandPaletteList.Items.Count > 0)
+        {
+            CommandPaletteList.SelectedIndex = Math.Max(0, CommandPaletteList.SelectedIndex - 1);
+            CommandPaletteList.ScrollIntoView(CommandPaletteList.SelectedItem);
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            ExecuteSelectedPaletteItem();
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Escape)
+        {
+            CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+        }
+    }
+
+    private void OnCommandPaletteItemDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        => ExecuteSelectedPaletteItem();
+
+    private void ExecuteSelectedPaletteItem()
+    {
+        if (CommandPaletteList.SelectedItem is not PaletteCommandItem item) return;
+        CommandPaletteOverlay.Visibility = Visibility.Collapsed;
+        item.Execute();
     }
 
     private void OnOpenModGuardClick(object sender, RoutedEventArgs e) => OpenModGuardWindow();
@@ -80,6 +237,30 @@ public partial class MainWindow : Window
         var gameDir = settings?.Current.NmsGameDir ?? _vm.Backstage.NmsGameDir;
         var win = new ModGuardWindow(gameDir, _cli.RepoRoot, reason) { Owner = this };
         win.Show();
+    }
+
+    private void OpenModManifestEditorWindow()
+    {
+        var editorVm = _vm.Workspace.CreateModManifestEditorViewModel();
+        if (editorVm is null)
+        {
+            MessageBox.Show(this, "Open or create a mod project first to edit its orion_mod.json.", "Mod Manifest Editor", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var win = new ModManifestWindow(editorVm) { Owner = this };
+        if (win.ShowDialog() == true && !string.IsNullOrWhiteSpace(win.SavedManifestPath))
+        {
+            _vm.Workspace.OnModManifestSaved(win.SavedManifestPath);
+            if (_vm.Workspace.ActiveProject is not null)
+                _vm.WindowTitle = $"{_vm.Workspace.ActiveProject.Name} — NMS Orion Studio";
+            _vm.ShowToast("Saved orion_mod.json");
+        }
+        else if (win.OpenRawRequested)
+        {
+            _vm.IsBackstageVisible = false;
+            _vm.Workspace.OpenFile(editorVm.ManifestPath);
+        }
     }
 
     private void OnWindowDragOver(object sender, DragEventArgs e)
@@ -134,13 +315,12 @@ public partial class MainWindow : Window
 
     private async void OnOpenProjectMenuClick(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog
+        var dlg = new OpenFolderDialog
         {
-            Filter = "Orion Project|project.orionproj;orion_mod.json|All Files|*.*",
-            Title = "Open Orion Mod Project"
+            Title = "Open Any Mod Folder (with or without orion_mod.json)"
         };
         if (dlg.ShowDialog() == true)
-            await _vm.Backstage.OpenProjectPathAsync(dlg.FileName);
+            await _vm.Backstage.OpenProjectPathAsync(dlg.FolderName);
     }
 
     private void OnOpenAnyAssetMenuClick(object sender, RoutedEventArgs e)

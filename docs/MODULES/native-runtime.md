@@ -2,7 +2,7 @@
 
 ## 1. Auto-Loader (`winmm.dll`)
 When you run `.\orion.bat sync` (or **Game → Install Auto-Loader** in Studio), Orion places `winmm.dll` and `OrionCore.dll` next to `NMS.exe` in `BINARIES\`.
-When *No Man's Sky* launches, Windows loads `winmm.dll`, which initializes `OrionCore.dll` and loads every `.orionmod` inside `BINARIES\OrionMods\`.
+When *No Man's Sky* launches, Windows loads `winmm.dll`, which initializes `OrionCore.dll` and loads every `.orionmod` inside `GAMEDATA\MODS\`.
 
 ## 2. Per-Mod Sandbox & CPU Scheduler
 Each mod declared via `orion_mod.json` runs in its own isolated Luau VM:
@@ -23,10 +23,10 @@ Mods that explicitly declare `unsafe.memory`, `unsafe.hooks`, or `native.extensi
 
 ---
 
-## Single-File Update & Hotfix System (`runtime/orion_offsets.ini`)
+## Single-File Update & Hotfix System (`GAMEDATA\MODS\orion_offsets.ini`)
 
 If a major No Man's Sky update changes a function prologue or struct offset, you do **not** need to recompile `OrionCore.dll`:
-- Edit `runtime/orion_offsets.ini` (placed next to `OrionCore.dll`) in any text editor.
+- Edit `GAMEDATA\MODS\orion_offsets.ini` (or `mods\orion_offsets.ini` in dev) in any text editor.
 - Disable a single broken hook under `[Hooks]` (`ngui_ui`, `input_cursor`, `frontend_tracker`, `world_interact`, `ship_mesh_refresh`, `vulkan_shaders`) or set `safe_mode = true` under `[Meta]`.
 - Override any byte pattern under `[AOB]`, RVA under `[RVA]`, or struct offset under `[Offsets]`.
 - Set `target_pe_timestamp` under `[Meta]` to lock overrides to a specific `NMS.exe` build (stale hotfixes are automatically ignored on newer patches).

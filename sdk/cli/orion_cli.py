@@ -43,11 +43,37 @@ DIST_DIR = ROOT / "sdk" / "dist"
 
 def cmd_new(args: argparse.Namespace) -> int:
     mod_name: str = args.name
+    mod_type: str = getattr(args, "type", "luau") or "luau"
     mod_id = "".join(c.lower() if c.isalnum() else "_" for c in mod_name).strip("_") or "my_mod"
     target = Path(args.dir) / mod_name if args.dir else ROOT / "mods" / mod_name
+
+    if mod_type in ("patch", "asset"):
+        (target / "GLOBALS").mkdir(parents=True, exist_ok=True)
+        if mod_type == "asset":
+            for sub in ("MODELS", "TEXTURES", "AUDIO"):
+                (target / sub).mkdir(parents=True, exist_ok=True)
+        meta = {
+            "id": mod_id,
+            "name": mod_name,
+            "version": "1.0.0",
+            "author": args.author,
+            "profile": mod_type,
+        }
+        (target / "mod_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+        (target / "README.md").write_text(
+            f"# {mod_name} (Zero-Runtime {mod_type})\n\n"
+            f"Deploy directly to `GAMEDATA/MODS/{mod_name}/` (no DLLs required).\n",
+            encoding="utf-8",
+        )
+        print(f"[orion new] Created Zero-Runtime '{mod_type}' mod '{mod_name}' at {target}")
+        return 0
+
     (target / "src").mkdir(parents=True, exist_ok=True)
     (target / ".orion").mkdir(parents=True, exist_ok=True)
     (target / "assets").mkdir(parents=True, exist_ok=True)
+    if mod_type == "hybrid":
+        for sub in ("GLOBALS", "MODELS", "TEXTURES", "AUDIO"):
+            (target / sub).mkdir(parents=True, exist_ok=True)
 
     if TYPES_FILE.exists():
         shutil.copy2(TYPES_FILE, target / ".orion" / "orion.v1.d.luau")
@@ -728,10 +754,32 @@ def cmd_export(args: argparse.Namespace) -> int:
         print("[orion export] Provide <mod_dir> or --runtime", file=sys.stderr)
         return 1
 
+    mod_dir = Path(args.mod_dir).resolve()
+    has_luau = any(mod_dir.rglob("*.luau"))
+    meta_path = mod_dir / "mod_meta.json"
+    manifest_path = mod_dir / "orion_mod.json"
+
+    # Zero-Runtime export (patch / asset without Luau or DLLs)
+    if not has_luau and (meta_path.exists() or manifest_path.exists()):
+        meta = json.loads((meta_path if meta_path.exists() else manifest_path).read_text(encoding="utf-8"))
+        mod_name = meta.get("name") or mod_dir.name
+        mod_id = meta.get("id") or mod_name
+        mod_ver = meta.get("version", "1.0.0")
+        out_zip = DIST_DIR / f"{mod_id}-v{mod_ver}-ZeroRuntime.zip"
+        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for f in sorted(mod_dir.rglob("*")):
+                if not f.is_file():
+                    continue
+                rel = f.relative_to(mod_dir)
+                if any(part.startswith(".") for part in rel.parts) or f.name in ("orion_mod.json", "project.orionproj", "mod_meta.json", ".luaurc"):
+                    continue
+                zf.write(f, f"{mod_name}/{rel.as_posix()}")
+        print(f"[orion export] Built Zero-Runtime Nexus/Vortex package (no DLLs): {out_zip}")
+        return 0
+
     if not LUAUC_EXE.exists():
         print(f"[orion export] ERROR: {LUAUC_EXE} not found. Run build.bat first.", file=sys.stderr)
         return 1
-    mod_dir = Path(args.mod_dir).resolve()
     manifest = _load_mod_manifest(mod_dir, "export")
     if manifest is None:
         return 1
@@ -816,6 +864,76 @@ def cmd_diff(args: argparse.Namespace) -> int:
         out_dir=args.out_dir,
         only_changes=args.only_changes,
     )
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+def cmd_exml_patch(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import generate_exml_patch, route_nms_mod_path
+
+    out_path = Path(args.out)
+    if args.project_dir:
+        routed = route_nms_mod_path(out_path.name)
+        out_path = Path(args.project_dir).resolve() / routed
+    res = generate_exml_patch(Path(args.original).resolve(), Path(args.modified).resolve(), out_path)
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+def cmd_loctable(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import generate_loctable_mxml
+
+    entries = json.loads(Path(args.entries_json).read_text(encoding="utf-8"))
+    out_path = Path(args.project_dir).resolve() / "LocTable.MXML"
+    res_path = generate_loctable_mxml(entries, out_path)
+    print(json.dumps({"ok": True, "loctable": str(res_path)}, ensure_ascii=False))
+    return 0
+
+
+def cmd_hot_reload(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import set_hot_reload_mod_globals
+    from toolchain.ui_tokens.config import detect_nms_game_dir
+
+    game_dir = Path(args.game_dir).resolve() if args.game_dir else detect_nms_game_dir()
+    if not game_dir:
+        print("[orion hot-reload] Could not detect No Man's Sky directory.", file=sys.stderr)
+        return 1
+    res = set_hot_reload_mod_globals(game_dir, enabled=not args.disable)
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+def cmd_export_exml(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import export_runtime_globals_to_exml
+
+    diffs = json.loads(Path(args.diffs_json).read_text(encoding="utf-8"))
+    if isinstance(diffs, dict):
+        diffs = diffs.get("diffs") or diffs.get("globals") or []
+    res = export_runtime_globals_to_exml(diffs, Path(args.out_mod_dir).resolve())
+    print(json.dumps(res, ensure_ascii=False))
+    return 0
+
+
+def cmd_validate_assets(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import validate_project_asset_refs
+
+    res = validate_project_asset_refs(Path(args.project_dir).resolve(), Path(args.game_dir).resolve() if args.game_dir else None)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    return 0 if res.get("ok") else 1
+
+
+def cmd_add_item(args: argparse.Namespace) -> int:
+    from toolchain.platform.exml_diff import create_additive_item_template
+
+    res = create_additive_item_template(Path(args.project_dir).resolve(), args.item_id, args.name, args.desc)
+    print(json.dumps(res, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_find_refs(args: argparse.Namespace) -> int:
+    from toolchain.platform.studio_tools import search_text_mbin
+
+    res = search_text_mbin(args.query, limit=args.limit, game_dir=args.game_dir)
     print(json.dumps(res, ensure_ascii=False))
     return 0
 
@@ -1299,6 +1417,7 @@ def main() -> int:
 
     p_new = sub.add_parser("new")
     p_new.add_argument("name")
+    p_new.add_argument("--type", choices=("patch", "asset", "luau", "hybrid"), default="luau")
     p_new.add_argument("--template", choices=("hud", "gameplay"), default="hud")
     p_new.add_argument("--author", default="Developer")
     p_new.add_argument("--dir", default=None)
@@ -1644,6 +1763,46 @@ def main() -> int:
     p_ay.add_argument("--dry-run", action="store_true")
     p_ay.add_argument("--game-dir", default=None)
     p_ay.set_defaults(fn=cmd_asset)
+
+    p_exml = sub.add_parser("exml-patch", help="Generate minimal NMS 5.58+ .EXML patch from original & modified MXML")
+    p_exml.add_argument("original")
+    p_exml.add_argument("modified")
+    p_exml.add_argument("--out", "-o", required=True)
+    p_exml.add_argument("--project-dir", default=None, help="Auto-route *.GLOBAL.EXML into GLOBALS/ inside project")
+    p_exml.set_defaults(fn=cmd_exml_patch)
+
+    p_loc = sub.add_parser("loctable", help="Generate LocTable.MXML at project root from JSON entries")
+    p_loc.add_argument("project_dir")
+    p_loc.add_argument("entries_json")
+    p_loc.set_defaults(fn=cmd_loctable)
+
+    p_hr = sub.add_parser("hot-reload", help="Enable/disable HotReloadModGlobals EXML patch in GAMEDATA/MODS")
+    p_hr.add_argument("--game-dir", default=None)
+    p_hr.add_argument("--disable", action="store_true")
+    p_hr.set_defaults(fn=cmd_hot_reload)
+
+    p_ee = sub.add_parser("export-exml", help="Runtime-to-Static: convert live globals diffs JSON into Zero-Runtime .EXML mod")
+    p_ee.add_argument("diffs_json")
+    p_ee.add_argument("out_mod_dir")
+    p_ee.set_defaults(fn=cmd_export_exml)
+
+    p_va = sub.add_parser("validate-assets", help="WolvenKit Depot-style validator for MODELS/TEXTURES/AUDIO references")
+    p_va.add_argument("project_dir")
+    p_va.add_argument("--game-dir", default=None)
+    p_va.set_defaults(fn=cmd_validate_assets)
+
+    p_ai = sub.add_parser("add-item", help="Create additive item .EXML + LocTable.MXML entry")
+    p_ai.add_argument("project_dir")
+    p_ai.add_argument("item_id")
+    p_ai.add_argument("--name", required=True)
+    p_ai.add_argument("--desc", default="Custom item added via Orion")
+    p_ai.set_defaults(fn=cmd_add_item)
+
+    p_fr = sub.add_parser("find-refs", help="Find inverse references to an asset path or ID across PCBANKS")
+    p_fr.add_argument("query")
+    p_fr.add_argument("--limit", type=int, default=40)
+    p_fr.add_argument("--game-dir", default=None)
+    p_fr.set_defaults(fn=cmd_find_refs)
 
     args = p.parse_args()
     return args.fn(args)

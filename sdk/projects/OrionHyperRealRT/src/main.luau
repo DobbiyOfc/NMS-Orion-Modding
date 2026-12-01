@@ -1,12 +1,12 @@
 --!strict
 --!native
--- OrionHyperRealRT v1.2 — Hyper-Realistic Shaders & Real-Time Ray Tracing Suite
+-- OrionHyperRealRT v1.2 — Hyper-Realistic Shaders & Screen-Space Post-Processing Shader Suite
 -- 100% 1:1 Native Hello Games NGUI (`OrionScreen.native`) with official NMS fonts,
 -- rounded glass panels, gradients, SlowCursorOnHover, Wwise FE_HOVER/FE_CLICK/FE_BACK SFX,
 -- and the official Hello Games circular cursor (`CURSOR.OUTEREMPTY.DDS` + `CURSOR.CENTER.DDS`)!
 --
 -- Hotkeys:
---   F6         : Abrir / Fechar Studio Grafico & Ray Tracing (despluga cursor nativo do NMS)
+--   F6         : Open / Close Graphics Studio & Ray Tracing (despluga cursor nativo do NMS)
 --   F9         : Comparacao rapida A/B (HyperReal RT <-> Vanilla)
 --   UP / DOWN  : Selecionar opcao (com menu aberto)
 --   LEFT/RIGHT : Ajustar valor em tempo real na GPU (com menu aberto)
@@ -77,17 +77,17 @@ local PRESETS: { [string]: GraphicsConfig } = {
 }
 
 local OPTIONS: { OptionSpec } = {
-    { key = "rtReflect",   uiKey = "ref", label = "RT Reflexos",         min = 0.00, max = 2.00, step = 0.05, kind = "pct" },
+    { key = "rtReflect",   uiKey = "ref", label = "SSR Reflections",         min = 0.00, max = 2.00, step = 0.05, kind = "pct" },
     { key = "rtgi",        uiKey = "gi",  label = "RTGI (Luz Global)",   min = 0.00, max = 2.00, step = 0.05, kind = "pct" },
     { key = "rtao",        uiKey = "ao",  label = "RTAO (Sombras)",      min = 0.00, max = 1.50, step = 0.05, kind = "pct" },
     { key = "fresnel",     uiKey = "frs", label = "Fresnel / Clearcoat", min = 0.00, max = 1.50, step = 0.05, kind = "pct" },
     { key = "tonemapMode", uiKey = "tm",  label = "Tonemapper",          min = 0.00, max = 3.00, step = 1.00, kind = "tonemap" },
     { key = "exposure",    uiKey = "exp", label = "Exposicao HDR",       min = 0.70, max = 1.40, step = 0.02, kind = "float" },
-    { key = "contrast",    uiKey = "cnt", label = "Contraste Filmico",   min = 0.80, max = 1.45, step = 0.02, kind = "float" },
+    { key = "contrast",    uiKey = "cnt", label = "Filmic Contrast",   min = 0.80, max = 1.45, step = 0.02, kind = "float" },
     { key = "saturation",  uiKey = "sat", label = "Saturacao / Cor",     min = 0.70, max = 1.40, step = 0.02, kind = "float" },
     { key = "sharpness",   uiKey = "shp", label = "Nitidez CAS",         min = 0.00, max = 1.50, step = 0.05, kind = "pct" },
     { key = "bloom",       uiKey = "blm", label = "Bloom / Halation",    min = 0.00, max = 1.50, step = 0.05, kind = "pct" },
-    { key = "vignette",    uiKey = "vig", label = "Vinheta de Lente",    min = 0.00, max = 1.00, step = 0.05, kind = "pct" },
+    { key = "vignette",    uiKey = "vig", label = "Lens Vignette",    min = 0.00, max = 1.00, step = 0.05, kind = "pct" },
 }
 
 local function cloneConfig(src: GraphicsConfig): GraphicsConfig

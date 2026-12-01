@@ -12,7 +12,7 @@ NMS Orion is organized into **3 independent layers** so you can build mods using
 ## Quick Start
 - **Want to build your first mod in 5 minutes?** Start with the [First Mod Tutorial](SDK/first-mod-tutorial.md).
 - **Prefer VS Code + Terminal?** Check [Setup & CLI Reference](SDK/setup-and-cli.md) and [Luau LSP Setup](APIs/README.md).
-- **Prefer a visual desktop IDE?** Open `studio\OrionStudio.exe` and read [Orion Studio Overview](STUDIO/README.md).
+- **Prefer a visual desktop IDE?** Open `studio\dist\OrionStudio.exe` and read [Orion Studio Overview](STUDIO/README.md).
 
 ## Quick Links
 - **Web API Reference**: [docs/WebDocApi/index.html](WebDocApi/index.html) (`docs\WebDocApi\docs_site.bat`)

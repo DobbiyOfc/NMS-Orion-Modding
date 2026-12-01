@@ -1,7 +1,7 @@
 {
   "Name": "SuperSpeed_FlashMode",
   "ModId": "superspeed_flashmode",
-  "RootDirectory": "D:\\NMS Modding\\NMS Modding Luau\\sdk\\projects\\SuperSpeed_FlashMode",
+  "RootDirectory": ".",
   "SourceRoot": "src",
   "BackendPluginId": "orion-luau"
 }

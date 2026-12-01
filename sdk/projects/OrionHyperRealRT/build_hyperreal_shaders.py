@@ -38,8 +38,7 @@ for _p in (str(LUAU_ROOT), str(PY_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from orion_core.config import detect_nms_game_dir
-from orion_core.platform.ui_kit import PALETTE, OrionScreenBuilder
+from toolchain.config import detect_nms_game_dir
 from toolchain.orion_pak import OrionPak
 
 SPIRV_CROSS = LUAU_ROOT / "toolchain" / "shaders" / "spirv-cross.exe"

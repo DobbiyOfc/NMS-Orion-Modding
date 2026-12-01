@@ -13,12 +13,12 @@ Renders `1920×1080` previews in English with a hierarchical `TreeView` and **Hi
 ![UI Layout Preview](../images/studio/wpf_08_nms_ui_preview_popup.png)
 
 ## 3. Audio (`.WEM`, `.BNK`, Audio `.XML`, ByteBeat)
-Displays a real 36-bar waveform, interactive seek slider, **Faixa / Preset** selector for `.xml`/`.bnk`, **Pitch (RTPC)** slider (`-12` to `+12` semitones), and procedural variation controls.
+Displays a real 36-bar waveform, interactive seek slider, **Track / Preset** selector for `.xml`/`.bnk`, **Pitch (RTPC)** slider (`-12` to `+12` semitones), and procedural variation controls.
 
 ![Audio Player Preview](../images/studio/wpf_14_preview_audio.png)
 
 ## 4. DDS Textures, Flipbooks, Fonts & MXML
-Inspects DDS dimensions/DX10 headers, animates sprite-sheet flipbooks, renders `.ttf` font specimens, and lets you toggle **`📄 Ver MXML`** on any `.MBIN`/`.XML`.
+Inspects DDS dimensions/DX10 headers, animates sprite-sheet flipbooks, renders `.ttf` font specimens, and lets you toggle **`📄 View MXML`** on any `.MBIN`/`.XML`.
 
 | DDS Texture Preview | MXML Decompiled View |
 |---|---|

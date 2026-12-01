@@ -1,5 +1,9 @@
 @echo off
-cd /d "%~dp0.."
+cd /d "%~dp0..\.."
 set PYTHONPATH=%CD%
-"%CD%\.venv\Scripts\python.exe" "%CD%\tools\nms_build_manager.py" %*
+if exist "%CD%\.venv\Scripts\python.exe" (
+    "%CD%\.venv\Scripts\python.exe" "%CD%\toolchain\scripts\nms_build_manager.py" %*
+) else (
+    python "%CD%\toolchain\scripts\nms_build_manager.py" %*
+)
 pause

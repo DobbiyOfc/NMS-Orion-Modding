@@ -143,13 +143,15 @@ def detect_nms_game_dir() -> Optional[Path]:
 
 
 def detect_nms_platform(game_dir: Optional[Path] = None) -> str:
-    """Identify the NMS distribution platform: `steam` | `gamepass` | `proton` | `custom`."""
+    """Identify the NMS distribution platform: `steam` | `gog` | `gamepass` | `proton` | `custom`."""
     gd = game_dir or detect_nms_game_dir()
     if gd is None:
         return "proton" if os.name != "nt" else "steam"
     s = str(gd).lower()
     if "xboxgames" in s or "windowsapps" in s:
         return "gamepass"
+    if "gog games" in s or "gog galaxy" in s:
+        return "gog"
     if os.name != "nt" or "/.local/share/steam" in s or "/.steam/" in s:
         return "proton"
     if "steamapps" in s:

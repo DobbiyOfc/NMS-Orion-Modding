@@ -33,16 +33,21 @@ public sealed partial class LuauDocumentViewModel : DocumentViewModelBase
     public bool IsPythonFile => FilePath.EndsWith(".py", StringComparison.OrdinalIgnoreCase);
     public bool IsCSharpFile => FilePath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
     public bool IsAmumssLuaFile => FilePath.EndsWith(".lua", StringComparison.OrdinalIgnoreCase);
-    public bool IsLuauFile => !IsPythonFile && !IsCSharpFile && !IsAmumssLuaFile;
+    public bool IsExmlFile => FilePath.EndsWith(".exml", StringComparison.OrdinalIgnoreCase)
+        || FilePath.EndsWith(".mxml", StringComparison.OrdinalIgnoreCase)
+        || FilePath.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+    public bool IsLuauFile => !IsPythonFile && !IsCSharpFile && !IsAmumssLuaFile && !IsExmlFile;
 
-    public string SyntaxHighlightingName => IsPythonFile ? "Python" : IsCSharpFile ? "CSharpDark" : "Luau";
-    public string LanguageBadge => IsPythonFile
-        ? "NMS.py • Python 3"
-        : IsCSharpFile
-            ? "NMSMB • C# (.NET 8)"
-            : IsAmumssLuaFile
-                ? "AMUMSS • Lua ModScript"
-                : "@orion/v1 • Strict Luau";
+    public string SyntaxHighlightingName => IsExmlFile ? "XML" : IsPythonFile ? "Python" : IsCSharpFile ? "CSharpDark" : "Luau";
+    public string LanguageBadge => IsExmlFile
+        ? "NMS • EXML / MXML"
+        : IsPythonFile
+            ? "NMS.py • Python 3"
+            : IsCSharpFile
+                ? "NMSMB • C# (.NET 8)"
+                : IsAmumssLuaFile
+                    ? "AMUMSS • Lua ModScript"
+                    : "@orion/v1 • Strict Luau";
 
     public string CheckButtonLabel => IsPythonFile ? "✓ Py Check" : IsCSharpFile ? "✓ C# Check" : IsAmumssLuaFile ? "✓ Lua Check" : "Type Check";
     public string CompileButtonLabel => IsPythonFile ? "⚙ Compile .pyc" : IsCSharpFile ? "⚙ Build DLL" : IsAmumssLuaFile ? "⚙ Build PAK" : "Compile Bytecode";

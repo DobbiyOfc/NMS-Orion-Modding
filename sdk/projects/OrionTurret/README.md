@@ -21,5 +21,6 @@ Automated anti-air / perimeter defense turret mod computing real-time yaw/pitch 
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\OrionTurret
-orion.bat install sdk\projects\OrionTurret
+orion.bat build sdk\projects\OrionTurret --out orionturret.orionmod
+orion.bat install orionturret.orionmod
 ```

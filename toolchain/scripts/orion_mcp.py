@@ -108,7 +108,7 @@ def orion_validate() -> dict[str, Any]:
 @mcp.tool()
 def orion_build_dll() -> dict[str, Any]:
     """Compile OrionCore.dll and native runtime via build.bat."""
-    res = subprocess.run(["cmd.exe", "/c", str(ROOT / "build.bat")], cwd=str(ROOT), capture_output=True, text=True)
+    res = subprocess.run(["cmd.exe", "/c", str(ROOT / "build.bat")], cwd=str(ROOT), capture_output=True, text=True, timeout=300)
     return {"returncode": res.returncode, "passed": res.returncode == 0, "output": (res.stdout + res.stderr)[-4000:]}
 
 
@@ -132,7 +132,11 @@ def nms_download_depot(
     """Download a historical NMS build (or just NMS.exe) using DepotDownloader's saved `-remember-password` session."""
     if not DEPOT_DOWNLOADER_EXE.exists():
         return {"ok": False, "error": f"DepotDownloader.exe not found at {DEPOT_DOWNLOADER_EXE}"}
-    out_dir = Path(dest_dir) if dest_dir else (DEPOT_DOWNLOADER_DIR.parent / f"old_build_{manifest_id}")
+    if not str(manifest_id).strip().isdigit():
+        return {"ok": False, "error": "manifest_id must be numeric"}
+    if dest_dir and ".." in Path(dest_dir).parts:
+        return {"ok": False, "error": "dest_dir must not contain '..'"}
+    out_dir = Path(dest_dir).resolve() if dest_dir else (DEPOT_DOWNLOADER_DIR.parent / f"old_build_{manifest_id}")
     cmd = [
         str(DEPOT_DOWNLOADER_EXE),
         "-app", "275850",
@@ -161,6 +165,9 @@ def nms_switch_build(target: str) -> dict[str, Any]:
     old_dir = STEAM_COMMON_DIR / "No Man's Sky OLD"
     cur_bak = STEAM_COMMON_DIR / "No Man's Sky CURRENT"
 
+    proc_check = subprocess.run(["tasklist", "/FI", "IMAGENAME eq NMS.exe"], capture_output=True, text=True, timeout=10)
+    if "NMS.exe" in proc_check.stdout:
+        return {"ok": False, "error": "Cannot switch builds while NMS.exe is running."}
     mode = target.lower().strip()
     if mode == "old":
         if not old_dir.exists():
@@ -168,13 +175,21 @@ def nms_switch_build(target: str) -> dict[str, Any]:
         if cur_bak.exists():
             return {"ok": False, "error": "Already switched to OLD (No Man's Sky CURRENT already exists)."}
         active.rename(cur_bak)
-        old_dir.rename(active)
+        try:
+            old_dir.rename(active)
+        except Exception as exc:
+            cur_bak.rename(active)
+            return {"ok": False, "error": f"Switch failed and rolled back: {exc}"}
         return {"ok": True, "active_build": "OLD", "backup_current": str(cur_bak)}
     if mode == "current":
         if not cur_bak.exists():
             return {"ok": False, "error": "Already on CURRENT (No Man's Sky CURRENT backup does not exist)."}
         active.rename(old_dir)
-        cur_bak.rename(active)
+        try:
+            cur_bak.rename(active)
+        except Exception as exc:
+            old_dir.rename(active)
+            return {"ok": False, "error": f"Switch failed and rolled back: {exc}"}
         return {"ok": True, "active_build": "CURRENT", "stored_old": str(old_dir)}
     return {"ok": False, "error": "target must be 'old' or 'current'"}
 

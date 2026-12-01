@@ -56,10 +56,10 @@ build.bat
 :: Install winmm.dll + OrionCore.dll into your No Man's Sky\Binaries\ folder
 orion.bat install-runtime
 
-:: Create, check, pack, and install a Luau mod into GAMEDATA\MODS\
-orion.bat new MyMod --out sdk\projects\MyMod
+:: Create, check, build (.orionmod), and install a Luau mod into GAMEDATA\MODS\
+orion.bat new MyMod --dir sdk\projects\MyMod
 orion.bat check sdk\projects\MyMod
-orion.bat pack sdk\projects\MyMod my_mod.orionmod
+orion.bat build sdk\projects\MyMod --out my_mod.orionmod
 orion.bat install my_mod.orionmod
 
 :: Export a standalone zip ready for Nexus Mods (includes runtime DLLs)
@@ -95,7 +95,7 @@ studio\dist\OrionStudio.exe
 |---|---|---|
 | **Orion SDK & CLI (`orion_luauc`, `OrionPak`, `OrionMBIN`, `OrionReflect`)** | Implemented & Tested | Verified by `orion.bat validate` and showcase mods in `sdk/projects/` |
 | **Luau VM Host & `@orion/v1` Core APIs (`OrionCore.dll`)** | Implemented & Tested | Headless C++ suite (`orion_luau_tests`) + in-game runtime hooks |
-| **NMS Orion Studio IDE (`studio/`, 22 unit tests)** | Implemented & Tested | WPF desktop IDE, Asset Browser, 3D/DDS/Audio previews, Mod Guard, Save Editor |
+| **NMS Orion Studio IDE (`studio/`, 25 unit tests)** | Implemented & Tested | WPF desktop IDE, Asset Browser, 3D/DDS/Audio previews, Mod Guard, Save Editor |
 | **Vulkan Shader Hooks, `orion.unsafe`, & Native Extensions** | Implemented (Experimental) | Opt-in capabilities; subject to game-update validation and [Threat Model](docs/THREAT_MODEL.md) |
 | **External Community Bridges (AMUMSS, NMS.py, NMSDK, `orion_plugin.json`)** | Experimental / Unofficial | Separate OS process execution (not a security sandbox); user-initiated install & `.orion_orig` backups |
 
@@ -103,7 +103,7 @@ studio\dist\OrionStudio.exe
 - **Target Platform:** The native runtime (`OrionCore.dll`, `winmm.dll`) targets **Windows x64**. Proton/Steam Deck, GOG, and Xbox Game Pass paths are detected by the installer, but require environment-specific validation.
 - **Game Version Validation:** `OrionReflect` caches are generated from executable fingerprints; after any *No Man's Sky* update, hooks and live memory offsets must be verified in-game before assuming full compatibility.
 - **Sandbox Boundaries:** `ModAlloc` bounds Luau VM memory and `ModInterrupt` bounds Luau execution, but approved `unsafe.memory`, `unsafe.hooks`, or `native.extension` DLLs run with full `NMS.exe` process privileges.
-- **Studio Build & Preview:** Orion Studio is optional and source-available under PolyForm Noncommercial 1.0.0; its 22 unit tests cover core services, not live WPF rendering inside the game.
+- **Studio Build & Preview:** Orion Studio is optional and source-available under PolyForm Noncommercial 1.0.0; its 25 unit tests cover core services, not live WPF rendering inside the game.
 
 ### Compatibility Matrix
 
@@ -113,7 +113,7 @@ studio\dist\OrionStudio.exe
 | **GOG / Xbox Game Pass / Proton** | Windows x64 / Steam Deck | Path detection implemented; requires environment-specific live testing |
 | **C++ Toolchain** | MSVC 2022 (x64) + CMake 3.20+ + Ninja + `ml64` | Verified via `build.bat` & `orion_luau_tests.exe` |
 | **Python Toolchain & CLI** | Python 3.11+ | Verified via `tests/` (`unittest`) |
-| **Orion Studio (Optional)** | .NET 8 (`net8.0-windows`) | Verified via `dotnet test studio/OrionStudio.sln` (22 tests) |
+| **Orion Studio (Optional)** | .NET 8 (`net8.0-windows`) | Verified via `dotnet test studio/OrionStudio.sln` (25 tests) |
 | **Community Bridges** | AMUMSS (7.x), NMS.py, NMSDK (Blender) | Separate-process bridges; requires matching local tool versions |
 
 ---
@@ -134,8 +134,8 @@ If you already use other No Man's Sky modding tools, **NMS Orion Studio** includ
 ## License, Credits & Disclaimers
 
 - **Split License ([LICENSE](LICENSE)):**
-  - **Orion SDK, `@orion/v1` API, `Orion Core` Runtime & Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `language/`, `toolchain/`): Open-source under the **[MIT License](sdk/LICENSE)**.
-  - **NMS Orion Studio** (`studio/`): Source-available under the **[PolyForm Noncommercial License 1.0.0](studio/LICENSE)** (free for personal, educational, and non-commercial modding use; commercial use or paid redistribution requires separate permission). Preserve all copyright notices, license text/URL, and `Required Notice:` lines when redistributing.
+  - **Orion SDK, `@orion/v1` API, `Orion Core` Runtime & Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `toolchain/`): Open-source under the **[MIT License](sdk/LICENSE)**.
+  - **NMS Orion Studio** (`studio/`): Source-available under the **[PolyForm Noncommercial License 1.0.0](studio/LICENSE)** (free for personal, educational, and non-commercial modding use; mods *created by you* with Orion Studio are not restricted and may receive Nexus Donation Points / voluntary donations). Preserve all copyright notices, license text/URL, and `Required Notice:` lines when redistributing.
 - **Third-Party Notices:** Full license details for all embedded/optional libraries (`Luau`, `miniaudio`, `pefile`, `iced-x86`, `zstandard`, `Pillow`, `AvalonEdit`, `HelixToolkit.Wpf`, etc.) are listed in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
 - **AI-Assisted Development (Notice):** Parts of this project's codebase, tooling, and documentation were created with the assistance of AI tools.
 - **Non-Affiliation:** *No Man's Sky* is a trademark of **Hello Games Ltd.** NMS Orion Modding is an independent community project and is **not affiliated with, endorsed by, or sponsored by Hello Games Ltd.** or any of the third-party tool maintainers mentioned above.

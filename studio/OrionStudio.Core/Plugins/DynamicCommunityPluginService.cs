@@ -314,7 +314,11 @@ public sealed class DynamicManifestModBackend(CommunityPluginManifest manifest) 
         }
 
         var rel = Expand(tpl.RelativePath, projectDir, "", "", modId, modName, author).TrimStart('/', '\\');
-        var dst = Path.Combine(projectDir, rel);
+        var rootFull = Path.GetFullPath(projectDir);
+        if (!rootFull.EndsWith(Path.DirectorySeparatorChar)) rootFull += Path.DirectorySeparatorChar;
+        var dst = Path.GetFullPath(Path.Combine(rootFull, rel));
+        if (!dst.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Plugin template path '{rel}' escapes project directory.");
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
         var body = Expand(tpl.Content, projectDir, dst, "", modId, modName, author);
         await File.WriteAllTextAsync(dst, body, ct);
@@ -395,12 +399,17 @@ public sealed class DynamicManifestModBackend(CommunityPluginManifest manifest) 
     }
 
     private string Expand(string input, string projectDir, string activeFile, string nmsDir, string modId, string modName, string author)
-        => (input ?? string.Empty)
-            .Replace("{project_dir}", projectDir, StringComparison.OrdinalIgnoreCase)
-            .Replace("{active_file}", activeFile, StringComparison.OrdinalIgnoreCase)
+    {
+        static string SanitizeArg(string val)
+            => string.IsNullOrEmpty(val) ? string.Empty : Regex.Replace(val, "[\\r\\n&|<>^;]", "");
+
+        return (input ?? string.Empty)
+            .Replace("{project_dir}", SanitizeArg(projectDir), StringComparison.OrdinalIgnoreCase)
+            .Replace("{active_file}", SanitizeArg(activeFile), StringComparison.OrdinalIgnoreCase)
             .Replace("{plugin_dir}", manifest.InstallDirectory, StringComparison.OrdinalIgnoreCase)
             .Replace("{nms_dir}", nmsDir, StringComparison.OrdinalIgnoreCase)
             .Replace("{mod_id}", modId, StringComparison.OrdinalIgnoreCase)
             .Replace("{mod_name}", modName, StringComparison.OrdinalIgnoreCase)
             .Replace("{author}", author, StringComparison.OrdinalIgnoreCase);
+    }
 }

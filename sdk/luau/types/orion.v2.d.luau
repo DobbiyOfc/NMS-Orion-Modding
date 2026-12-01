@@ -1,0 +1,222 @@
+--!strict
+-- ============================================================================
+-- NMS Orion SDK — API v2 Type Definitions (@orion/v2)
+-- Service-Oriented Modding API for No Man's Sky (Offline & Single-Player First)
+-- ============================================================================
+
+export type OrionConnection = {
+	Connected: boolean,
+	Disconnect: (self: OrionConnection) -> (),
+}
+
+export type OrionSignal<T...> = {
+	Connect: (self: OrionSignal<T...>, callback: (T...) -> ()) -> OrionConnection,
+	Once: (self: OrionSignal<T...>, callback: (T...) -> ()) -> OrionConnection,
+	Fire: (self: OrionSignal<T...>, T...) -> (),
+	DisconnectAll: (self: OrionSignal<T...>) -> (),
+}
+
+export type Vector3 = {
+	X: number,
+	Y: number,
+	Z: number,
+	Magnitude: number,
+	Unit: Vector3,
+	Dot: (self: Vector3, other: Vector3) -> number,
+	Cross: (self: Vector3, other: Vector3) -> Vector3,
+	Lerp: (self: Vector3, goal: Vector3, alpha: number) -> Vector3,
+	Distance: (self: Vector3, other: Vector3) -> number,
+}
+
+export type Color3 = {
+	R: number,
+	G: number,
+	B: number,
+	Lerp: (self: Color3, goal: Color3, alpha: number) -> Color3,
+	ToRGBA: (self: Color3, alpha: number?) -> number,
+}
+
+export type TweenInfo = {
+	Time: number,
+	EasingStyle: string,
+	EasingDirection: string,
+	RepeatCount: number,
+	Reverses: boolean,
+	DelayTime: number,
+}
+
+export type Tween = {
+	ClassName: "Tween",
+	Target: any,
+	TweenInfo: TweenInfo,
+	Completed: OrionSignal<string>,
+	Play: (self: Tween) -> (),
+	Pause: (self: Tween) -> (),
+	Cancel: (self: Tween) -> (),
+}
+
+export type ExosuitService = {
+	ClassName: "Exosuit",
+	Health: number,
+	Shield: number,
+	MovementState: string,
+	WalkSpeed: number,
+	RunSpeed: number,
+	LowGWalkSpeed: number,
+	LowGRunSpeed: number,
+	SlowWalkSpeed: number,
+	SwimSpeed: number,
+	UnderwaterSwimSpeed: number,
+	JetpackMaxSpeed: number,
+	JetpackMaxUpSpeed: number,
+	JetpackForce: number,
+	JetpackUpForce: number,
+	JetpackFillRate: number,
+	JetpackMidairFillRate: number,
+	SpaceJetpackMaxSpeed: number,
+	RocketBootsEnabled: boolean,
+	RocketBootsMaxSpeed: number,
+	RocketBootsBoostForce: number,
+	StaminaRate: number,
+	StaminaRecoveryRate: number,
+	MeleeDamageScale: number,
+	MeleeBoostAirForce: number,
+	MeleeSpeedBoost: number,
+	MeleeCooldown: number,
+	InteractRange: number,
+	ShieldRechargeRate: number,
+	HealthRechargeRate: number,
+	MaxHealthPips: number,
+	SetSpeedProfile: (self: ExosuitService, runSpeed: number, walkSpeed: number?, jetpackSpeed: number?, jetpackFill: number?) -> boolean,
+	EnableInfiniteSprint: (self: ExosuitService, enabled: boolean) -> (),
+	EnableInfiniteJetpack: (self: ExosuitService, enabled: boolean) -> (),
+	GetPropertyChangedSignal: (self: ExosuitService, propName: string) -> OrionSignal<any>,
+	ResetProperty: (self: ExosuitService, propName: string) -> boolean,
+	ResetAll: (self: ExosuitService) -> number,
+	ListProperties: (self: ExosuitService) -> { string },
+}
+
+export type StarshipService = {
+	ClassName: "Starship",
+	Health: number,
+	Shield: number,
+	State: any,
+	HoverMaxSpeed: number,
+	HoverMinSpeed: number,
+	HoverTakeoffHeight: number,
+	LandingMaxSpeed: number,
+	PulseSpeed: number,
+	PulseChargeTime: number,
+	PulseFuelTime: number,
+	CombatBoostMultiplier: number,
+	BoostChargeRate: number,
+	ShieldRechargeRate: number,
+	TakeOffCost: number,
+	LandingCost: number,
+	TurnSpeed: number,
+	DriftIntensity: number,
+	AutoEjectOnLanding: boolean,
+	WarpInRange: number,
+	SetFuel: (self: StarshipService, systemName: string, amount: number) -> boolean,
+	Summon: (self: StarshipService) -> boolean,
+	GetInfo: (self: StarshipService) -> any,
+	GetPropertyChangedSignal: (self: StarshipService, propName: string) -> OrionSignal<any>,
+	ResetProperty: (self: StarshipService, propName: string) -> boolean,
+	ResetAll: (self: StarshipService) -> number,
+	ListProperties: (self: StarshipService) -> { string },
+}
+
+export type PlayerService = {
+	ClassName: "Player",
+	Exosuit: ExosuitService,
+	Ship: StarshipService,
+	Starship: StarshipService,
+	Units: number,
+	Nanites: number,
+	Quicksilver: number,
+	Location: string,
+	IsOnPlanet: boolean,
+	IsInSpace: boolean,
+	IsInSpaceStation: boolean,
+	IsInAnomaly: boolean,
+	IsOnFreighter: boolean,
+	InExocraft: boolean,
+	InShipAtmosphere: boolean,
+	GetPosition: (self: PlayerService) -> Vector3,
+	GetVelocity: (self: PlayerService) -> Vector3,
+	Teleport: (self: PlayerService, pos: Vector3) -> boolean,
+	ApplyImpulse: (self: PlayerService, impulse: Vector3) -> boolean,
+	GetMultiTool: (self: PlayerService) -> any,
+	SetMultiToolAmmo: (self: PlayerService, ammo: number) -> boolean,
+	AwardUnits: (self: PlayerService, amount: number) -> boolean,
+	AwardNanites: (self: PlayerService, amount: number) -> boolean,
+}
+
+export type RunService = {
+	ClassName: "RunService",
+	Heartbeat: OrionSignal<number, number>,
+	RenderStepped: OrionSignal<number, number>,
+	Stepped: OrionSignal<number, number>,
+	BindToRenderStep: (self: RunService, name: string, priority: number, fn: (dt: number) -> ()) -> (),
+	UnbindFromRenderStep: (self: RunService, name: string) -> (),
+	IsInWorld: (self: RunService) -> boolean,
+	GetElapsedTime: (self: RunService) -> number,
+}
+
+export type HudService = {
+	ClassName: "HudService",
+	Cursor: any,
+	MouseSensitivity: number,
+	HudPopupScale: number,
+	CreateScreen: (self: HudService, name: string, options: any?) -> any,
+	SetOverlayVisible: (self: HudService, visible: boolean) -> (),
+	BeginFrame: (self: HudService) -> (),
+	DrawRect: (self: HudService, x: number, y: number, w: number, h: number, color: (Color3 | number)) -> (),
+	DrawText: (self: HudService, x: number, y: number, text: string, color: (Color3 | number)?, scale: number?) -> (),
+	EndFrame: (self: HudService) -> (),
+	Notify: (self: HudService, title: string, body: string, style: string?, duration: number?) -> (),
+	AddWaypoint: (self: HudService, id: string, label: string, pos: Vector3, color: (Color3 | number)?) -> boolean,
+	RemoveWaypoint: (self: HudService, id: string) -> boolean,
+	RegisterNguiLayer: (self: HudService, name: string, mbinPath: string) -> boolean,
+	SetNguiVisible: (self: HudService, name: string, visible: boolean) -> (),
+	SetNguiText: (self: HudService, layerName: string, elemId: string, text: string) -> (),
+	ResetAll: (self: HudService) -> number,
+}
+
+export type OrionV2Runtime = {
+	ClassName: "OrionRuntime",
+	Name: string,
+	Version: string,
+	Player: PlayerService,
+	Exosuit: ExosuitService,
+	Starship: StarshipService,
+	Exocraft: any,
+	World: any,
+	Environment: any,
+	RunService: RunService,
+	InputService: any,
+	SoundService: any,
+	TweenService: any,
+	HudService: HudService,
+	SaveService: any,
+	ShaderService: any,
+	BuildingService: any,
+	UniverseService: any,
+	InventoryService: any,
+	CollectionService: any,
+	Debris: any,
+	GameGlobals: any,
+	Vector3: any,
+	Color3: any,
+	TweenInfo: any,
+	Enum: any,
+	task: any,
+	Signal: { new: () -> OrionSignal<...any> },
+	v1: any,
+	GetService: (self: OrionV2Runtime, serviceName: string) -> any,
+	ListServices: (self: OrionV2Runtime) -> { string },
+	BindToClose: (self: OrionV2Runtime, fn: () -> ()) -> (),
+	Shutdown: (self: OrionV2Runtime) -> (),
+}
+
+declare function require(moduleName: "@orion/v2"): OrionV2Runtime

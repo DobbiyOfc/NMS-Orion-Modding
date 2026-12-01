@@ -132,8 +132,9 @@ def run_autopilot(
         generate_pyi_stubs(reg)
         generate_luau_struct_types()
         generate_typed_api(reg)
-    except Exception:
-        pass
+    except Exception as exc:
+        import sys
+        print(f"[OrionReflect] Warning: failed to regenerate typed API/stubs: {exc}", file=sys.stderr)
 
     hdiff = diff_build_caches(prev_cache, cache_payload) if prev_cache else None
     json_rep, md_rep, report = generate_update_report(res, Path(reports_dir), historical_diff=hdiff)

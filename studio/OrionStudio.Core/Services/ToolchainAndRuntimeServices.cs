@@ -537,23 +537,36 @@ public sealed class RuntimeIpcService
         var candidates = new List<string>();
         if (!string.IsNullOrEmpty(_cli.RepoRoot))
             candidates.Add(Path.Combine(_cli.RepoRoot, "runtime", "telemetry", "live_inspector.json"));
-        candidates.Add(Path.Combine(_settings.Current.NmsGameDir, "Binaries", "OrionRuntime", "live_inspector.json"));
+        var nmsDir = _settings.Current.NmsGameDir;
+        if (!string.IsNullOrWhiteSpace(nmsDir))
+        {
+            candidates.Add(Path.Combine(nmsDir, "Binaries", "telemetry", "live_inspector.json"));
+            candidates.Add(Path.Combine(nmsDir, "Binaries", "OrionData", "telemetry", "live_inspector.json"));
+            candidates.Add(Path.Combine(nmsDir, "Binaries", "OrionRuntime", "live_inspector.json"));
+        }
 
-        var snapPath = candidates.FirstOrDefault(File.Exists);
+        var snapPath = candidates
+            .Where(File.Exists)
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .FirstOrDefault();
         if (snapPath is null)
+            return new LiveTelemetrySnapshot { Connected = false };
+
+        // Reject stale telemetry files older than 6 seconds so closed sessions never appear "LIVE"
+        if ((DateTime.UtcNow - File.GetLastWriteTimeUtc(snapPath)) > TimeSpan.FromSeconds(6))
             return new LiveTelemetrySnapshot { Connected = false };
 
         try
         {
-            var json = await File.ReadAllTextAsync(snapPath, ct);
-            using var doc = JsonDocument.Parse(json);
+            using var fs = new FileStream(snapPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var doc = await JsonDocument.ParseAsync(fs, cancellationToken: ct);
             var root = doc.RootElement;
             return new LiveTelemetrySnapshot
             {
                 Connected = true,
-                SchedulerFrameMs = root.TryGetProperty("lastFrameMs", out var f) ? f.GetDouble() : 0.38,
-                SandboxRamMb = root.TryGetProperty("allocatedMb", out var m) ? m.GetDouble() : 11.4,
-                OverlayFps = root.TryGetProperty("fps", out var fps) ? fps.GetDouble() : 144,
+                SchedulerFrameMs = root.TryGetProperty("lastFrameMs", out var f) ? f.GetDouble() : 0.0,
+                SandboxRamMb = root.TryGetProperty("allocatedMb", out var m) ? m.GetDouble() : 0.0,
+                OverlayFps = root.TryGetProperty("fps", out var fps) ? fps.GetDouble() : 0.0,
                 CompatibilityStatus = root.TryGetProperty("compatibility", out var c) && c.TryGetProperty("status", out var s)
                     ? s.GetString() ?? "VERIFIED"
                     : "VERIFIED"
@@ -786,7 +799,7 @@ public sealed class PluginManagerService
                 Id = "shaders", Name = "Vulkan Shader Lab (glslang + SPIR-V)",
                 Description = "Compiles GLSL #version 450 shaders to Vulkan SPIR-V for custom post-processing overrides.",
                 Version = hasRepo && File.Exists(Path.Combine(repo, "toolchain", "shaders", "glslang.exe")) ? "1.4.1" : "—",
-                Author = "Orion Core", CapabilityBadge = "Shaders", Category = PluginCategory.Essential,
+                Author = "Khronos Group (integrated via Orion)", CapabilityBadge = "Shaders", Category = PluginCategory.Essential,
                 IsInstalled = hasRepo && File.Exists(Path.Combine(repo, "toolchain", "shaders", "glslang.exe")),
                 InstallFolder = hasRepo ? Path.Combine(repo, "toolchain", "shaders") : ""
             },

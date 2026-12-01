@@ -16,9 +16,82 @@ from toolchain.ui_tokens.config import ORION_ROOT
 
 ROOT = ORION_ROOT
 TEMPLATE_MXML = Path(__file__).resolve().parent / "templates" / "hudnotification.MXML"
-from toolchain.ui_tokens.config import ORION_ROOT
 
-ROOT = ORION_ROOT
+_MINIMAL_NGUI_TEMPLATE = """<?xml version="1.0" encoding="utf-8"?>
+<Data template="cGcNGuiLayerData">
+  <Property name="Element Data" value="GcNGuiElementData">
+    <Property name="ID" value="ROOT" />
+    <Property name="Is Hidden" value="false" />
+    <Property name="IgnoreInput" value="false" />
+    <Property name="Layout" value="GcNGuiLayoutData">
+      <Property name="Position X" value="0.000000" />
+      <Property name="Position Y" value="0.000000" />
+      <Property name="Width" value="100.000000" />
+      <Property name="Height" value="100.000000" />
+      <Property name="Anchor" value="GcVAlign" />
+    </Property>
+  </Property>
+  <Property name="Style" value="GcNGuiStyleData">
+    <Property name="Default" value="GcNGuiStyle" >
+      <Property name="Background Colour" value="Colour">
+        <Property name="R" value="0.000000" />
+        <Property name="G" value="0.000000" />
+        <Property name="B" value="0.000000" />
+        <Property name="A" value="0.000000" />
+      </Property>
+    </Property>
+  </Property>
+  <Property name="Children">
+    <Property name="Children" value="GcNGuiLayerData">
+      <Property name="GcNGuiLayerData" value="GcNGuiLayerData">
+        <Property name="Element Data" value="GcNGuiElementData">
+          <Property name="ID" value="LAYER_PROTO" />
+          <Property name="Is Hidden" value="false" />
+          <Property name="IgnoreInput" value="false" />
+          <Property name="Layout" value="GcNGuiLayoutData">
+            <Property name="Position X" value="0.000000" />
+            <Property name="Position Y" value="0.000000" />
+            <Property name="Width" value="50.000000" />
+            <Property name="Height" value="50.000000" />
+          </Property>
+        </Property>
+        <Property name="Children" />
+      </Property>
+    </Property>
+    <Property name="Children" value="GcNGuiTextData">
+      <Property name="GcNGuiTextData" value="GcNGuiTextData">
+        <Property name="Element Data" value="GcNGuiElementData">
+          <Property name="ID" value="TEXT_PROTO" />
+          <Property name="Is Hidden" value="false" />
+          <Property name="IgnoreInput" value="false" />
+          <Property name="Layout" value="GcNGuiLayoutData">
+            <Property name="Position X" value="0.000000" />
+            <Property name="Position Y" value="0.000000" />
+            <Property name="Width" value="50.000000" />
+            <Property name="Height" value="10.000000" />
+          </Property>
+        </Property>
+        <Property name="Text" value="" />
+      </Property>
+    </Property>
+    <Property name="Children" value="GcNGuiGraphicData">
+      <Property name="GcNGuiGraphicData" value="GcNGuiGraphicData">
+        <Property name="Element Data" value="GcNGuiElementData">
+          <Property name="ID" value="GRAPHIC_PROTO" />
+          <Property name="Is Hidden" value="false" />
+          <Property name="IgnoreInput" value="false" />
+          <Property name="Layout" value="GcNGuiLayoutData">
+            <Property name="Position X" value="0.000000" />
+            <Property name="Position Y" value="0.000000" />
+            <Property name="Width" value="50.000000" />
+            <Property name="Height" value="50.000000" />
+          </Property>
+        </Property>
+      </Property>
+    </Property>
+  </Property>
+</Data>
+"""
 
 
 def _set_prop(elem: ET.Element, name: str, value: str) -> None:
@@ -47,9 +120,13 @@ def _set_rgba(color_prop: Optional[ET.Element], r: float, g: float, b: float, a:
 class NativeUIBuilder:
     """Builds 100% native NMS cGcNGuiLayerData MXMLs and compiles them to .MBIN."""
 
-    def __init__(self, template_mxml: Path = TEMPLATE_MXML):
-        src_tree = ET.parse(template_mxml)
-        src_root = src_tree.getroot()
+    def __init__(self, template_mxml: Optional[Path] = None):
+        if template_mxml is not None and template_mxml.exists():
+            src_root = ET.parse(template_mxml).getroot()
+        elif TEMPLATE_MXML.exists():
+            src_root = ET.parse(TEMPLATE_MXML).getroot()
+        else:
+            src_root = ET.fromstring(_MINIMAL_NGUI_TEMPLATE)
 
         # Extract clean prototype for root layer, child layer, and child text
         self._root_proto = copy.deepcopy(src_root)

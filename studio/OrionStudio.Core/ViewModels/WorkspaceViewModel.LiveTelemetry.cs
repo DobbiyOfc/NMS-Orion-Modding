@@ -35,6 +35,40 @@ public sealed partial class WorkspaceViewModel
 
     partial void OnDevFilterErrorsOnlyChanged(bool value) => RefreshDevConsoleFilter();
     partial void OnDevFilterQueryChanged(string value) => RefreshDevConsoleFilter();
+    partial void OnOutputSourceFilterChanged(string value) => RefreshVisibleLogs();
+    partial void OnOutputSearchQueryChanged(string value) => RefreshVisibleLogs();
+    partial void OnLiveTelemetryChanged(LiveTelemetrySnapshot value)
+    {
+        OnPropertyChanged(nameof(LiveTelemetryInlineText));
+        OnPropertyChanged(nameof(ShowLiveTelemetryPill));
+        OnPropertyChanged(nameof(IsLiveTelemetryHighFrame));
+    }
+    partial void OnIsNmsRunningChanged(bool value)
+    {
+        OnPropertyChanged(nameof(NmsStatusBadgeText));
+        OnPropertyChanged(nameof(SmartTestButtonLabel));
+        OnPropertyChanged(nameof(SmartTestButtonTooltip));
+        OnPropertyChanged(nameof(ShowLiveTelemetryPill));
+    }
+    partial void OnIsLiveLogConnectedChanged(bool value) => OnPropertyChanged(nameof(ShowLiveTelemetryPill));
+
+    public bool ShowLiveTelemetryPill => LiveTelemetry.Connected || IsLiveLogConnected || IsNmsRunning;
+    public bool IsLiveTelemetryHighFrame => LiveTelemetry.Connected && LiveTelemetry.SchedulerFrameMs > 2.0;
+    public string LiveTelemetryInlineText => LiveTelemetry.Connected
+        ? $"● LIVE  |  Frame: {LiveTelemetry.SchedulerFrameMs:0.00}ms  |  RAM: {LiveTelemetry.SandboxRamMb:0.0}MB  |  {LiveTelemetry.OverlayFps:0} FPS"
+        : (IsLiveLogConnected ? "● LIVE LOGS" : "● NMS RUNNING");
+
+    public string NmsStatusBadgeText => IsNmsRunning ? "● NMS Live" : "○ NMS Offline";
+    public string SmartTestButtonLabel => IsNmsRunning ? "⚡ Deploy & Hot Reload" : "▶ Test in Game";
+    public string SmartTestButtonTooltip => IsNmsRunning
+        ? "NMS.exe detected: Save → Validate → Pack & Install → Hot Reload (F5)"
+        : "NMS.exe offline: Save → Validate → Pack & Install → Launch NMS (F5)";
+
+    [RelayCommand]
+    private void SetOutputSourceFilter(string source)
+    {
+        OutputSourceFilter = string.IsNullOrWhiteSpace(source) ? "ALL" : source;
+    }
 
     [RelayCommand]
     private void ToggleDeveloperMode()
@@ -47,14 +81,12 @@ public sealed partial class WorkspaceViewModel
         if (IsDeveloperMode)
         {
             StartLiveLogWatcher();
-            AppendDevConsoleLine(LogSeverity.Success, "DevConsole", "Developer Mode ENABLED — Real-time log stream & debug console active (devs only).");
-            AppendLog(LogSeverity.Important, "[DevMode] Developer Console & Real-Time Logs enabled.");
+            AppendDevConsoleLine(LogSeverity.Success, "DevConsole", "Developer Mode ENABLED — Extended dev diagnostics active.");
+            AppendLog(LogSeverity.Important, "[DevMode] Extended diagnostics enabled.");
         }
         else
         {
-            StopLiveLogWatcher();
-            if (ActiveOutputTabIndex >= 4) ActiveOutputTabIndex = 0;
-            AppendLog(LogSeverity.Important, "[DevMode] Developer Console hidden.");
+            AppendLog(LogSeverity.Important, "[DevMode] Extended diagnostics hidden (Real-Time Output remains active).");
         }
     }
 
@@ -95,13 +127,15 @@ public sealed partial class WorkspaceViewModel
         }
         var nmsDir = _settings.Current.NmsGameDir;
         if (!string.IsNullOrWhiteSpace(nmsDir))
+        {
             list.Add(Path.Combine(nmsDir, "Binaries", "OrionData", "orion_luau.log"));
+            list.Add(Path.Combine(nmsDir, "Binaries", "telemetry", "orion_luau.log"));
+        }
         return list.Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task PollLiveLogsAndTelemetryAsync()
     {
-        if (!IsDeveloperMode) return;
         if (Interlocked.Exchange(ref _liveLogPollLock, 1) == 1) return;
         try
         {
@@ -139,8 +173,8 @@ public sealed partial class WorkspaceViewModel
                     foreach (var e in newEntries)
                     {
                         AddDevConsoleLineCore(e);
-                        if (e.Severity is LogSeverity.Error or LogSeverity.Warning)
-                            AppendLogCore(e.Severity, $"[{e.Source}] {e.Message}");
+                        AppendLogCore(e.Severity, string.IsNullOrEmpty(e.Source) ? e.Message : $"[{e.Source}] {e.Message}", "Live", e.Source);
+                        CheckPendingLiveHandshake(e);
                     }
                 };
                 if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
@@ -152,15 +186,19 @@ public sealed partial class WorkspaceViewModel
             _telemetryTickCounter++;
             if (_telemetryTickCounter % 3 == 0)
             {
+                bool nmsRunning = false;
+                try { nmsRunning = System.Diagnostics.Process.GetProcessesByName("NMS").Length > 0; } catch { }
                 var snap = await _ipc.ReadLiveSnapshotAsync();
                 UpdateLiveConnectedState(snap.Connected || anyLogExists);
-                if (snap.Connected)
+                Action updateState = () =>
                 {
-                    if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
-                        _uiContext.Post(_ => LiveTelemetry = snap, null);
-                    else
-                        LiveTelemetry = snap;
-                }
+                    IsNmsRunning = nmsRunning;
+                    LiveTelemetry = snap;
+                };
+                if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+                    _uiContext.Post(_ => updateState(), null);
+                else
+                    updateState();
             }
             else
             {
@@ -386,6 +424,47 @@ public sealed partial class WorkspaceViewModel
         op.Complete(ipcOk, ipcOk ? $"Hot Reload complete — {telSummary}" : $"Hot Reload did not reach live game ({telSummary})", warning: !ipcOk);
     }
 
+    private string? _pendingLiveVerifyModId;
+    private DateTime _pendingLiveVerifyUntilUtc;
+    public event Action<bool, string>? LiveHandshakeCompleted;
+
+    public void BeginLiveHandshake(string? modId, int timeoutSeconds = 10)
+    {
+        if (string.IsNullOrWhiteSpace(modId)) return;
+        _pendingLiveVerifyModId = modId.Trim();
+        _pendingLiveVerifyUntilUtc = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+    }
+
+    private void CheckPendingLiveHandshake(DevConsoleLine entry)
+    {
+        if (string.IsNullOrWhiteSpace(_pendingLiveVerifyModId)) return;
+        if (DateTime.UtcNow > _pendingLiveVerifyUntilUtc)
+        {
+            _pendingLiveVerifyModId = null;
+            return;
+        }
+
+        var modId = _pendingLiveVerifyModId;
+        bool matchesMod = entry.Source.Equals(modId, StringComparison.OrdinalIgnoreCase)
+            || entry.Message.Contains(modId, StringComparison.OrdinalIgnoreCase);
+
+        if (!matchesMod) return;
+
+        if (entry.Severity == LogSeverity.Error)
+        {
+            _pendingLiveVerifyModId = null;
+            LiveHandshakeCompleted?.Invoke(false, $"Runtime error in {modId}: {entry.Message}");
+        }
+        else if (entry.Message.Contains("loaded", StringComparison.OrdinalIgnoreCase)
+              || entry.Message.Contains("reloaded", StringComparison.OrdinalIgnoreCase)
+              || entry.Message.Contains("init", StringComparison.OrdinalIgnoreCase)
+              || entry.Severity == LogSeverity.Success)
+        {
+            _pendingLiveVerifyModId = null;
+            LiveHandshakeCompleted?.Invoke(true, $"Verified Live in NMS ({modId})");
+        }
+    }
+
     [RelayCommand]
     private void ToggleSeverityFilter(string code)
     {
@@ -405,6 +484,7 @@ public sealed partial class WorkspaceViewModel
     {
         _allLogs.Clear();
         VisibleLogs.Clear();
+        OutputErrorCount = 0;
     }
 
     [RelayCommand]
@@ -413,42 +493,72 @@ public sealed partial class WorkspaceViewModel
         var code = ReplInput.Trim();
         if (string.IsNullOrWhiteSpace(code)) return;
         ReplHistory.Add($"> {code}");
-        var res = await _ipc.SendCommandAsync($"eval {code}", (sev, msg) => AppendLog(sev, msg));
+        var res = await _ipc.SendCommandAsync($"eval {code}", (sev, msg) => AppendLog(sev, msg, "IPC"));
         var output = !string.IsNullOrWhiteSpace(res.StdOut) ? res.StdOut.Trim() : res.StdErr.Trim();
         if (!string.IsNullOrWhiteSpace(output))
             ReplHistory.Add(output);
     }
 
-    public void AppendLog(LogSeverity sev, string message)
+    public void AppendLog(LogSeverity sev, string message) => AppendLog(sev, message, "Studio", string.Empty);
+
+    public void AppendLog(LogSeverity sev, string message, string source, string modId = "")
     {
         if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
         {
-            _uiContext.Post(_ => AppendLogCore(sev, message), null);
+            _uiContext.Post(_ => AppendLogCore(sev, message, source, modId), null);
             return;
         }
-        AppendLogCore(sev, message);
+        AppendLogCore(sev, message, source, modId);
     }
 
-    private void AppendLogCore(LogSeverity sev, string message)
+    private void AppendLogCore(LogSeverity sev, string message, string source = "Studio", string modId = "")
     {
-        var entry = new LogEntry { Severity = sev, Message = message };
+        var inferredSource = source;
+        if (inferredSource == "Studio")
+        {
+            if (message.Contains("[TestRunner]", StringComparison.OrdinalIgnoreCase)) inferredSource = "Test";
+            else if (message.Contains("Pack", StringComparison.OrdinalIgnoreCase) || message.Contains("Install", StringComparison.OrdinalIgnoreCase) || message.Contains("Build", StringComparison.OrdinalIgnoreCase)) inferredSource = "Build";
+        }
+        var entry = new LogEntry { Severity = sev, Message = message, Source = inferredSource, ModId = modId };
         _allLogs.Add(entry);
-        if (ShouldShow(sev)) VisibleLogs.Add(entry);
+        if (_allLogs.Count > 3000)
+        {
+            _allLogs.RemoveAt(0);
+            if (VisibleLogs.Count > 3000) VisibleLogs.RemoveAt(0);
+        }
+        if (sev == LogSeverity.Error)
+            OutputErrorCount++;
+        if (ShouldShow(entry))
+            VisibleLogs.Add(entry);
     }
 
     private void RefreshVisibleLogs()
     {
         VisibleLogs.Clear();
-        foreach (var l in _allLogs.Where(e => ShouldShow(e.Severity)))
+        foreach (var l in _allLogs.Where(ShouldShow))
             VisibleLogs.Add(l);
     }
 
-    private bool ShouldShow(LogSeverity sev) => sev switch
+    private bool ShouldShow(LogEntry entry)
     {
-        LogSeverity.Error => ShowErrors,
-        LogSeverity.Warning => ShowWarnings,
-        LogSeverity.Success => ShowSuccess,
-        LogSeverity.Debug => ShowDebug,
-        _ => ShowImportant
-    };
+        bool sevOk = entry.Severity switch
+        {
+            LogSeverity.Error => ShowErrors,
+            LogSeverity.Warning => ShowWarnings,
+            LogSeverity.Success => ShowSuccess,
+            LogSeverity.Debug => ShowDebug,
+            _ => ShowImportant
+        };
+        if (!sevOk) return false;
+
+        if (!string.Equals(OutputSourceFilter, "ALL", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(entry.Source, OutputSourceFilter, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(OutputSearchQuery)
+            && !entry.FormattedLine.Contains(OutputSearchQuery.Trim(), StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return true;
+    }
 }

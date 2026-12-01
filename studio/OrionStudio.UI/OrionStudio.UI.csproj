@@ -27,6 +27,7 @@
     <Resource Include="..\Assets\IconNObg.png" Link="Assets\IconNObg.png" />
     <Resource Include="..\Assets\iconbgexe.png" Link="Assets\iconbgexe.png" />
     <Resource Include="Assets\OrionStudio.ico" />
+    <Resource Include="Assets\welcome-nms.jpg" />
     <Resource Include="Syntax\*.xshd" />
   </ItemGroup>
 </Project>

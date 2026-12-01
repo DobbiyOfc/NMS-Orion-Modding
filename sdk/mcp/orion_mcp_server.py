@@ -767,10 +767,14 @@ class OrionMcpServer:
 
     def _resolve_path(self, raw_path: str) -> Path:
         p = Path(raw_path)
-        if p.is_absolute():
-            return p.resolve()
-        base = self.project_dir if self.project_dir else self.repo_root
-        return (base / p).resolve()
+        base = (self.project_dir if self.project_dir else self.repo_root).resolve()
+        resolved = p.resolve() if p.is_absolute() else (base / p).resolve()
+        allowed_roots = [self.repo_root.resolve()]
+        if self.project_dir:
+            allowed_roots.append(self.project_dir.resolve())
+        if not any(resolved == r or resolved.is_relative_to(r) for r in allowed_roots):
+            raise PermissionError(f"Path escapes allowed workspace roots: {raw_path}")
+        return resolved
 
     def _tool_create_mod(self, args: dict[str, Any]) -> dict[str, Any]:
         mod_name = str(args["name"]).strip()
@@ -1032,6 +1036,26 @@ class OrionMcpServer:
             return {"ok": True, "backend": "nms-py", "installed_to": str(dst), "files": copied}
         if not game_dir:
             raise ValueError("game_dir is required (or configure nms_game_dir in orion_mcp.json).")
+
+        # Zero-Runtime loose mod install (patch/asset without Luau)
+        has_luau = any(proj.rglob("*.luau"))
+        has_loose = any(proj.rglob("*.exml")) or any(proj.rglob("*.EXML")) or any(proj.rglob("*.mbin")) or any(proj.rglob("*.MBIN")) or (proj / "LocTable.MXML").is_file()
+        if not has_luau and has_loose:
+            dst_folder = game_dir / "GAMEDATA" / "MODS" / proj.name
+            dst_folder.mkdir(parents=True, exist_ok=True)
+            copied = 0
+            for src_file in proj.rglob("*"):
+                if not src_file.is_file():
+                    continue
+                rel = src_file.relative_to(proj)
+                if any(part.startswith(".") for part in rel.parts) or src_file.name.lower() in ("orion_mod.json", "project.orionproj", "mod_meta.json", ".luaurc"):
+                    continue
+                target_file = dst_folder / rel
+                target_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, target_file)
+                copied += 1
+            return {"ok": True, "backend": "zero-runtime", "installed_to": str(dst_folder), "files_copied": copied}
+
         res = self._run_cli(["build", str(proj)])
         mods_dir = game_dir / "GAMEDATA" / "MODS"
         mods_dir.mkdir(parents=True, exist_ok=True)
@@ -1062,7 +1086,28 @@ class OrionMcpServer:
                             owners.setdefault(rel, []).append(entry.name)
             for rel, lst in owners.items():
                 if len(lst) > 1:
-                    conflicts.append({"file": rel, "mods": lst})
+                    entry_obj: dict[str, Any] = {"file": rel, "mods": lst}
+                    if rel.lower().endswith(".exml"):
+                        import xml.etree.ElementTree as ET
+                        prop_sets: list[set[str]] = []
+                        for mname in lst:
+                            pset: set[str] = set()
+                            try:
+                                root_el = ET.parse(mods_root / mname / rel).getroot()
+                                for el in root_el.iter("Property"):
+                                    pname = el.attrib.get("name")
+                                    if pname:
+                                        pset.add(pname)
+                            except Exception:
+                                pass
+                            prop_sets.append(pset)
+                        overlaps: set[str] = set()
+                        for i in range(len(prop_sets)):
+                            for j in range(i + 1, len(prop_sets)):
+                                overlaps |= (prop_sets[i] & prop_sets[j])
+                        if overlaps:
+                            entry_obj["overlapping_properties"] = sorted(overlaps)[:15]
+                    conflicts.append(entry_obj)
                     if len(conflicts) >= 30:
                         break
         nmspy_mods = Path(os.environ.get("APPDATA", "")) / "OrionStudio" / "plugins" / "nms-py" / "mods"

@@ -20,5 +20,6 @@ Interactive RTTI / memory prober mod for inspecting and tagging live No Man's Sk
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\ActiveProbeMod
-orion.bat install sdk\projects\ActiveProbeMod
+orion.bat build sdk\projects\ActiveProbeMod --out activeprobemod.orionmod
+orion.bat install activeprobemod.orionmod
 ```

@@ -22,5 +22,6 @@ In-game multi-tab Universal Field Terminal HUD allowing players to inspect live 
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\UniversalFieldTerminal
-orion.bat install sdk\projects\UniversalFieldTerminal
+orion.bat build sdk\projects\UniversalFieldTerminal --out universalfieldterminal.orionmod
+orion.bat install universalfieldterminal.orionmod
 ```

@@ -27,6 +27,7 @@
 #include "native/graphics/VulkanHook.h"
 #include "native/graphics/VulkanOverlay.h"
 #include "native/diagnostics/ResourceTraceHook.h"
+#include "native/diagnostics/CrashGuard.h"
 
 // ============================================================================
 // Dynamic Runtime RVAs (Auto-Resolved via AOB Scanner in Orion_Init!)
@@ -55,6 +56,10 @@ static uintptr_t g_off_player_state             = 0;
 static uintptr_t g_off_ps_units                 = 0x89C;
 static uintptr_t g_off_ps_nanites               = 0x8A0;
 static uintptr_t g_off_ship_refresh_flag        = 0;
+static uintptr_t g_off_user_settings            = 0x30E9F8;
+static uintptr_t g_off_us_music_vol             = 0x6D08;
+static uintptr_t g_off_us_sfx_vol               = 0x6D24;
+static uintptr_t g_off_us_voice_vol             = 0x6D50;
 static uintptr_t g_nms_base_cached              = 0;
 static orion::diagnostics::ExecutableFingerprint g_exe_fp{};
 static orion::events::EventQueue g_event_queue_v2(256);
@@ -275,6 +280,10 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
         adaptive_cache.GetOffset("ps_units", g_off_ps_units);
         adaptive_cache.GetOffset("ps_nanites", g_off_ps_nanites);
         adaptive_cache.GetOffset("ship_refresh_flag", g_off_ship_refresh_flag);
+        adaptive_cache.GetOffset("gapp_user_settings", g_off_user_settings);
+        adaptive_cache.GetOffset("us_music_vol", g_off_us_music_vol);
+        adaptive_cache.GetOffset("us_sfx_vol", g_off_us_sfx_vol);
+        adaptive_cache.GetOffset("us_voice_vol", g_off_us_voice_vol);
     }
 
     auto find_rva = [&](const std::initializer_list<int16_t>& pat, size_t start_off = 0) -> uintptr_t {
@@ -378,6 +387,33 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
         uintptr_t g_tmp = 0;
         derive_gapp_member(rva_award_nanites, g_tmp, g_off_player_state);
         if (g_tmp && !g_rva_gapplication) g_rva_gapplication = g_tmp;
+    }
+
+    // 1d. Dynamically resolve cGcUserSettingsData offset in cGcApplication + MusicVolume/SfxVolume/VoiceVolume
+    uintptr_t rva_audio_opts = find_rva({
+        0x48,0x8B,0x35,-1,-1,-1,-1,
+        0x48,0x8D,0x15,-1,-1,-1,-1,
+        0x41,0xB8,0x03,0x00,0x00,0x00,
+        0x0F,0x29,0xBC,0x24,-1,-1,-1,-1,
+        0x48,0x81,0xC6,-1,-1,-1,-1,
+        0x48,0x8B,0xD9,
+        0xE8,-1,-1,-1,-1,
+        0x44,0x8B,0x8E,-1,-1,-1,-1
+    });
+    if (rva_audio_opts) {
+        const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_audio_opts);
+        uint32_t us_off = *reinterpret_cast<const uint32_t*>(fn + 31);
+        uint32_t mv_off = *reinterpret_cast<const uint32_t*>(fn + 46);
+        if (us_off >= 0x10000 && us_off < 0x10000000) g_off_user_settings = us_off;
+        if (mv_off >= 0x100 && mv_off < 0x20000) {
+            g_off_us_music_vol = mv_off;
+            g_off_us_sfx_vol   = mv_off + 0x1C; // verified: 0x6D08 + 0x1C = 0x6D24
+            g_off_us_voice_vol = mv_off + 0x48; // verified: 0x6D08 + 0x48 = 0x6D50
+        }
+        if (!g_rva_gapplication) {
+            int32_t disp = *reinterpret_cast<const int32_t*>(fn + 3);
+            g_rva_gapplication = rva_audio_opts + 7 + disp;
+        }
     }
 
     // 2. Derive cGcNGuiLayer::Render (vtable[0]) directly via MSVC RTTI .?AVcGcNGuiLayer@@ (fallback: ctor LEA)
@@ -608,6 +644,10 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
     ext_cfg.GetOffset("ps_units", g_off_ps_units);
     ext_cfg.GetOffset("ps_nanites", g_off_ps_nanites);
     ext_cfg.GetOffset("ship_refresh_flag", g_off_ship_refresh_flag);
+    ext_cfg.GetOffset("gapp_user_settings", g_off_user_settings);
+    ext_cfg.GetOffset("us_music_vol", g_off_us_music_vol);
+    ext_cfg.GetOffset("us_sfx_vol", g_off_us_sfx_vol);
+    ext_cfg.GetOffset("us_voice_vol", g_off_us_voice_vol);
     ext_cfg.GetOffset("frontend_state", g_off_frontend_state);
     ext_cfg.GetOffset("input_lock_camera", g_off_input_lock_camera);
     ext_cfg.GetOffset("input_use_os_cursor", g_off_input_use_os_cursor);
@@ -642,6 +682,10 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
             {"ps_units", g_off_ps_units},
             {"ps_nanites", g_off_ps_nanites},
             {"ship_refresh_flag", g_off_ship_refresh_flag},
+            {"gapp_user_settings", g_off_user_settings},
+            {"us_music_vol", g_off_us_music_vol},
+            {"us_sfx_vol", g_off_us_sfx_vol},
+            {"us_voice_vol", g_off_us_voice_vol},
             {"frontend_state", g_off_frontend_state},
             {"input_lock_camera", g_off_input_lock_camera},
             {"input_use_os_cursor", g_off_input_use_os_cursor},
@@ -1005,10 +1049,8 @@ static void RemoveDetour(HookEntry& entry) {
             VirtualProtect(entry.target, entry.patch_len, old_prot, &old_prot);
             FlushInstructionCache(GetCurrentProcess(), entry.target, entry.patch_len);
         }
-        if (entry.trampoline) {
-            VirtualFree(entry.trampoline, 0, MEM_RELEASE);
-            entry.trampoline = nullptr;
-        }
+        // Retire trampoline instead of immediate VirtualFree while game threads may be inside it.
+        entry.trampoline = nullptr;
     } else {
         LogLayerEvent("[COEXIST] Preserving external hook chained on top of Orion detour during unload.");
     }
@@ -1583,12 +1625,18 @@ static std::atomic<bool>    g_prev_modal_applied{false};
 static std::atomic<int32_t> g_last_input_flags{-1};
 
 static void Hook_FrontendUpdateRender(void* self, float dt) {
-    g_main_dispatcher.DrainOnMainThread();
-    if (self) {
-        auto* base = reinterpret_cast<uint8_t*>(self);
-        int32_t st = *reinterpret_cast<int32_t*>(base + OFF_FRONTEND_STATE);
-        g_last_frontend_state.store(st, std::memory_order_relaxed);
-    }
+    orion::diagnostics::OrionCrashGuard::Instance().PollBootHealthy();
+    struct FrontendCtx { void* self; };
+    FrontendCtx fctx{self};
+    orion::diagnostics::SehRunGuarded([](void* p) {
+        auto* c = static_cast<FrontendCtx*>(p);
+        g_main_dispatcher.DrainOnMainThread();
+        if (c->self) {
+            auto* base = reinterpret_cast<uint8_t*>(c->self);
+            int32_t st = *reinterpret_cast<int32_t*>(base + OFF_FRONTEND_STATE);
+            g_last_frontend_state.store(st, std::memory_order_relaxed);
+        }
+    }, &fctx);
     orig_FrontendUpd(self, dt);
 }
 
@@ -1623,37 +1671,40 @@ static void Hook_InputMgrUpdate(void* self, void* arg2) {
     orig_InputUpdate(self, arg2);
 
     if (!p_GetWindowHolder || !p_GlfwSetInputMode || !p_GlfwSetCursorPos) return;
-    uint8_t* holder = p_GetWindowHolder();
-    void* glfw_win = holder ? *reinterpret_cast<void**>(holder + 0x1E0) : nullptr;
-    if (!glfw_win) return;
+    struct InputPostCtx { bool in_world; bool native_menu_open; bool want_modal; bool prev_modal; void* self; };
+    InputPostCtx ictx{in_world, native_menu_open, want_modal, prev_modal, self};
+    orion::diagnostics::SehRunGuarded([](void* raw) {
+        auto* c = static_cast<InputPostCtx*>(raw);
+        uint8_t* holder = p_GetWindowHolder();
+        void* glfw_win = holder ? *reinterpret_cast<void**>(holder + 0x1E0) : nullptr;
+        if (!glfw_win) return;
 
-    int32_t modal_cursor_mode = g_cursor_use_os.load(std::memory_order_relaxed)
-        ? GLFW_CURSOR_NORMAL
-        : GLFW_CURSOR_HIDDEN;
+        int32_t modal_cursor_mode = g_cursor_use_os.load(std::memory_order_relaxed)
+            ? GLFW_CURSOR_NORMAL
+            : GLFW_CURSOR_HIDDEN;
 
-    if (want_modal && !prev_modal) {
-        double cx = static_cast<double>(g_win_w.load(std::memory_order_relaxed)) * 0.5;
-        double cy = static_cast<double>(g_win_h.load(std::memory_order_relaxed)) * 0.5;
-        p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
-        p_GlfwSetCursorPos(glfw_win, cx, cy);
-        g_prev_modal_applied.store(true, std::memory_order_relaxed);
-        LogLayerEvent("[NATIVE_CURSOR] Unlocked mouse cursor + centered for modal UI");
-    } else if (want_modal && prev_modal) {
-        // Ensure GLFW never drifts back to GLFW_CURSOR_DISABLED
-        p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
-    } else if (!want_modal && prev_modal) {
-        // Only re-lock 3D camera if we are still in gameplay (NOT if user opened Pause/Inventory/Main Menu!)
-        if (in_world && !native_menu_open) {
-            if (self) {
-                auto* mgr = reinterpret_cast<uint8_t*>(self);
-                mgr[OFF_INPUT_LOCK_CAMERA] = 1;
-                mgr[OFF_INPUT_CURSOR_DIRTY] = 1;
+        if (c->want_modal && !c->prev_modal) {
+            double cx = static_cast<double>(g_win_w.load(std::memory_order_relaxed)) * 0.5;
+            double cy = static_cast<double>(g_win_h.load(std::memory_order_relaxed)) * 0.5;
+            p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
+            p_GlfwSetCursorPos(glfw_win, cx, cy);
+            g_prev_modal_applied.store(true, std::memory_order_relaxed);
+            LogLayerEvent("[NATIVE_CURSOR] Unlocked mouse cursor + centered for modal UI");
+        } else if (c->want_modal && c->prev_modal) {
+            p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
+        } else if (!c->want_modal && c->prev_modal) {
+            if (c->in_world && !c->native_menu_open) {
+                if (c->self) {
+                    auto* mgr = reinterpret_cast<uint8_t*>(c->self);
+                    mgr[OFF_INPUT_LOCK_CAMERA] = 1;
+                    mgr[OFF_INPUT_CURSOR_DIRTY] = 1;
+                }
+                p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+                LogLayerEvent("[NATIVE_CURSOR] Restored GLFW_CURSOR_DISABLED");
             }
-            p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-            LogLayerEvent("[NATIVE_CURSOR] Restored GLFW_CURSOR_DISABLED");
+            g_prev_modal_applied.store(false, std::memory_order_relaxed);
         }
-        g_prev_modal_applied.store(false, std::memory_order_relaxed);
-    }
+    }, &ictx);
 }
 
 static std::atomic<bool> g_mod_guard_crash_launched{false};
@@ -2134,6 +2185,9 @@ __declspec(dllexport) int32_t Orion_PlaySoundFromMemory(const uint8_t* data, uin
         delete snd;
         return 0;
     }
+    if (g_music_lpf_ready) {
+        ma_node_attach_output_bus(snd, 0, &g_music_lpf_node, 0);
+    }
     ma_sound_set_volume(snd, volume);
     ma_sound_set_looping(snd, loop ? MA_TRUE : MA_FALSE);
     ma_sound_start(snd);
@@ -2344,6 +2398,37 @@ __declspec(dllexport) bool Orion_SafeReadInt32(uint64_t addr, int32_t* out_val) 
 
 __declspec(dllexport) bool Orion_SafeReadU64(uint64_t addr, uint64_t* out_val) {
     return orion::memory::ReadU64(static_cast<uintptr_t>(addr), out_val);
+}
+
+__declspec(dllexport) bool Orion_GetAudioSettings(float* out_music, float* out_sfx, float* out_voice) {
+    if (out_music) *out_music = 1.0f;
+    if (out_sfx)   *out_sfx   = 1.0f;
+    if (out_voice) *out_voice = 1.0f;
+    if (!g_nms_base_cached || !g_rva_gapplication || !g_off_user_settings) return false;
+    uint64_t app_val = 0;
+    if (!Orion_SafeReadU64(g_nms_base_cached + g_rva_gapplication, &app_val) || app_val <= 0x10000ULL) {
+        return false;
+    }
+    uintptr_t us = static_cast<uintptr_t>(app_val) + g_off_user_settings;
+    int32_t mv = -1, sv = -1, vv = -1;
+    bool ok = false;
+    if (Orion_SafeReadInt32(us + g_off_us_music_vol, &mv) && mv >= 0 && mv <= 100) {
+        if (out_music) *out_music = static_cast<float>(mv) / 100.0f;
+        ok = true;
+    }
+    if (Orion_SafeReadInt32(us + g_off_us_sfx_vol, &sv) && sv >= 0 && sv <= 100) {
+        if (out_sfx) *out_sfx = static_cast<float>(sv) / 100.0f;
+    }
+    if (Orion_SafeReadInt32(us + g_off_us_voice_vol, &vv) && vv >= 0 && vv <= 100) {
+        if (out_voice) *out_voice = static_cast<float>(vv) / 100.0f;
+    }
+    return ok;
+}
+
+__declspec(dllexport) float Orion_GetMusicVolume() {
+    float m = 1.0f;
+    Orion_GetAudioSettings(&m, nullptr, nullptr);
+    return m;
 }
 
 __declspec(dllexport) int32_t Orion_GetLiveTelemetry(
@@ -2724,7 +2809,7 @@ __declspec(dllexport) bool Orion_StartLuauHost(const char* mods_dir, const char*
             std::filesystem::path mpath(mods_dir);
             auto fname = mpath.filename().string();
             std::filesystem::path log_dir;
-            if (_stricmp(fname.c_str(), "OrionMods") == 0 || _stricmp(fname.c_str(), "MODS") == 0) {
+            if (_stricmp(fname.c_str(), "MODS") == 0) {
                 // Portable / Standard NMS Mode: keep telemetry in storage_root or parent
                 log_dir = (storage_root && storage_root[0]) ? std::filesystem::path(storage_root) : mpath;
             } else {
@@ -2803,14 +2888,6 @@ __declspec(dllexport) DWORD WINAPI Orion_BootStandaloneDefault(LPVOID) {
     };
     write_trace("1. Orion_BootStandaloneDefault entered");
     try {
-        HMODULE exe_mod = GetModuleHandleA(nullptr);
-        Orion_Init(reinterpret_cast<uintptr_t>(exe_mod));
-        write_trace("2. Orion_Init returned");
-        int32_t vk_res = orion::reflection::OffsetsConfig::Instance().IsHookEnabled("vulkan_shaders", true)
-            ? orion::graphics::VulkanShaderHook::Instance().Install()
-            : 0;
-        write_trace("3. VulkanShaderHook::Install returned");
-
         std::string mods_dir;
         std::string storage_dir;
         std::string nms_standard_mods_dir;
@@ -2837,8 +2914,25 @@ __declspec(dllexport) DWORD WINAPI Orion_BootStandaloneDefault(LPVOID) {
             mods_dir = !nms_standard_mods_dir.empty() ? nms_standard_mods_dir : (root + "\\mods");
             storage_dir = root + "\\runtime\\mods_data";
         }
-        bool started = Orion_StartLuauHost(mods_dir.c_str(), storage_dir.c_str());
-        write_trace(started ? "4. Orion_StartLuauHost OK" : "4. Orion_StartLuauHost FALSE");
+        orion::diagnostics::OrionCrashGuard::Instance().InstallVeh(self_mod, storage_dir);
+        bool safe_mode = orion::diagnostics::OrionCrashGuard::Instance().CheckAndEnterBoot();
+
+        HMODULE exe_mod = GetModuleHandleA(nullptr);
+        Orion_Init(reinterpret_cast<uintptr_t>(exe_mod));
+        write_trace("2. Orion_Init returned");
+        int32_t vk_res = (!safe_mode && orion::reflection::OffsetsConfig::Instance().IsHookEnabled("vulkan_shaders", true))
+            ? orion::graphics::VulkanShaderHook::Instance().Install()
+            : 0;
+        write_trace("3. VulkanShaderHook::Install returned");
+
+        bool started = safe_mode
+            ? false
+            : Orion_StartLuauHost(mods_dir.c_str(), storage_dir.c_str());
+        if (safe_mode) {
+            write_trace("4. SAFE MODE ACTIVE (skipped mods after 2 consecutive startup crashes)");
+        } else {
+            write_trace(started ? "4. Orion_StartLuauHost OK" : "4. Orion_StartLuauHost FALSE");
+        }
         if (g_luau_api) {
             auto st = orion::graphics::VulkanShaderHook::Instance().GetStats();
             g_luau_api->Log("INFO", "VulkanHook",

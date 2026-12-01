@@ -38,6 +38,8 @@ int l_audio_stop(lua_State* L);
 int l_audio_playNativeSFX(lua_State* L);
 int l_audio_muteVanillaMusic(lua_State* L);
 int l_audio_setMuffle(lua_State* L);
+int l_audio_getMusicVolume(lua_State* L);
+int l_audio_getAudioSettings(lua_State* L);
 int l_audio_play3D(lua_State* L);
 int l_audio_setVolume(lua_State* L);
 int l_audio_setPaused(lua_State* L);

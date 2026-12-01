@@ -48,6 +48,12 @@ static bool InitOriginalWinmm(HMODULE self_mod = nullptr) {
     return InitOnceExecuteOnce(&g_winmm_init_once, InitOriginalWinmmOnce, self_mod, nullptr) != FALSE;
 }
 
+extern "C" void* OrionWinmmLazyResolve(size_t index) {
+    if (index >= ORION_WINMM_EXPORT_COUNT) return nullptr;
+    InitOriginalWinmm(nullptr);
+    return g_winmm_procs[index];
+}
+
 static bool IsTargetNmsProcess() {
     wchar_t exe_path[MAX_PATH]{};
     DWORD len = GetModuleFileNameW(nullptr, exe_path, MAX_PATH);
@@ -183,39 +189,27 @@ static DWORD WINAPI OrionAutoLoaderThread(LPVOID param) {
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hModule);
-        if (!InitOriginalWinmm(hModule)) {
-            return FALSE;
-        }
-        // Defer OrionCore.dll loading to the background loader thread.
+        // Never call LoadLibraryW under the Windows Loader Lock inside DllMain.
+        // g_winmm_procs is lazily resolved on first stub call or by OrionAutoLoaderThread.
         if (IsTargetNmsProcess()) {
             g_stop_event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             g_loader_thread = CreateThread(nullptr, 0, OrionAutoLoaderThread, hModule, 0, nullptr);
         }
     } else if (reason == DLL_PROCESS_DETACH) {
+        // Signal the loader thread to stop, but never WaitForSingleObject or FreeLibrary
+        // inside DllMain (both risk Loader Lock deadlocks or handle races).
         if (g_stop_event) {
             SetEvent(g_stop_event);
         }
-        // Only wait/free libraries on explicit FreeLibrary (lpReserved == nullptr);
-        // during process termination (lpReserved != nullptr), the OS cleans up handles safely.
-        if (lpReserved == nullptr) {
-            bool thread_exited = true;
+        if (lpReserved != nullptr) {
             if (g_loader_thread) {
-                DWORD wait_res = WaitForSingleObject(g_loader_thread, 5000);
-                thread_exited = (wait_res == WAIT_OBJECT_0);
                 CloseHandle(g_loader_thread);
                 g_loader_thread = nullptr;
             }
-            if (thread_exited && g_orig_winmm) {
-                FreeLibrary(g_orig_winmm);
-                g_orig_winmm = nullptr;
+            if (g_stop_event) {
+                CloseHandle(g_stop_event);
+                g_stop_event = nullptr;
             }
-        } else if (g_loader_thread) {
-            CloseHandle(g_loader_thread);
-            g_loader_thread = nullptr;
-        }
-        if (g_stop_event) {
-            CloseHandle(g_stop_event);
-            g_stop_event = nullptr;
         }
     }
     return TRUE;

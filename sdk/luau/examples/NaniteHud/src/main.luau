@@ -1,68 +1,61 @@
 --!strict
--- Pilot Mod: NaniteHud ported to Orion NLM (@orion/v1)
--- Demonstrates event-driven UI, budgeted interval polling, distributed async task,
--- capability negotiation, and isolated per-mod storage.
+-- Pilot Mod: NaniteHud upgraded to Orion API v2 (@orion/v2)
+-- Uses Vulkan Overlay HUD (zero .MBIN required) + persistent SaveService storage.
 
-local orion = require("@orion/v1")
+local nms = require("@orion/v2")
+local Player = nms:GetService("Player")
+local HudService = nms:GetService("HudService")
+local InputService = nms:GetService("InputService")
+local RunService = nms:GetService("RunService")
+local SaveService = nms:GetService("SaveService")
 
-local LAYER = "nanite_hud"
-local MBIN_PATH = "UI/HUD/NANITE_TERMINAL.MBIN"
+local Enum = nms.Enum
+local Color3 = nms.Color3
+
 local NANITE_REWARD = 1000
-
 local visible = false
-local saveData = orion.storage.load("save", { totalClaimed = 0 })
+local totalClaimed: number = SaveService:Read("totalClaimed", 0) or 0
 
 local Mod = {}
 
 function Mod.onBoot()
-    if not orion.capabilities.has("ui.nativeLayers") then
-        orion.runtime.log("WARN", "ui.nativeLayers unavailable; running in degraded mode")
-        return
-    end
+	-- Press L to toggle the Vulkan Overlay Nanite HUD
+	InputService:BindAction("ToggleNaniteHud", Enum.KeyCode.L, function()
+		visible = not visible
+		HudService:SetOverlayVisible(visible)
+		HudService:Notify("Nanite HUD", if visible then "HUD Shown (Press K to claim)" else "HUD Hidden", "info", 2.5)
+	end)
 
-    orion.ui.registerLayer(LAYER, MBIN_PATH, { captureMouse = true })
-    orion.ui.setText(LAYER, "TXT_TOTAL", "Total: " .. tostring(saveData.totalClaimed))
+	-- Press K while HUD is visible to claim Nanites
+	InputService:BindAction("ClaimNanites", Enum.KeyCode.K, function()
+		if not visible then return end
+		if Player:AwardNanites(NANITE_REWARD) then
+			totalClaimed += NANITE_REWARD
+			SaveService:Write("totalClaimed", totalClaimed)
+			HudService:Notify("Nanite HUD", "+1,000 Nanites! Total: " .. tostring(totalClaimed), "success", 3.0)
+		end
+	end)
 
-    -- UI Priority (event-driven: 0 CPU cost when idle)
-    orion.input.bindHotkey(orion.input.Keys.L, function()
-        visible = not visible
-        orion.ui.setVisible(LAYER, visible)
-    end)
+	-- Render clean Vulkan 2D Overlay panel when visible (works natively in NMS with zero .MBIN!)
+	local bg = Color3.fromHex("#13161E"):ToRGBA(0.88)
+	local accent = Color3.fromHex("#38BDF8"):ToRGBA(1.0)
+	local textCol = Color3.fromHex("#ECEEF2"):ToRGBA(1.0)
 
-    orion.ui.bindButton(LAYER, "BTN_NANITES", { x = 39.44, y = 15.05, w = 21.12, h = 3.60 }, function(_clicks: number)
-        if orion.capabilities.has("game.awardNanites") then
-            if orion.game.awardNanites(NANITE_REWARD) then
-                saveData.totalClaimed = (saveData.totalClaimed or 0) + NANITE_REWARD
-                orion.storage.save("save", saveData)
-                orion.ui.setText(LAYER, "TXT_TOTAL", "Total: " .. tostring(saveData.totalClaimed))
-                orion.events.emit("NANITE_HUD_CLAIMED", { total = saveData.totalClaimed })
-            end
-        end
-    end)
-
-    -- Secondary system (interval-based, staggered by native scheduler)
-    orion.scheduler.every(0.5, function()
-        if visible then
-            local tel = orion.game.getTelemetry()
-            orion.ui.setText(LAYER, "TXT_LOC", tel.locationName)
-        end
-    end)
-
-    -- Distributed background task (cooperative yield across frames)
-    orion.scheduler.spawn("warm_cache", function()
-        local sum = 0
-        for i = 1, 500 do
-            sum += i
-            if i % 100 == 0 then
-                orion.scheduler.yield()
-            end
-        end
-        orion.runtime.log("INFO", "NaniteHud warm_cache complete: " .. tostring(sum))
-    end)
+	RunService.RenderStepped:Connect(function(_dt: number)
+		if not visible then return end
+		HudService:BeginFrame()
+		HudService:DrawRect(32, 32, 300, 96, bg)
+		HudService:DrawRect(32, 32, 300, 3, accent)
+		HudService:DrawText(46, 46, "NANITE TERMINAL (@orion/v2)", accent, 1.0)
+		HudService:DrawText(46, 72, "Location: " .. tostring(Player.Location), textCol, 0.9)
+		HudService:DrawText(46, 94, "Total Claimed: " .. tostring(totalClaimed) .. "  [K] Claim", textCol, 0.9)
+		HudService:EndFrame()
+	end)
 end
 
 function Mod.onUnload()
-    orion.ui.setVisible(LAYER, false)
+	HudService:SetOverlayVisible(false)
+	nms:Shutdown()
 end
 
 return Mod

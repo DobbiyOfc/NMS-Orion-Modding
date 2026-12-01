@@ -23,5 +23,6 @@ Pilot HUD mod demonstrating event-driven native NGUI layers (`UI/HUD/NANITE_TERM
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\NaniteHud
-orion.bat install sdk\projects\NaniteHud
+orion.bat build sdk\projects\NaniteHud --out nanitehud.orionmod
+orion.bat install nanitehud.orionmod
 ```

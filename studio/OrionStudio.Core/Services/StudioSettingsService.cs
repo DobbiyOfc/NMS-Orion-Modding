@@ -43,6 +43,9 @@ public sealed class StudioSettings
 
     [JsonPropertyName("developer_mode")]
     public bool DeveloperMode { get; set; } = false;
+
+    [JsonPropertyName("onboarding_completed")]
+    public bool OnboardingCompleted { get; set; } = false;
 }
 
 public sealed class StudioSettingsService

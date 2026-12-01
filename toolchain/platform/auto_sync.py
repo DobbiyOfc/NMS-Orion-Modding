@@ -36,6 +36,7 @@ from toolchain.ui_tokens.config import detect_nms_game_dir
 CACHE_DIR = ORION_ROOT / "runtime" / "cache"
 FINGERPRINT_FILE = CACHE_DIR / "last_nms_fingerprint.json"
 VFS_CACHE_FILE = CACHE_DIR / "pcbanks_index.json"
+PCBANKS_MANIFEST_FILE = CACHE_DIR / "pcbanks_manifest.json"
 REPORT_FILE = ORION_ROOT / "runtime" / "telemetry" / "last_sync_report.json"
 QUARANTINE_DIR = ORION_ROOT / "runtime" / "telemetry" / "_quarantine"
 PROJECTS_DIR = ORION_ROOT / "sdk" / "projects"
@@ -56,6 +57,51 @@ def _read_pe_timestamp(exe_path: Path) -> str:
             return "0x0"
         ts = struct.unpack_from("<I", pe_hdr, 8)[0]
         return f"0x{ts:08X}"
+
+
+def _fast_pak_xxhash64(pak_path: Path, size: int) -> str:
+    """Compute fast 64-bit hash (xxhash64 if installed, else blake2b-64) over header + tail + size."""
+    import hashlib
+    sample = bytearray()
+    with pak_path.open("rb") as f:
+        sample.extend(f.read(65536))
+        if size > 131072:
+            f.seek(size - 65536)
+            sample.extend(f.read(65536))
+    sample.extend(struct.pack("<Q", size))
+    try:
+        import xxhash  # type: ignore
+        return xxhash.xxh64(bytes(sample)).hexdigest()
+    except Exception:
+        return hashlib.blake2b(bytes(sample), digest_size=8).hexdigest()
+
+
+def update_pcbanks_manifest(pcbanks_dir: Path) -> list[str]:
+    """Maintain incremental pcbanks_manifest.json (filename, size, mtime, xxhash64); return changed .pak names."""
+    old_manifest: dict[str, Any] = {}
+    if PCBANKS_MANIFEST_FILE.exists():
+        try:
+            old_manifest = json.loads(PCBANKS_MANIFEST_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            old_manifest = {}
+
+    new_manifest: dict[str, Any] = {}
+    changed: list[str] = []
+    if pcbanks_dir.exists():
+        for p in sorted(pcbanks_dir.glob("*.pak")):
+            st = p.stat()
+            prev = old_manifest.get(p.name)
+            if prev and prev.get("size") == st.st_size and prev.get("mtime") == int(st.st_mtime) and prev.get("xxhash64"):
+                new_manifest[p.name] = prev
+            else:
+                h64 = _fast_pak_xxhash64(p, st.st_size)
+                new_manifest[p.name] = {"size": st.st_size, "mtime": int(st.st_mtime), "xxhash64": h64}
+                if not prev or prev.get("xxhash64") != h64:
+                    changed.append(p.name)
+
+    PCBANKS_MANIFEST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PCBANKS_MANIFEST_FILE.write_text(json.dumps(new_manifest, indent=2), encoding="utf-8")
+    return changed
 
 
 def compute_nms_fingerprint(nms_dir: Path) -> dict[str, Any]:
@@ -145,15 +191,17 @@ def check_and_sync(
     else:
         report["stages"]["reflect_autopilot"] = {"skipped": True}
 
-    # Stage 2: Refresh OrionPak PCBANKS VFS Index Cache
+    # Stage 2: Refresh OrionPak PCBANKS VFS Index Cache (incremental xxHash64 manifest)
     try:
         pcbanks = game_dir / "GAMEDATA" / "PCBANKS"
-        if VFS_CACHE_FILE.exists() and (paks_changed or force):
+        changed_paks = update_pcbanks_manifest(pcbanks)
+        if VFS_CACHE_FILE.exists() and (paks_changed or changed_paks or force):
             VFS_CACHE_FILE.unlink()
         with PakVFS(pcbanks, cache_path=VFS_CACHE_FILE) as vfs:
             report["stages"]["orion_pak_vfs"] = {
                 "ok": True,
                 "indexed_files": len(vfs._index),
+                "changed_paks": changed_paks,
             }
     except Exception as exc:
         report["stages"]["orion_pak_vfs"] = {"ok": False, "error": str(exc)}

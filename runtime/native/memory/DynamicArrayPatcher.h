@@ -104,10 +104,26 @@ public:
         updated.count = hdr.count + 1;
         updated.flags_or_cap = hdr.flags_or_cap;
 
-        if (!orion::microkernel::SafeWriteBytes(
+        // Use 128-bit CAS when 16-byte aligned to prevent torn reads of data_ptr + count.
+        bool write_ok = false;
+        if ((array_header_addr & 0xFULL) == 0) {
+            __int64 comparand[2]{
+                static_cast<__int64>(hdr.data_ptr),
+                static_cast<__int64>((static_cast<uint64_t>(hdr.flags_or_cap) << 32) | static_cast<uint32_t>(hdr.count))
+            };
+            const __int64 exch_low = static_cast<__int64>(updated.data_ptr);
+            const __int64 exch_high = static_cast<__int64>((static_cast<uint64_t>(updated.flags_or_cap) << 32) | static_cast<uint32_t>(updated.count));
+            write_ok = (_InterlockedCompareExchange128(
+                            reinterpret_cast<volatile __int64*>(array_header_addr),
+                            exch_high, exch_low, comparand) != 0);
+        } else {
+            write_ok = orion::microkernel::SafeWriteBytes(
                 array_header_addr,
                 reinterpret_cast<const uint8_t*>(&updated),
-                static_cast<int32_t>(sizeof(LiveDynamicArrayHeader)))) {
+                static_cast<int32_t>(sizeof(LiveDynamicArrayHeader)));
+        }
+
+        if (!write_ok) {
             VirtualFree(new_buf, 0, MEM_RELEASE);
             return -8;
         }
@@ -137,8 +153,9 @@ public:
                 );
                 ++restored;
             }
+            // Retire buffer instead of immediate VirtualFree while game threads may still traverse it.
             if (it->allocated_buffer) {
-                VirtualFree(it->allocated_buffer, 0, MEM_RELEASE);
+                retired_buffers_.push_back(it->allocated_buffer);
                 it->allocated_buffer = nullptr;
             }
         }
@@ -148,6 +165,7 @@ public:
 
 private:
     std::mutex mtx_;
+    std::vector<void*> retired_buffers_;
     std::vector<ArrayBackupRecord> backups_;
 };
 

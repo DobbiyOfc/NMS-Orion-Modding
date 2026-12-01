@@ -130,7 +130,7 @@
                                 <TextBlock Text="+" DockPanel.Dock="Right" FontSize="20" VerticalAlignment="Center" />
                                 <StackPanel>
                                     <TextBlock Text="Create new project" FontSize="13" FontWeight="SemiBold" />
-                                    <TextBlock Text="Scaffold a new Orion mod" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                    <TextBlock Text="Standard NMS mod (no DLL) or Orion Luau script" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
                                 </StackPanel>
                             </DockPanel>
                         </Button>
@@ -366,115 +366,270 @@
             </Grid>
         </Grid>
 
-        <!-- Page 3: Settings & SaveGuard -->
-        <ScrollViewer Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
-                      Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" Padding="48,28">
-            <StackPanel MaxWidth="880">
-                <TextBlock Text="Settings" FontSize="20" Margin="0,0,0,18" />
+        <!-- Page 3: Settings & SaveGuard (Categorized Modern Layout) -->
+        <Grid Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"
+              Visibility="{Binding IsSettingsPage, Converter={StaticResource BoolToVis}}" Margin="48,28,48,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16" Margin="0,0,0,16">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,10">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding SdkModeBadge}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#60A5FA" VerticalAlignment="Center" />
-                            <TextBlock Text="GAME PATHS, SDK INTEGRATION &amp; RUNTIME AUTO-LOADER" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <Grid Margin="0,0,0,10">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="No Man's Sky Directory" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding NmsGameDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Optional Orion SDK Folder (leave blank for Standalone)" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding OrionSdkRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
-                            </StackPanel>
-                        </Grid>
-                        <CheckBox Content="Enable SDK integration when the SDK folder is available"
-                                  IsChecked="{Binding UseSdkIntegration}" Foreground="#D4D8E0" Margin="0,0,0,12" />
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button Content="Auto-Detect NMS" Command="{Binding AutoDetectNmsCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" />
-                                <Button Content="Edit Offsets" Command="{Binding EditOffsetsCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" ToolTip="Open orion_offsets.ini from MODS or SDK" />
-                                <Button Content="Sync &amp; Rebuild DLL" Command="{Binding RebuildRuntimeDllCommand}" Style="{StaticResource OrionFlatButton}" Margin="0,0,8,0" ToolTip="Sync MODS/orion_offsets.ini and rebuild OrionCore.dll for new mods" />
-                                <Button Content="Save &amp; Apply Settings" Command="{Binding SaveSettingsCommand}" Style="{StaticResource OrionPrimaryButton}" Margin="0,0,8,0" />
-                                <Button Content="Install Auto-Loader (winmm.dll)" Command="{Binding InstallAutoLoaderCommand}" Style="{StaticResource OrionFlatButton}" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding StatusMessage}" Foreground="#4ADE80" VerticalAlignment="Center" FontFamily="{StaticResource Font.Code}" FontSize="11" />
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
+            <!-- Settings Header + Unified Save Bar -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#4ADE80" VerticalAlignment="Center" FontFamily="{StaticResource Font.Code}" FontSize="11" Margin="0,0,14,0" MaxWidth="340" TextTrimming="CharacterEllipsis" />
+                    <Button Content="Save &amp; Apply Settings" Command="{Binding SaveSettingsCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="16,7" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                    <TextBlock Text="Game paths, code editor appearance, runtime integration &amp; SaveGuard backups" FontSize="12" Foreground="#7A8499" Margin="0,3,0,0" />
+                </StackPanel>
+            </DockPanel>
 
-                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16" Margin="0,0,0,16">
-                    <StackPanel>
-                        <TextBlock Text="CODE EDITOR (VS CODE / ROBLOX STUDIO)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,12" />
-                        <Grid Margin="0,0,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="110" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Color Theme" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding EditorThemes}" SelectedItem="{Binding EditorTheme, Mode=TwoWay}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Font Family" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding EditorFontFamilies}" SelectedItem="{Binding EditorFontFamily, Mode=TwoWay}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="4">
-                                <TextBlock Text="Tab Size" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding EditorTabSizes}" SelectedItem="{Binding EditorTabSize, Mode=TwoWay}" />
-                            </StackPanel>
-                        </Grid>
-                        <DockPanel Margin="0,0,0,12">
-                            <TextBlock DockPanel.Dock="Left" Text="Font Size" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding EditorFontSize, StringFormat={}{0} px}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" Width="46" TextAlignment="Right" />
-                            <Slider Minimum="10" Maximum="24" Value="{Binding EditorFontSize, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1" />
-                        </DockPanel>
-                        <WrapPanel Margin="0,0,0,10">
-                            <CheckBox Content="IntelliSense / Autocomplete (. &amp; Ctrl+Space)" IsChecked="{Binding EnableAutocomplete}" Foreground="#D4D8E0" Margin="0,0,18,6" />
-                            <CheckBox Content="Auto-Close Brackets &amp; Quotes" IsChecked="{Binding EnableAutoCloseBrackets}" Foreground="#D4D8E0" Margin="0,0,18,6" />
-                            <CheckBox Content="Show Line Numbers" IsChecked="{Binding ShowLineNumbers}" Foreground="#D4D8E0" Margin="0,0,18,6" />
-                            <CheckBox Content="Highlight Current Line" IsChecked="{Binding HighlightCurrentLine}" Foreground="#D4D8E0" Margin="0,0,18,6" />
-                            <CheckBox Content="Word Wrap" IsChecked="{Binding WordWrap}" Foreground="#D4D8E0" Margin="0,0,18,6" />
-                        </WrapPanel>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="Save &amp; Apply Editor Settings" Command="{Binding SaveSettingsCommand}" Style="{StaticResource OrionPrimaryButton}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+            <!-- Sub-Tabs -->
+            <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+                <!-- Tab 1: General & Game -->
+                <TabItem Header="General &amp; Game" Padding="14,7">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,18,6,0">
+                        <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                            <Border Style="{StaticResource OrionCard}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right" Content="Auto-Detect NMS" Command="{Binding AutoDetectNmsCommand}" Style="{StaticResource OrionFlatButton}" Padding="10,4" FontSize="11" />
+                                        <StackPanel>
+                                            <TextBlock Text="No Man's Sky Installation" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                            <TextBlock Text="Used for PCBANKS extraction, MODS deployment, and launching the game." FontSize="11.5" Foreground="#7A8499" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
 
-                <Border Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1" Padding="16">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,10">
-                            <Button DockPanel.Dock="Right" Content="+ Create Backup Snapshot" Command="{Binding CreateSaveBackupCommand}" Style="{StaticResource OrionPrimaryButton}" />
-                            <StackPanel>
-                                <TextBlock Text="SAVEGUARD BACKUPS (%APPDATA%\HelloGames\NMS)" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMuted}" />
-                                <TextBlock Text="Automatic pre-restore safety snapshot enabled." FontSize="11" Foreground="{StaticResource Brush.TextDim}" />
-                            </StackPanel>
-                        </DockPanel>
-                        <ItemsControl ItemsSource="{Binding SaveBackups}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="#111317" BorderBrush="#262932" BorderThickness="1" Padding="10,8" Margin="0,0,0,6">
+                                    <TextBlock Text="Game Root Directory" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Browse..." Click="OnBrowseNmsDirClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="8,0,0,0" />
+                                        <TextBox Text="{Binding NmsGameDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource OrionCard}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Border DockPanel.Dock="Right" Background="#0F172A" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SdkModeBadge}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#38BDF8" />
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="Orion SDK Integration" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                            <TextBlock Text="Optional local SDK path for building OrionCore.dll and custom offsets." FontSize="11.5" Foreground="#7A8499" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <TextBlock Text="Optional Orion SDK Folder (leave blank for Standalone)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                    <DockPanel Margin="0,0,0,14">
+                                        <Button DockPanel.Dock="Right" Content="Browse..." Click="OnBrowseSdkDirClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="8,0,0,0" />
+                                        <TextBox Text="{Binding OrionSdkRoot, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                    </DockPanel>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,0">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Content="Restore" Command="{Binding DataContext.RestoreSaveBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Foreground="#4ADE80" />
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding UseSdkIntegration}" Style="{StaticResource OrionToggleSwitch}" />
                                             <StackPanel>
-                                                <TextBlock Text="{Binding BackupId}" FontFamily="{StaticResource Font.Code}" FontSize="12" />
-                                                <TextBlock Text="{Binding SizeFormatted}" FontSize="10.5" Foreground="{StaticResource Brush.TextMuted}" />
+                                                <TextBlock Text="Enable SDK Integration" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Use local SDK toolchain when the Orion SDK folder is available." FontSize="11" Foreground="#7A8499" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Tab 2: Code Editor -->
+                <TabItem Header="Code Editor" Padding="14,7">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,18,6,0">
+                        <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                            <Border Style="{StaticResource OrionCard}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Appearance &amp; Typography" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" Margin="0,0,0,2" />
+                                    <TextBlock Text="Customize syntax theme, font family, and spacing for Luau, Python, C#, and Lua." FontSize="11.5" Foreground="#7A8499" Margin="0,0,0,14" />
+
+                                    <Grid Margin="0,0,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="115" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Color Theme" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                            <ComboBox ItemsSource="{Binding EditorThemes}" SelectedItem="{Binding EditorTheme, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Font Family" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                            <ComboBox ItemsSource="{Binding EditorFontFamilies}" SelectedItem="{Binding EditorFontFamily, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Tab Size" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                            <ComboBox ItemsSource="{Binding EditorTabSizes}" SelectedItem="{Binding EditorTabSize, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <DockPanel Margin="0,0,0,14">
+                                        <TextBlock DockPanel.Dock="Left" Text="Font Size" FontSize="11.5" Foreground="#CBD5E1" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                        <Border DockPanel.Dock="Right" Background="#112233" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding EditorFontSize, StringFormat={}{0} px}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#38BDF8" />
+                                        </Border>
+                                        <Slider Minimum="10" Maximum="24" Value="{Binding EditorFontSize, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,0,12,0" />
+                                    </DockPanel>
+
+                                    <!-- Live Font & Size Preview -->
+                                    <Border Background="#111319" BorderBrush="#242936" BorderThickness="1" CornerRadius="8" Padding="14,10">
+                                        <StackPanel>
+                                            <TextBlock Text="LIVE PREVIEW" FontSize="9.5" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6" />
+                                            <TextBlock FontFamily="{Binding EditorFontFamily}" FontSize="{Binding EditorFontSize}" Foreground="#E2E8F0">
+                                                <Run Text="local " Foreground="#C084FC" /><Run Text="mod" Foreground="#38BDF8" /><Run Text=" = Orion.RegisterMod(" /><Run Text="&quot;StarWars_SFX&quot;" Foreground="#4ADE80" /><Run Text=")" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource OrionCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Editor Behavior" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" Margin="0,0,0,12" />
+
+                                    <DockPanel Margin="0,0,0,12">
+                                        <CheckBox DockPanel.Dock="Right" IsChecked="{Binding EnableAutocomplete}" Style="{StaticResource OrionToggleSwitch}" />
+                                        <StackPanel>
+                                            <TextBlock Text="IntelliSense &amp; Autocomplete" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                            <TextBlock Text="Show NMS &amp; @orion/v1 completions on '.' or Ctrl+Space." FontSize="11" Foreground="#7A8499" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,12">
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding EnableAutoCloseBrackets}" Style="{StaticResource OrionToggleSwitch}" />
+                                            <StackPanel>
+                                                <TextBlock Text="Auto-Close Brackets &amp; Quotes" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Automatically insert matching (), [], {} and quotes." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,12">
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding ShowLineNumbers}" Style="{StaticResource OrionToggleSwitch}" />
+                                            <StackPanel>
+                                                <TextBlock Text="Show Line Numbers" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Display line gutter on the left side of the code editor." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,12">
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding HighlightCurrentLine}" Style="{StaticResource OrionToggleSwitch}" />
+                                            <StackPanel>
+                                                <TextBlock Text="Highlight Current Line" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Subtly emphasize the active cursor line." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding WordWrap}" Style="{StaticResource OrionToggleSwitch}" />
+                                            <StackPanel>
+                                                <TextBlock Text="Word Wrap" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Wrap long lines instead of scrolling horizontally." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Tab 3: Runtime & SDK (Advanced) -->
+                <TabItem Header="Runtime &amp; SDK" Padding="14,7">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,18,6,0">
+                        <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                            <Border Style="{StaticResource OrionCard}">
+                                <StackPanel>
+                                    <TextBlock Text="OrionCore Runtime &amp; Memory Offsets" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" Margin="0,0,0,4" />
+                                    <TextBlock Text="Advanced tools for managing winmm.dll auto-loading, memory offsets, and rebuilding OrionCore.dll." FontSize="11.5" Foreground="#7A8499" Margin="0,0,0,16" />
+
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right" Content="Install Auto-Loader (winmm.dll)" Command="{Binding InstallAutoLoaderCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" />
+                                        <StackPanel>
+                                            <TextBlock Text="Runtime Auto-Loader" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                            <TextBlock Text="Install winmm.dll proxy into the No Man's Sky Binaries folder." FontSize="11" Foreground="#7A8499" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,12">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Edit Offsets" Command="{Binding EditOffsetsCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" ToolTip="Open orion_offsets.ini from MODS or SDK" />
+                                            <StackPanel>
+                                                <TextBlock Text="Offsets Configuration (orion_offsets.ini)" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Open and inspect memory offset definitions for the current NMS build." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <Border BorderBrush="#212633" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Sync &amp; Rebuild DLL" Command="{Binding RebuildRuntimeDllCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" ToolTip="Sync MODS/orion_offsets.ini and rebuild OrionCore.dll for new mods" />
+                                            <StackPanel>
+                                                <TextBlock Text="Sync &amp; Rebuild OrionCore.dll" FontSize="12.5" FontWeight="Medium" Foreground="#E2E8F0" />
+                                                <TextBlock Text="Synchronize MODS/orion_offsets.ini and recompile the runtime DLL." FontSize="11" Foreground="#7A8499" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Tab 4: SaveGuard Backups -->
+                <TabItem Header="SaveGuard Backups" Padding="14,7">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,18,6,0">
+                        <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                            <Border Style="{StaticResource OrionCard}">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,14">
+                                        <Button DockPanel.Dock="Right" Content="+ Create Backup Snapshot" Command="{Binding CreateSaveBackupCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="12,6" />
+                                        <StackPanel>
+                                            <TextBlock Text="SaveGuard Backups (%APPDATA%\HelloGames\NMS)" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                            <TextBlock Text="Automatic pre-restore safety snapshot is enabled before every restore." FontSize="11.5" Foreground="#7A8499" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding SaveBackups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#111319" BorderBrush="#242936" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="Restore" Command="{Binding DataContext.RestoreSaveBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Foreground="#4ADE80" Padding="12,5" />
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding BackupId}" FontFamily="{StaticResource Font.Code}" FontSize="12" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                                            <TextBlock Text="{Binding SizeFormatted}" FontSize="11" Foreground="#7A8499" Margin="0,2,0,0" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Grid>
 
         <!-- Page 4: MCP Server & AI Integration (Clean Minimalist Layout) -->
         <ScrollViewer Grid.Column="1" Style="{StaticResource AnimatablePageStyle}"

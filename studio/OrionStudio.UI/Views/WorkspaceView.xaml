@@ -5,6 +5,7 @@
              xmlns:helix="http://helix-toolkit.org/wpf"
              xmlns:vm="clr-namespace:OrionStudio.Core.ViewModels;assembly=OrionStudio.Core"
              xmlns:tools="clr-namespace:OrionStudio.UI.Views.Tools"
+             xmlns:controls="clr-namespace:OrionStudio.UI.Controls"
              Background="{StaticResource Brush.Base}">
     <Grid>
         <Grid.RowDefinitions>
@@ -12,123 +13,196 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Clean Flat Icon Toolbar (WolvenKit Style) -->
-        <Border Grid.Row="0" Background="#14161A" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,0,1" Padding="14,0">
+        <!-- Clean Modern Workspace Toolbar -->
+        <Border Grid.Row="0" Background="#12151C" BorderBrush="#212531" BorderThickness="0,0,0,1" Padding="14,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="#2E1065" BorderBrush="#7C3AED" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,6,0"
+                    <Border Background="#2E1065" BorderBrush="#7C3AED" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,8,0"
                             Visibility="{Binding IsDeveloperMode, Converter={StaticResource BoolToVis}}"
                             ToolTip="Developer Mode Active (Ctrl+Shift+D to toggle)">
                         <TextBlock Text="DEV MODE" FontSize="10" FontWeight="Bold" Foreground="#DDD6FE" VerticalAlignment="Center" />
                     </Border>
-                    <Button Command="{Binding ToggleProjectExplorerCommand}" Style="{StaticResource OrionToolButton}">
+                    <Button Command="{Binding ToggleProjectExplorerCommand}" Style="{StaticResource OrionToolButton}" Padding="9,4">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-source.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="Project Explorer" />
+                            <TextBlock Text="Project Explorer" FontSize="11.5" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding ToggleAssetBrowserCommand}" Style="{StaticResource OrionToolButton}">
+                    <Button Command="{Binding ToggleAssetBrowserCommand}" Style="{StaticResource OrionToolButton}" Padding="9,4" Margin="2,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-archive.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="Asset Browser" />
+                            <TextBlock Text="Asset Browser" FontSize="11.5" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Click="OnNewFileClick" Style="{StaticResource OrionToolButton}" ToolTip="Create a new script file (.py / .cs / .luau / .lua) in the active project">
+                    <Button Click="OnNewFileClick" Style="{StaticResource OrionToolButton}" Padding="9,4" ToolTip="Create a new script file (.py / .cs / .luau / .lua) in the active project">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-new.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="New File" />
+                            <TextBlock Text="New File" FontSize="11.5" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding SaveAllCommand}" Style="{StaticResource OrionToolButton}">
+                    <Button Command="{Binding SaveAllCommand}" Style="{StaticResource OrionToolButton}" Padding="9,4">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-save.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="Save" />
+                            <TextBlock Text="Save" FontSize="11.5" />
                         </StackPanel>
                     </Button>
-                    <Border Width="1" Height="16" Background="#2C2F38" Margin="4,0" />
-                    <Button Command="{Binding RunAdvancedTestsCommand}" Style="{StaticResource OrionToolButton}" ToolTip="Run Advanced Test Suite &amp; View Live Logs (Luau / Python / C# / Lua)">
+                    <Button Command="{Binding OpenModManifestEditorCommand}" Style="{StaticResource OrionToolButton}" Padding="9,4" Margin="2,0,0,0"
+                            ToolTip="Quickly edit orion_mod.json (Memory limit, Frame budget, Permissions, Metadata)">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🧪" FontSize="12" Margin="0,0,5,0" />
-                            <TextBlock Text="Run Tests" FontWeight="SemiBold" Foreground="#A7F3D0" />
+                            <TextBlock Text="⚙" FontSize="12" Foreground="#4ADE80" Margin="0,0,5,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Mod JSON" FontSize="11.5" Foreground="#E2E8F0" />
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding PackOrionModCommand}" Style="{StaticResource OrionToolButton}"
-                            Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
+                    <Border Width="1" Height="16" Background="#272C38" Margin="8,0" />
+
+                    <!-- 3-Layer Validation -->
+                    <Button Command="{Binding ValidateProjectCommand}" Style="{StaticResource OrionToolButton}" Padding="9,4" ToolTip="Validate code (Syntax + Manifest/Assets + Sandbox Dry-Run)">
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-pack.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="Pack .orionmod" />
+                            <Path Data="M 1.5,6 L 4.5,9 L 10.5,2.5" Stroke="#38BDF8" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="11" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Validate" FontWeight="SemiBold" Foreground="#BAE6FD" FontSize="11.5" />
                         </StackPanel>
                     </Button>
-                    <!-- Split Button: Install Mod / Install & Launch -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0">
-                        <Button Command="{Binding ExecuteSelectedInstallCommand}" Style="{StaticResource OrionToolButton}" Padding="8,4"
-                                ToolTip="Run selected install action (use dropdown to switch between Install Mod and Install &amp; Launch)">
-                            <StackPanel Orientation="Horizontal">
-                                <Image Width="14" Height="14" Margin="0,0,6,0">
-                                    <Image.Style>
-                                        <Style TargetType="Image">
-                                            <Setter Property="Source" Value="pack://application:,,,/OrionStudio;component/Assets/Icons/action-install.png" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsInstallAndLaunchMode}" Value="True">
-                                                    <Setter Property="Source" Value="pack://application:,,,/OrionStudio;component/Assets/Icons/action-launch.png" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Image.Style>
-                                </Image>
-                                <TextBlock Text="{Binding SelectedInstallMode}" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Button>
-                        <Button Click="OnInstallModeDropdownClick" Style="{StaticResource OrionToolButton}" Padding="5,4" Margin="-2,0,0,0"
-                                ToolTip="Switch between Install Mod and Install &amp; Launch">
-                            <TextBlock Text="▾" FontSize="11" />
-                            <Button.ContextMenu>
-                                <ContextMenu Style="{StaticResource OrionDropdownMenu}">
-                                    <MenuItem Header="Install Mod" Command="{Binding SetInstallModeCommand}" CommandParameter="Install Mod" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" />
-                                    <MenuItem Header="Install &amp; Launch" Command="{Binding SetInstallModeCommand}" CommandParameter="Install &amp; Launch" Style="{StaticResource OrionDropdownItem}" BorderBrush="#22C55E" InputGestureText="F5" />
-                                    <Separator Style="{StaticResource OrionDropdownSeparator}" Visibility="{Binding IsNmsPyBackend, Converter={StaticResource BoolToVis}}" />
-                                    <MenuItem Header="📂 Set pyMHF Mods Folder..." Click="OnSetPyMhfModsFolderClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA"
-                                              Visibility="{Binding IsNmsPyBackend, Converter={StaticResource BoolToVis}}" />
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
-                    </StackPanel>
-                    <Button Command="{Binding HotReloadCommand}" Style="{StaticResource OrionToolButton}"
-                            Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
+
+                    <!-- Unified Smart Action Split Button (F5): Test in Game / Deploy & Hot Reload -->
+                    <Border CornerRadius="6" BorderThickness="1" Margin="6,0" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#12241A" />
+                                <Setter Property="BorderBrush" Value="#215437" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsNmsRunning}" Value="True">
+                                        <Setter Property="Background" Value="#281C0E" />
+                                        <Setter Property="BorderBrush" Value="#92400E" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-hotreload.png" Width="14" Height="14" Margin="0,0,6,0" />
-                            <TextBlock Text="Hot Reload" />
+                            <Button Command="{Binding SmartTestInGameCommand}" Padding="10,4" Cursor="Hand" ToolTip="{Binding SmartTestButtonTooltip}">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="Foreground" Value="#4ADE80" />
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5,0,0,5" Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNmsRunning}" Value="True">
+                                                <Setter Property="Foreground" Value="#FBBF24" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M 1,1 L 9,5.5 L 1,10 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Width="9" Height="11" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SmartTestButtonLabel}" FontWeight="SemiBold" FontSize="11.5" />
+                                    <TextBlock Text="F5" FontFamily="{StaticResource Font.Code}" FontSize="10" Opacity="0.7" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Border Width="1" Background="#25FFFFFF" Margin="0,4" />
+                            <Button Click="OnInstallModeDropdownClick" Padding="7,4" Cursor="Hand" ToolTip="Manual Pack / Install / Launch options">
+                                <Button.Style>
+                                    <Style TargetType="Button">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="Foreground" Value="#94A3B8" />
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="0,5,5,0" Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Bd" Property="Background" Value="#1AFFFFFF" />
+                                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Button.Style>
+                                <Path Data="M 0,0 L 3.5,3.5 L 7,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+                                <Button.ContextMenu>
+                                    <ContextMenu Style="{StaticResource OrionDropdownMenu}">
+                                        <MenuItem Header="VALIDATION &amp; TESTS" Style="{StaticResource OrionDropdownSectionHeader}" />
+                                        <MenuItem Header="Validate (3-Layer Check)" Command="{Binding ValidateProjectCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" />
+                                        <MenuItem Header="Run Full Test Suite" Command="{Binding RunAdvancedTestsCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA" />
+                                        <MenuItem Header="Run / Dry-Run Active File" Command="{Binding RunActiveFileCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#22C55E" />
+                                        <Separator Style="{StaticResource OrionDropdownSeparator}" />
+                                        <MenuItem Header="DEPLOY &amp; LAUNCH" Style="{StaticResource OrionDropdownSectionHeader}" />
+                                        <MenuItem Header="Pack .orionmod Only" Command="{Binding PackOrionModCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" InputGestureText="F6" Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="Install Mod Only (no launch)" Command="{Binding InstallModCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" />
+                                        <MenuItem Header="Install &amp; Launch NMS" Command="{Binding InstallAndLaunchCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#22C55E" />
+                                        <MenuItem Header="Hot Reload (OrionCore IPC)" Command="{Binding HotReloadCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#FB923C" Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}" />
+                                        <Separator Style="{StaticResource OrionDropdownSeparator}" Visibility="{Binding IsNmsPyBackend, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="Set pyMHF Mods Folder..." Click="OnSetPyMhfModsFolderClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA"
+                                                  Visibility="{Binding IsNmsPyBackend, Converter={StaticResource BoolToVis}}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </StackPanel>
-                    </Button>
-                    <Border Width="1" Height="16" Background="#2C2F38" Margin="6,0" />
-                    <!-- Quick Shortcuts for Frequently Used Tools -->
-                    <Button Command="{Binding OpenConverterShortcutCommand}" Style="{StaticResource OrionToolButton}" ToolTip="Open 3D Importer / Converter">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/file-3d-convert.png" Width="14" Height="14" Margin="0,0,5,0" />
-                            <TextBlock Text="3D Importer" />
+                    </Border>
+
+                    <!-- Live NMS Process Status Pill -->
+                    <Border CornerRadius="6" Padding="9,3" Margin="4,0,0,0" BorderThickness="1" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#161922" />
+                                <Setter Property="BorderBrush" Value="#252A36" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsNmsRunning}" Value="True">
+                                        <Setter Property="Background" Value="#10251A" />
+                                        <Setter Property="BorderBrush" Value="#1B5E38" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#64748B" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNmsRunning}" Value="True">
+                                                <Setter Property="Fill" Value="#4ADE80" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding NmsStatusBadgeText}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#94A3B8" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNmsRunning}" Value="True">
+                                                <Setter Property="Foreground" Value="#4ADE80" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
-                    </Button>
-                    <Button Command="{Binding OpenAnimationEditorCommand}" Style="{StaticResource OrionToolButton}" ToolTip="Open 3D Animation Editor (.SCENE.MBIN / .ANIM.MBIN)">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-launch.png" Width="14" Height="14" Margin="0,0,5,0" />
-                            <TextBlock Text="Anim Editor" />
-                        </StackPanel>
-                    </Button>
-                    <Button Click="OnOpen3DPreviewShortcutClick" Style="{StaticResource OrionToolButton}" ToolTip="Open 3D / .DDS / .SCENE.MBIN Previewer">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/file-3d.png" Width="14" Height="14" Margin="0,0,5,0" />
-                            <TextBlock Text="3D Preview" />
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{Binding DataContext.OpenGameResearchCommand, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource OrionToolButton}" ToolTip="Open Game Data Browser (Localization / Catalog / Search)">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/file-delta.png" Width="14" Height="14" Margin="0,0,5,0" />
-                            <TextBlock Text="Data Browser" />
-                        </StackPanel>
-                    </Button>
+                    </Border>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -152,77 +226,91 @@
                 </Button>
             </Border>
 
-            <!-- LEFT PANEL: PROJECT EXPLORER + FILE INFORMATION (COLLAPSED BY DEFAULT, ANIMATED) -->
-            <Border Grid.Column="1" Width="256" Background="{StaticResource Brush.Sidebar}" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,1,0"
+            <!-- LEFT PANEL: REDESIGNED PROJECT EXPLORER + PROPERTIES -->
+            <Border Grid.Column="1" Width="272" Background="{StaticResource Brush.Sidebar}" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,1,0"
                     Style="{StaticResource AnimatableLeftDrawerStyle}"
                     Visibility="{Binding IsProjectExplorerVisible, Converter={StaticResource BoolToVis}}">
                 <Grid>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="28" />
+                        <RowDefinition Height="36" />
                         <RowDefinition Height="28" />
                         <RowDefinition Height="28" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="220" />
+                        <RowDefinition Height="206" />
                     </Grid.RowDefinitions>
 
-                    <DockPanel Grid.Row="0" Margin="10,0">
-                        <Button DockPanel.Dock="Right" Content="✕" Command="{Binding ToggleProjectExplorerCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" />
+                    <!-- Header + Segmented Mode Switcher -->
+                    <Border Grid.Row="0" Background="#111318" BorderBrush="#20242E" BorderThickness="0,0,0,1" Padding="10,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding ToggleProjectExplorerCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" Padding="4,2" ToolTip="Collapse Explorer" />
+                            <Border Background="#181B24" BorderBrush="#262B38" BorderThickness="1" CornerRadius="5" Padding="2" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Objects" Command="{Binding SetExplorerModeCommand}" CommandParameter="Objects" Padding="8,2" FontSize="10.5" Cursor="Hand"
+                                            Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsObjectsExplorerMode}" Value="True">
+                                                        <Setter Property="Background" Value="#2563EB" />
+                                                        <Setter Property="Foreground" Value="#FFFFFF" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="Files" Command="{Binding SetExplorerModeCommand}" CommandParameter="Files" Padding="8,2" FontSize="10.5" Cursor="Hand">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsFilesExplorerMode}" Value="True">
+                                                        <Setter Property="Background" Value="#2563EB" />
+                                                        <Setter Property="Foreground" Value="#FFFFFF" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="Workspace" Command="{Binding SetExplorerModeCommand}" CommandParameter="Workspace" Padding="8,2" FontSize="10.5" Cursor="Hand"
+                                            ToolTip="Mod Workspace: extracted, converted, modified &amp; compiled assets">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
+                                                <Setter Property="Background" Value="Transparent" />
+                                                <Setter Property="BorderThickness" Value="0" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsWorkspaceExplorerMode}" Value="True">
+                                                        <Setter Property="Background" Value="#2563EB" />
+                                                        <Setter Property="Foreground" Value="#FFFFFF" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Clean Filter Pills -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="8,3" VerticalAlignment="Center">
+                        <Button Content="All" Command="{Binding SetProjectFilterCommand}" CommandParameter="ALL" Style="{StaticResource OrionFlatButton}" Padding="8,1" FontSize="10" Margin="0,0,4,0" />
+                        <Button Content="Source" Command="{Binding SetProjectFilterCommand}" CommandParameter="source" Style="{StaticResource OrionFlatButton}" Padding="8,1" FontSize="10" Background="#3B181C" BorderBrush="#7F1D1D" Foreground="#FCA5A5" Margin="0,0,4,0" />
+                        <Button Content="Raw" Command="{Binding SetProjectFilterCommand}" CommandParameter="raw" Style="{StaticResource OrionFlatButton}" Padding="8,1" FontSize="10" Background="#0F293A" BorderBrush="#0369A1" Foreground="#7DD3FC" Margin="0,0,4,0" />
+                        <Button Content="Resources" Command="{Binding SetProjectFilterCommand}" CommandParameter="resources" Style="{StaticResource OrionFlatButton}" Padding="8,1" FontSize="10" Background="#102C2A" BorderBrush="#0F766E" Foreground="#5EEAD4" />
+                    </StackPanel>
+
+                    <!-- Compact Action Strip -->
+                    <Border Grid.Row="2" Background="#12141A" BorderBrush="#1F232D" BorderThickness="0,1,0,1" Padding="8,2">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Explorer" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <Button Content="Objects" Command="{Binding SetExplorerModeCommand}" CommandParameter="Objects" Padding="6,1" FontSize="10" Margin="0,0,2,0" Cursor="Hand"
-                                    Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsObjectsExplorerMode}" Value="True">
-                                                <Setter Property="Background" Value="#2563EB" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="Files" Command="{Binding SetExplorerModeCommand}" CommandParameter="Files" Padding="6,1" FontSize="10" Margin="0,0,2,0" Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsFilesExplorerMode}" Value="True">
-                                                <Setter Property="Background" Value="#2563EB" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Content="Workspace" Command="{Binding SetExplorerModeCommand}" CommandParameter="Workspace" Padding="6,1" FontSize="10" Cursor="Hand"
-                                    ToolTip="Mod Workspace: extracted, converted, modified &amp; compiled assets">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsWorkspaceExplorerMode}" Value="True">
-                                                <Setter Property="Background" Value="#2563EB" />
-                                                <Setter Property="Foreground" Value="#FFFFFF" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                            <Button Content="+ MBIN" Click="OnCreateNewMbinClick" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Create a new valid NMS .MBIN + .MXML from any schema template" />
+                            <Button Content="↻ Regen" Command="{Binding RegenerateProjectMbinsCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Regenerate all .MBIN files in project from .MXML / current NMS schema" />
+                            <Button Content="+ DDS" Click="OnImportTextureClick" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Import PNG/JPG/TGA texture and convert to NMS .DDS" />
+                            <Button Content="↩ Undo" Command="{Binding RestoreLastRemovedFileCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" ToolTip="Restore last removed file from .orion_trash" />
                         </StackPanel>
-                    </DockPanel>
-
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="8,2">
-                        <Button Content="ALL" Command="{Binding SetProjectFilterCommand}" CommandParameter="ALL" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10.5" Margin="0,0,4,0" />
-                        <Button Content="SOURCE" Command="{Binding SetProjectFilterCommand}" CommandParameter="source" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10.5" Background="#C62828" Foreground="#FFFFFF" Margin="0,0,4,0" />
-                        <Button Content="raw" Command="{Binding SetProjectFilterCommand}" CommandParameter="raw" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10.5" Background="#0284C7" Foreground="#FFFFFF" Margin="0,0,4,0" />
-                        <Button Content="RESOURCES" Command="{Binding SetProjectFilterCommand}" CommandParameter="resources" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10.5" Background="#0D9488" Foreground="#FFFFFF" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="8,2">
-                        <Button Content="+ MBIN" Click="OnCreateNewMbinClick" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Create a new valid NMS .MBIN + .MXML from any schema template" />
-                        <Button Content="↻ Regen" Command="{Binding RegenerateProjectMbinsCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Regenerate all .MBIN files in project from .MXML / current NMS schema" />
-                        <Button Content="+ DDS" Click="OnImportTextureClick" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" ToolTip="Import PNG/JPG/TGA texture and convert to NMS .DDS" />
-                        <Button Content="↩ Undo" Command="{Binding RestoreLastRemovedFileCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" ToolTip="Restore last removed file from .orion_trash" />
-                    </StackPanel>
+                    </Border>
 
                     <TreeView x:Name="ProjectTreeView" Grid.Row="3" ItemsSource="{Binding ProjectTree}" Background="Transparent" BorderThickness="0" Padding="4"
                               AllowDrop="True"
@@ -400,14 +488,14 @@
 
                 <Grid Grid.Row="0">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="30" />
+                        <RowDefinition Height="34" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Closable Tab Strip (Custom Dark Orion Tab Template) -->
-                    <Border Grid.Row="0" Background="#121418" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,0,0,1">
+                    <!-- Closable Tab Strip (Refined Dark Orion Tab Bar) -->
+                    <Border Grid.Row="0" Background="#111318" BorderBrush="#212530" BorderThickness="0,0,0,1">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Close All" Command="{Binding CloseAllDocumentsCommand}" Style="{StaticResource OrionToolButton}" FontSize="10.5" Margin="0,0,4,0" />
+                            <Button DockPanel.Dock="Right" Content="Close All" Command="{Binding CloseAllDocumentsCommand}" Style="{StaticResource OrionToolButton}" FontSize="10.5" Foreground="#8B919E" Padding="8,3" Margin="0,0,6,0" />
                             <ListBox ItemsSource="{Binding OpenDocuments}" SelectedItem="{Binding ActiveDocument}"
                                      Background="Transparent" BorderThickness="0" ScrollViewer.VerticalScrollBarVisibility="Disabled">
                                 <ListBox.ItemsPanel>
@@ -420,19 +508,19 @@
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border x:Name="TabBd" Height="30" Padding="11,0,7,0"
-                                                            Background="#16181E" BorderBrush="#242730" BorderThickness="0,0,1,0">
+                                                    <Border x:Name="TabBd" Height="34" Padding="12,0,8,0"
+                                                            Background="#14161D" BorderBrush="#212530" BorderThickness="0,0,1,0">
                                                         <Grid>
-                                                            <Border x:Name="TopAccent" Height="2" VerticalAlignment="Top" Margin="-11,0,-7,0" Background="Transparent" />
+                                                            <Border x:Name="TopAccent" Height="2" VerticalAlignment="Top" Margin="-12,0,-8,0" Background="Transparent" />
                                                             <ContentPresenter VerticalAlignment="Center" />
                                                         </Grid>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="TabBd" Property="Background" Value="#1D2028" />
+                                                            <Setter TargetName="TabBd" Property="Background" Value="#1A1D26" />
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="TabBd" Property="Background" Value="#1E2128" />
+                                                            <Setter TargetName="TabBd" Property="Background" Value="#1B1E26" />
                                                             <Setter TargetName="TopAccent" Property="Background" Value="{StaticResource Brush.BrandRed}" />
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
@@ -444,10 +532,38 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Image Source="{Binding IconUri}" Width="13" Height="13" Margin="0,0,7,0" />
-                                            <TextBlock Text="{Binding Title}" FontSize="11.5" Foreground="#ECEEF2" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                            <Button Content="×" Command="{Binding DataContext.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}" Background="Transparent" BorderThickness="0" Foreground="#8B919E" Padding="2,0" Cursor="Hand" />
+                                            <Image Source="{Binding IconUri}" Width="14" Height="14" Margin="0,0,7,0" />
+                                            <TextBlock Text="{Binding Title}" FontSize="11.5" Foreground="#ECEEF2" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <Ellipse Width="6" Height="6" Fill="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                     Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}"
+                                                     ToolTip="Unsaved changes" />
+                                            <Button Command="{Binding DataContext.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Cursor="Hand" ToolTip="Close tab">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
+                                                        <Setter Property="Background" Value="Transparent" />
+                                                        <Setter Property="BorderThickness" Value="0" />
+                                                        <Setter Property="Foreground" Value="#64748B" />
+                                                        <Setter Property="Width" Value="18" />
+                                                        <Setter Property="Height" Value="18" />
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="CloseBd" Background="{TemplateBinding Background}" CornerRadius="4">
+                                                                        <Path Data="M 0,0 L 6,6 M 6,0 L 0,6" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="CloseBd" Property="Background" Value="#2A2F3D" />
+                                                                            <Setter Property="Foreground" Value="#FFFFFF" />
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -458,12 +574,47 @@
                     <!-- Active Document Content OR Empty Watermark Canvas -->
                     <Grid Grid.Row="1">
                         <!-- Empty Canvas when all tabs are closed -->
-                        <Border Background="#15171B">
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Image Source="pack://application:,,,/OrionStudio;component/Assets/IconNObg.png" Width="64" Height="64" Opacity="0.16" Margin="0,0,0,14" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <TextBlock Text="No open documents" FontSize="14" Foreground="#8B919E" HorizontalAlignment="Center" />
-                                <TextBlock Text="Open a file from Project Explorer, Asset Browser, or launch 3D &amp; Anim → NMS:" FontSize="11.5" Foreground="#636875" Margin="0,4,0,12" HorizontalAlignment="Center" />
-                                <Button Content="Open 3D &amp; Anim → NMS Converter" Click="OnOpenConverterClick" Style="{StaticResource OrionFlatButton}" HorizontalAlignment="Center" />
+                        <Border Background="#14171D">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                                <Image Source="pack://application:,,,/OrionStudio;component/Assets/IconNObg.png" Width="56" Height="56" Opacity="0.18" Margin="0,0,0,14" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="No open documents" FontSize="15" FontWeight="SemiBold" Foreground="#CBD5E1" HorizontalAlignment="Center" />
+                                <TextBlock Text="Pick a file from Project Explorer or start with a quick action below." FontSize="11.5" Foreground="#64748B" Margin="0,4,0,18" HorizontalAlignment="Center" />
+
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,22">
+                                    <Button Content="+ New Script" Click="OnNewFileClick" Style="{StaticResource OrionPrimaryButton}" Padding="12,6" Margin="0,0,8,0" />
+                                    <Button Content="3D &amp; Anim → NMS" Click="OnOpenConverterClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="0,0,8,0" />
+                                    <Button Content="Project Explorer" Command="{Binding ToggleProjectExplorerCommand}" Style="{StaticResource OrionFlatButton}" Padding="12,6" />
+                                </StackPanel>
+
+                                <Border Background="#181C25" BorderBrush="#242936" BorderThickness="1" CornerRadius="10" Padding="16,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Border Style="{StaticResource OrionKeycap}" DockPanel.Dock="Right" Margin="14,0,0,0"><TextBlock Text="Ctrl+K" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#94A3B8" /></Border>
+                                                <TextBlock Text="Command Palette" FontSize="11" Foreground="#8B919E" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <Border Style="{StaticResource OrionKeycap}" DockPanel.Dock="Right" Margin="14,0,0,0"><TextBlock Text="Ctrl+Shift+F" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#94A3B8" /></Border>
+                                                <TextBlock Text="Find in Project" FontSize="11" Foreground="#8B919E" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <DockPanel Margin="0,0,0,8">
+                                                <Border Style="{StaticResource OrionKeycap}" DockPanel.Dock="Right" Margin="14,0,0,0"><TextBlock Text="F5" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#94A3B8" /></Border>
+                                                <TextBlock Text="Test in Game" FontSize="11" Foreground="#8B919E" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <DockPanel>
+                                                <Border Style="{StaticResource OrionKeycap}" DockPanel.Dock="Right" Margin="14,0,0,0"><TextBlock Text="F8" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#94A3B8" /></Border>
+                                                <TextBlock Text="Mod Guard" FontSize="11" Foreground="#8B919E" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </StackPanel>
                         </Border>
 
@@ -486,40 +637,101 @@
                                     <tools:QueryRunnerView />
                                 </DataTemplate>
 
-                                <!-- Code-First Luau Document (+ Read-Only Preview HUD button) -->
+                                <!-- Code-First Luau Document (Refined IDE Header + Editor + Status Bar) -->
                                 <DataTemplate DataType="{x:Type vm:LuauDocumentViewModel}">
                                     <Grid>
                                         <Grid.RowDefinitions>
-                                            <RowDefinition Height="28" />
+                                            <RowDefinition Height="34" />
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
-                                        <Border Grid.Row="0" Background="#1D1F25" BorderBrush="#272A32" BorderThickness="0,0,0,1" Padding="10,0">
+                                        <Border Grid.Row="0" Background="#161920" BorderBrush="#232733" BorderThickness="0,0,0,1" Padding="12,0">
                                             <DockPanel>
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Command="{Binding PreviewHudCommand}"
-                                                            Visibility="{Binding IsHudScript, Converter={StaticResource BoolToVis}}"
-                                                            Style="{StaticResource OrionFlatButton}" Padding="8,2" Margin="0,0,6,0"
-                                                            Foreground="#FBBF24" BorderBrush="#4D3C18">
+                                                    <Button Click="OnOpenVisualPropertyEditorClick"
+                                                            Visibility="{Binding IsExmlFile, Converter={StaticResource BoolToVis}}"
+                                                            Padding="10,3" Margin="0,0,6,0"
+                                                            ToolTip="Open Visual EXML / RTTI Property Editor">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource OrionPrimaryButton}">
+                                                                <Setter Property="Background" Value="#10283E" />
+                                                                <Setter Property="BorderBrush" Value="#1E5580" />
+                                                                <Setter Property="Foreground" Value="#38BDF8" />
+                                                            </Style>
+                                                        </Button.Style>
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/file-ngui.png" Width="13" Height="13" Margin="0,0,5,0" />
-                                                            <TextBlock Text="Preview HUD" FontSize="11" />
+                                                            <Path Data="M 1,2 H 11 M 1,6 H 11 M 1,10 H 7" Stroke="#38BDF8" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="11" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                            <TextBlock Text="Visual EXML Editor" FontSize="11" FontWeight="SemiBold" />
                                                         </StackPanel>
                                                     </Button>
-                                                    <Button Content="Diff Vanilla" Command="{Binding DataContext.DiffActiveDocumentVanillaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" ToolTip="Side-by-side Diff vs Vanilla PCBANKS" />
-                                                    <Button Content="Diff Backup" Command="{Binding DataContext.DiffActiveDocumentBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" ToolTip="Side-by-side Diff vs .orion_backups" />
-                                                    <Button Content="🎨 Color" Click="OnOpenColorPickerClick" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" ToolTip="Open Color Picker (Ctrl+Shift+C)" />
-                                                    <Button Content="{Binding CheckButtonLabel}" Command="{Binding TypeCheckCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" />
-                                                    <Button Content="{Binding CompileButtonLabel}" Command="{Binding CompileBytecodeCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" />
-                                                    <Button Content="🧪 Test" Command="{Binding RunAdvancedTestCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="11" Margin="0,0,6,0" Foreground="#A7F3D0" BorderBrush="#1F4A31" ToolTip="Run full multi-stage test suite and inspect live logs" />
-                                                    <Button Content="▶ Run" Command="{Binding RunActiveFileCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="8,2" FontSize="11" ToolTip="Execute / dry-run active file and stream output logs" />
+                                                    <Button Command="{Binding RunActiveFileCommand}" Padding="10,3" Margin="0,0,6,0" ToolTip="Execute / dry-run active file and stream output logs">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource OrionPrimaryButton}">
+                                                                <Setter Property="Background" Value="#143322" />
+                                                                <Setter Property="BorderBrush" Value="#226640" />
+                                                                <Setter Property="Foreground" Value="#4ADE80" />
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M 1,1 L 7,4.5 L 1,8 Z" Fill="#4ADE80" Width="7" Height="9" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                            <TextBlock Text="Run" FontSize="11" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Content="{Binding CheckButtonLabel}" Command="{Binding TypeCheckCommand}" Style="{StaticResource OrionToolButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                                    <Button Content="{Binding CompileButtonLabel}" Command="{Binding CompileBytecodeCommand}" Style="{StaticResource OrionToolButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                                    <Button Content="Find" Click="OnFindInFilesClick" Style="{StaticResource OrionToolButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" ToolTip="Find &amp; Replace in Project Files (Ctrl+Shift+F)" />
+                                                    <Button Click="OnInstallModeDropdownClick" Content="··· More ▾" Style="{StaticResource OrionToolButton}" Padding="8,3" FontSize="11" ToolTip="Additional Editor Tools (Properties, Diff, Color, HUD)">
+                                                        <Button.ContextMenu>
+                                                            <ContextMenu Style="{StaticResource OrionDropdownMenu}">
+                                                                <MenuItem Header="EDITOR TOOLS" Style="{StaticResource OrionDropdownSectionHeader}" />
+                                                                <MenuItem Header="Preview HUD" Command="{Binding PreviewHudCommand}" Visibility="{Binding IsHudScript, Converter={StaticResource BoolToVis}}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#FBBF24" />
+                                                                <MenuItem Header="Run Full Test Suite" Command="{Binding RunAdvancedTestCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" />
+                                                                <MenuItem Header="Visual RTTI / EXML Properties" Click="OnOpenVisualPropertyEditorClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" />
+                                                                <MenuItem Header="Color Picker (Ctrl+Shift+C)" Click="OnOpenColorPickerClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#C084FC" />
+                                                                <Separator Style="{StaticResource OrionDropdownSeparator}" />
+                                                                <MenuItem Header="EXML &amp; DIFF" Style="{StaticResource OrionDropdownSectionHeader}" />
+                                                                <MenuItem Header="Save as EXML Patch" Command="{Binding DataContext.SaveAsExmlPatchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#FBBF24" />
+                                                                <MenuItem Header="Diff vs Vanilla PCBANKS" Command="{Binding DataContext.DiffActiveDocumentVanillaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" />
+                                                                <MenuItem Header="Diff vs Backup" Command="{Binding DataContext.DiffActiveDocumentBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#818CF8" />
+                                                            </ContextMenu>
+                                                        </Button.ContextMenu>
+                                                    </Button>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding LanguageBadge}" Foreground="#38BDF8" FontFamily="{StaticResource Font.Code}" FontSize="11" VerticalAlignment="Center" />
+
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Background="#112233" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding LanguageBadge}" Foreground="#38BDF8" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding FilePath}" Foreground="#64748B" FontFamily="{StaticResource Font.Code}" FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" />
+                                                </StackPanel>
                                             </DockPanel>
                                         </Border>
-                                        <avalonedit:TextEditor Grid.Row="1" Loaded="OnLuauEditorLoaded"
-                                                               Background="#1B1D22" Foreground="#D4D4D4"
-                                                               FontFamily="{StaticResource Font.Code}" FontSize="13"
-                                                               ShowLineNumbers="True" />
+                                        <Grid Grid.Row="1">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="24" />
+                                            </Grid.RowDefinitions>
+                                            <avalonedit:TextEditor Grid.Row="0" Loaded="OnLuauEditorLoaded"
+                                                                   Background="#1B1D24" Foreground="#E2E8F0"
+                                                                   LineNumbersForeground="#525A6B"
+                                                                   Padding="4,4,0,0"
+                                                                   FontFamily="{StaticResource Font.Code}" FontSize="13"
+                                                                   ShowLineNumbers="True" />
+                                            <controls:FindReplaceOverlay Grid.Row="0" Panel.ZIndex="20" />
+                                            <Border Grid.Row="1" Background="#12141A" BorderBrush="#232733" BorderThickness="0,1,0,0" Padding="12,0">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="Ctrl+F Find  •  Ctrl+H Replace  •  Ctrl+G Line  •  Ctrl+/ Comment" Foreground="#5B6475" FontSize="10" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                                        <Border Background="#191D26" BorderBrush="#262B38" BorderThickness="1" CornerRadius="3" Padding="6,1" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="UTF-8" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#94A3B8" />
+                                                        </Border>
+                                                        <Border Background="#191D26" BorderBrush="#262B38" BorderThickness="1" CornerRadius="3" Padding="6,1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding SyntaxHighlightingName}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#38BDF8" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock Tag="CaretStatus" Text="Ln 1, Col 1" Foreground="#94A3B8" FontFamily="{StaticResource Font.Code}" FontSize="10.5" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </Border>
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
 
@@ -1171,7 +1383,10 @@
                                             <Button DockPanel.Dock="Right" Content="Validate Schema" Command="{Binding ValidateSchemaCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding TargetMbinPath}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <avalonedit:TextEditor Grid.Row="1" Loaded="OnDeltaEditorLoaded" Background="#14161A" Foreground="#D4D4D4" FontFamily="{StaticResource Font.Code}" FontSize="12" ShowLineNumbers="True" SyntaxHighlighting="JsonDelta" />
+                                        <Grid Grid.Row="1">
+                                            <avalonedit:TextEditor Loaded="OnDeltaEditorLoaded" Background="#14161A" Foreground="#D4D4D4" FontFamily="{StaticResource Font.Code}" FontSize="12" ShowLineNumbers="True" SyntaxHighlighting="JsonDelta" />
+                                            <controls:FindReplaceOverlay Panel.ZIndex="20" />
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
 
@@ -1187,7 +1402,10 @@
                                             </StackPanel>
                                             <TextBlock Text="{Binding TargetHash, StringFormat='Vulkan SPIR-V • Target Hash: {0}'}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#FB923C" VerticalAlignment="Center" />
                                         </DockPanel>
-                                        <avalonedit:TextEditor Grid.Row="1" Loaded="OnShaderEditorLoaded" Background="#14161A" Foreground="#E2E8F0" FontFamily="{StaticResource Font.Code}" FontSize="12" ShowLineNumbers="True" SyntaxHighlighting="Glsl" />
+                                        <Grid Grid.Row="1">
+                                            <avalonedit:TextEditor Loaded="OnShaderEditorLoaded" Background="#14161A" Foreground="#E2E8F0" FontFamily="{StaticResource Font.Code}" FontSize="12" ShowLineNumbers="True" SyntaxHighlighting="Glsl" />
+                                            <controls:FindReplaceOverlay Panel.ZIndex="20" />
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </ContentControl.Resources>
@@ -1220,189 +1438,192 @@
                     </DockPanel>
                 </Border>
 
-                <!-- Bottom Panel: WolvenKit Log (E W S I D) + Live Runtime -->
+                <!-- Bottom Panel: Inline Stepper + Unified Real-Time Output / Tests / Console -->
                 <Border Grid.Row="2" Background="#111317" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="0,1,0,0"
                         Visibility="{Binding IsBottomPanelVisible, Converter={StaticResource BoolToVis}}">
                     <Grid>
-                        <Button Content="Hide ▼" Command="{Binding ToggleBottomPanelCommand}"
-                                HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="10"
-                                Margin="0,3,8,0" Padding="8,2" FontSize="10.5"
-                                Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" />
-                        <TabControl SelectedIndex="{Binding ActiveOutputTabIndex}" Background="Transparent" BorderThickness="0">
-                        <TabItem Header="Log" Foreground="{StaticResource Brush.TextMain}" Background="#14161A">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="24" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <DockPanel Grid.Row="0" Margin="6,2">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="📋 Copy All" Click="OnCopyAllMainLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" ToolTip="Copy all visible logs to clipboard" />
-                                        <Button Content="Clear" Command="{Binding ClearLogsCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Content="E" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="E" Width="18" Height="18" Background="#DC2626" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
-                                        <Button Content="W" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="W" Width="18" Height="18" Background="#EAB308" Foreground="#111" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
-                                        <Button Content="S" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="S" Width="18" Height="18" Background="#16A34A" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
-                                        <Button Content="I" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="I" Width="18" Height="18" Background="#E5E7EB" Foreground="#111" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
-                                        <Button Content="D" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="D" Width="18" Height="18" Background="#6366F1" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" />
-                                    </StackPanel>
-                                </DockPanel>
-                                <ListBox x:Name="MainLogsListBox" Grid.Row="1" ItemsSource="{Binding VisibleLogs}" SelectionMode="Extended"
-                                         Background="Transparent" BorderThickness="0"
-                                         FontFamily="{StaticResource Font.Code}" FontSize="11"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                         MouseDoubleClick="OnLogListDoubleClick"
-                                         PreviewKeyDown="OnLogListKeyDown"
-                                         ToolTip="Double-click a log line to jump to file/line or copy • Ctrl+C to copy selected">
-                                    <ListBox.ContextMenu>
-                                        <ContextMenu Style="{StaticResource OrionDropdownMenu}">
-                                            <MenuItem Header="🎯 Jump to File &amp; Line" Click="OnJumpToSelectedLogClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" FontWeight="SemiBold" />
-                                            <MenuItem Header="📋 Copy Selected Line(s)" Click="OnCopySelectedLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" InputGestureText="Ctrl+C" />
-                                            <MenuItem Header="📋 Copy All Logs" Click="OnCopyAllMainLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA" />
-                                        </ContextMenu>
-                                    </ListBox.ContextMenu>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding FormattedLine}" Foreground="{Binding SeverityColorHex}" />
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </Grid>
-                        </TabItem>
-                        <TabItem Header="🧪 Test Runner &amp; Logs" Foreground="{StaticResource Brush.TextMain}" Background="#14161A">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="28" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <DockPanel Grid.Row="0" Margin="6,2">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Background="#181C24" BorderBrush="#2B313E" BorderThickness="1" CornerRadius="4" Padding="8,1" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding TestStatusSummary}" Foreground="{Binding TestStatusColorHex}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
-                                        </Border>
-                                        <Button Content="📋 Copy All" Click="OnCopyAllTestLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" ToolTip="Copy all test runner logs to clipboard" />
-                                        <Button Content="Clear" Command="{Binding ClearTestLogsCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="🧪 Run Advanced Tests" Command="{Binding RunAdvancedTestsCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="9,2" FontSize="10.5" Margin="0,0,6,0" />
-                                        <Button Content="▶ Run Active File" Command="{Binding RunActiveFileCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="0,0,6,0" />
-                                        <Button Content="✓ Check" Command="{Binding CheckActiveCodeCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="0,0,6,0" />
-                                        <Button Content="⚙ Compile / Build" Command="{Binding BuildActiveCodeCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" />
-                                    </StackPanel>
-                                </DockPanel>
-                                <ListBox x:Name="TestLogsListBox" Grid.Row="1" ItemsSource="{Binding TestLogs}" SelectionMode="Extended"
-                                         Background="#0F1116" BorderThickness="0,1,0,0" BorderBrush="#222630"
-                                         FontFamily="{StaticResource Font.Code}" FontSize="11"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                         MouseDoubleClick="OnLogListDoubleClick"
-                                         PreviewKeyDown="OnLogListKeyDown"
-                                         ToolTip="Double-click an error line to jump directly to the file &amp; line in the editor • Ctrl+C to copy">
-                                    <ListBox.ContextMenu>
-                                        <ContextMenu Style="{StaticResource OrionDropdownMenu}">
-                                            <MenuItem Header="🎯 Jump to File &amp; Line" Click="OnJumpToSelectedLogClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" FontWeight="SemiBold" />
-                                            <MenuItem Header="📋 Copy Selected Line(s)" Click="OnCopySelectedLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" InputGestureText="Ctrl+C" />
-                                            <MenuItem Header="📋 Copy All Test Logs" Click="OnCopyAllTestLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA" />
-                                        </ContextMenu>
-                                    </ListBox.ContextMenu>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Formatted}" Foreground="{Binding ColorHex}" />
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </Grid>
-                        </TabItem>
-                        <TabItem Header="Live Runtime (OrionCore.dll)" Foreground="{StaticResource Brush.TextMain}" Background="#14161A"
-                                 Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
-                            <UniformGrid Columns="4" Margin="12,16">
-                                <Border Background="#1B1D22" BorderBrush="#262932" BorderThickness="1" Padding="10" Margin="4">
-                                    <StackPanel><TextBlock Text="Scheduler (4-Tier)" FontSize="10" Foreground="{StaticResource Brush.TextMuted}" /><TextBlock Text="{Binding LiveTelemetry.SchedulerFrameMs, StringFormat='{}{0:0.00} / 2.00 ms'}" FontFamily="{StaticResource Font.Code}" Foreground="#4ADE80" FontSize="13" /></StackPanel>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Inline 1-line Workflow Stepper -->
+                        <Border Grid.Row="0" Background="#151922" BorderBrush="#242936" BorderThickness="0,0,0,1" Padding="10,4"
+                                Visibility="{Binding IsWorkflowStepperVisible, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="✕" Command="{Binding DismissWorkflowStepperCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10" Cursor="Hand" Margin="8,0,0,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding WorkflowStatusMessage}" Foreground="{Binding WorkflowStatusColor}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding WorkflowStep1Text}" Foreground="{Binding WorkflowStep1Color}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="  ──  " Foreground="#334155" FontSize="10.5" />
+                                    <TextBlock Text="{Binding WorkflowStep2Text}" Foreground="{Binding WorkflowStep2Color}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="  ──  " Foreground="#334155" FontSize="10.5" />
+                                    <TextBlock Text="{Binding WorkflowStep3Text}" Foreground="{Binding WorkflowStep3Color}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                    <TextBlock Text="  ──  " Foreground="#334155" FontSize="10.5" />
+                                    <TextBlock Text="{Binding WorkflowStep4Text}" Foreground="{Binding WorkflowStep4Color}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Grid Grid.Row="1">
+                            <!-- Inline Live Telemetry Pill + Hide Button -->
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="10" Margin="0,3,8,0">
+                                <Border Background="#13251B" BorderBrush="#1F4A31" BorderThickness="1" CornerRadius="4" Padding="8,1" Margin="0,0,8,0"
+                                        Visibility="{Binding ShowLiveTelemetryPill, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding LiveTelemetryInlineText}" FontFamily="{StaticResource Font.Code}" FontSize="10" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#4ADE80" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLiveTelemetryHighFrame}" Value="True">
+                                                        <Setter Property="Foreground" Value="#FBBF24" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Border>
-                                <Border Background="#1B1D22" BorderBrush="#262932" BorderThickness="1" Padding="10" Margin="4">
-                                    <StackPanel><TextBlock Text="Luau Sandbox RAM" FontSize="10" Foreground="{StaticResource Brush.TextMuted}" /><TextBlock Text="{Binding LiveTelemetry.SandboxRamMb, StringFormat='{}{0:0.0} / 32.0 MB'}" FontFamily="{StaticResource Font.Code}" Foreground="#38BDF8" FontSize="13" /></StackPanel>
-                                </Border>
-                                <Border Background="#1B1D22" BorderBrush="#262932" BorderThickness="1" Padding="10" Margin="4">
-                                    <StackPanel><TextBlock Text="Watchdog Overruns" FontSize="10" Foreground="{StaticResource Brush.TextMuted}" /><TextBlock Text="{Binding LiveTelemetry.BudgetOverruns, StringFormat='{}{0} / 5'}" FontFamily="{StaticResource Font.Code}" FontSize="13" /></StackPanel>
-                                </Border>
-                                <Border Background="#1B1D22" BorderBrush="#262932" BorderThickness="1" Padding="10" Margin="4">
-                                    <StackPanel><TextBlock Text="Vulkan Overlay" FontSize="10" Foreground="{StaticResource Brush.TextMuted}" /><TextBlock Text="{Binding LiveTelemetry.OverlayFps, StringFormat='{}{0:0} FPS'}" FontFamily="{StaticResource Font.Code}" Foreground="#FBBF24" FontSize="13" /></StackPanel>
-                                </Border>
-                            </UniformGrid>
-                        </TabItem>
-                        <TabItem Header="Luau Live REPL" Foreground="{StaticResource Brush.TextMain}" Background="#14161A"
-                                 Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
-                            <Grid Margin="8,6">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="28" />
-                                </Grid.RowDefinitions>
-                                <ListBox Grid.Row="0" ItemsSource="{Binding ReplHistory}" Background="#121418" Foreground="#A7F3D0"
-                                         BorderBrush="#262932" FontFamily="{StaticResource Font.Code}" FontSize="11.5" Margin="0,0,0,6" />
-                                <DockPanel Grid.Row="1">
-                                    <Button DockPanel.Dock="Right" Content="▶ Eval" Command="{Binding SendReplEvalCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="12,2" Margin="6,0,0,0" />
-                                    <TextBox Text="{Binding ReplInput, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
-                                </DockPanel>
-                            </Grid>
-                        </TabItem>
-                        <TabItem Header="🛠 Dev Console" Foreground="#C4B5FD" Background="#14161A"
-                                 Visibility="{Binding IsDeveloperMode, Converter={StaticResource BoolToVis}}">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="28" />
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="30" />
-                                </Grid.RowDefinitions>
-                                <DockPanel Grid.Row="0" Margin="6,2">
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="mods" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="mods" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
-                                        <Button Content="status" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="status" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
-                                        <Button Content="health" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="health" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
-                                        <Button Content="globals player" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="globals player" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,8,0" />
-                                        <Button Content="📋 Copy All" Click="OnCopyAllDevLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" />
-                                        <Button Content="Clear" Command="{Binding ClearDevConsoleCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Background="#181C24" BorderBrush="#2B313E" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,8,0">
-                                            <TextBlock FontFamily="{StaticResource Font.Code}" FontSize="10" FontWeight="Bold">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Text" Value="○ IDLE" />
-                                                        <Setter Property="Foreground" Value="#94A3B8" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsLiveLogConnected}" Value="True">
-                                                                <Setter Property="Text" Value="● LIVE" />
-                                                                <Setter Property="Foreground" Value="#4ADE80" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Border>
-                                        <CheckBox Content="Errors/Warns Only" IsChecked="{Binding DevFilterErrorsOnly}" Foreground="#FCA5A5" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <CheckBox Content="Pause" IsChecked="{Binding IsDevLogPaused}" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <CheckBox Content="Auto-Scroll" IsChecked="{Binding DevAutoScroll}" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                        <TextBox Text="{Binding DevFilterQuery, UpdateSourceTrigger=PropertyChanged}" Width="150" Height="20" Padding="4,1" FontSize="10.5"
-                                                 Style="{StaticResource OrionInput}" ToolTip="Filter real-time dev logs..." />
-                                    </StackPanel>
-                                </DockPanel>
-                                <ListBox x:Name="DevConsoleListBox" Grid.Row="1" ItemsSource="{Binding FilteredDevConsoleLines}" SelectionMode="Extended"
-                                         Background="#0B0D11" BorderThickness="0,1,0,1" BorderBrush="#222630"
-                                         FontFamily="{StaticResource Font.Code}" FontSize="11"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                         PreviewKeyDown="OnLogListKeyDown">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Formatted}" Foreground="{Binding ColorHex}" />
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                                <DockPanel Grid.Row="2" Margin="6,3">
-                                    <Button DockPanel.Dock="Right" Content="▶ Run" Command="{Binding SendDevConsoleCommandCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="12,2" Margin="6,0,0,0" />
-                                    <TextBox Text="{Binding DevConsoleInput, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnDevConsoleInputKeyDown"
-                                             Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="11"
-                                             ToolTip="Type 'help', 'mods', 'reload superspeed_flashmode', 'globals player', or any Luau expression..." />
-                                </DockPanel>
-                            </Grid>
-                        </TabItem>
-                    </TabControl>
+                                <Button Content="Hide ▼" Command="{Binding ToggleBottomPanelCommand}"
+                                        Padding="8,2" FontSize="10.5"
+                                        Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" />
+                            </StackPanel>
+
+                            <TabControl SelectedIndex="{Binding ActiveOutputTabIndex}" Background="Transparent" BorderThickness="0">
+                            <TabItem Header="Output" Foreground="{StaticResource Brush.TextMain}" Background="#14161A">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="28" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <DockPanel Grid.Row="0" Margin="6,2">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox Content="Pause" IsChecked="{Binding IsDevLogPaused}" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <Button Content="📋 Copy All" Click="OnCopyAllMainLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" ToolTip="Copy all visible logs to clipboard" />
+                                            <Button Content="Clear" Command="{Binding ClearLogsCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <!-- Source Filter Pills -->
+                                            <Button Content="All" Command="{Binding SetOutputSourceFilterCommand}" CommandParameter="ALL" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10" Margin="0,0,3,0" />
+                                            <Button Content="Build" Command="{Binding SetOutputSourceFilterCommand}" CommandParameter="Build" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10" Margin="0,0,3,0" />
+                                            <Button Content="Tests" Command="{Binding SetOutputSourceFilterCommand}" CommandParameter="Test" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10" Margin="0,0,3,0" />
+                                            <Button Content="● Game Live" Command="{Binding SetOutputSourceFilterCommand}" CommandParameter="Live" Style="{StaticResource OrionFlatButton}" Padding="7,1" FontSize="10" Foreground="#4ADE80" Margin="0,0,10,0" />
+                                            <!-- Severity Toggles -->
+                                            <Button Content="E" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="E" Width="18" Height="18" Background="#DC2626" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
+                                            <Button Content="W" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="W" Width="18" Height="18" Background="#EAB308" Foreground="#111" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
+                                            <Button Content="S" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="S" Width="18" Height="18" Background="#16A34A" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
+                                            <Button Content="I" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="I" Width="18" Height="18" Background="#E5E7EB" Foreground="#111" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,3,0" />
+                                            <Button Content="D" Command="{Binding ToggleSeverityFilterCommand}" CommandParameter="D" Width="18" Height="18" Background="#6366F1" Foreground="#FFF" FontWeight="Bold" FontSize="10" BorderThickness="0" Margin="0,0,8,0" />
+                                            <TextBox Text="{Binding OutputSearchQuery, UpdateSourceTrigger=PropertyChanged}" Width="140" Height="20" Padding="4,1" FontSize="10.5"
+                                                     Style="{StaticResource OrionInput}" ToolTip="Filter real-time output..." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ListBox x:Name="MainLogsListBox" Grid.Row="1" ItemsSource="{Binding VisibleLogs}" SelectionMode="Extended"
+                                             Background="Transparent" BorderThickness="0"
+                                             FontFamily="{StaticResource Font.Code}" FontSize="11"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             MouseDoubleClick="OnLogListDoubleClick"
+                                             PreviewKeyDown="OnLogListKeyDown"
+                                             ToolTip="Double-click a log line to jump to file/line or copy • Ctrl+C to copy selected">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu Style="{StaticResource OrionDropdownMenu}">
+                                                <MenuItem Header="🎯 Jump to File &amp; Line" Click="OnJumpToSelectedLogClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" FontWeight="SemiBold" />
+                                                <MenuItem Header="📋 Copy Selected Line(s)" Click="OnCopySelectedLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" InputGestureText="Ctrl+C" />
+                                                <MenuItem Header="📋 Copy All Logs" Click="OnCopyAllMainLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA" />
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding FormattedLine}" Foreground="{Binding SeverityColorHex}" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="🧪 Tests" Foreground="{StaticResource Brush.TextMain}" Background="#14161A">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="28" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Grid.Row="0" Margin="6,2">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="#181C24" BorderBrush="#2B313E" BorderThickness="1" CornerRadius="4" Padding="8,1" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding TestStatusSummary}" Foreground="{Binding TestStatusColorHex}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" />
+                                            </Border>
+                                            <Button Content="📋 Copy All" Click="OnCopyAllTestLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" ToolTip="Copy all test runner logs to clipboard" />
+                                            <Button Content="Clear" Command="{Binding ClearTestLogsCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="✓ Validate (3-Layer)" Command="{Binding ValidateProjectCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="9,2" FontSize="10.5" Margin="0,0,6,0" />
+                                            <Button Content="🧪 Full Test Suite" Command="{Binding RunAdvancedTestsCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="0,0,6,0" />
+                                            <Button Content="▶ Run Active File" Command="{Binding RunActiveFileCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="0,0,6,0" />
+                                            <Button Content="⚙ Compile" Command="{Binding BuildActiveCodeCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ListBox x:Name="TestLogsListBox" Grid.Row="1" ItemsSource="{Binding TestLogs}" SelectionMode="Extended"
+                                             Background="#0F1116" BorderThickness="0,1,0,0" BorderBrush="#222630"
+                                             FontFamily="{StaticResource Font.Code}" FontSize="11"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             MouseDoubleClick="OnLogListDoubleClick"
+                                             PreviewKeyDown="OnLogListKeyDown"
+                                             ToolTip="Double-click an error line to jump directly to the file &amp; line in the editor • Ctrl+C to copy">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu Style="{StaticResource OrionDropdownMenu}">
+                                                <MenuItem Header="🎯 Jump to File &amp; Line" Click="OnJumpToSelectedLogClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" FontWeight="SemiBold" />
+                                                <MenuItem Header="📋 Copy Selected Line(s)" Click="OnCopySelectedLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" InputGestureText="Ctrl+C" />
+                                                <MenuItem Header="📋 Copy All Test Logs" Click="OnCopyAllTestLogsClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#A78BFA" />
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Formatted}" Foreground="{Binding ColorHex}" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </TabItem>
+                            <TabItem Header="💬 Console / REPL" Foreground="#C4B5FD" Background="#14161A"
+                                     Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="28" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="30" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Grid.Row="0" Margin="6,2">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="mods" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="mods" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
+                                            <Button Content="status" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="status" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
+                                            <Button Content="health" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="health" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,4,0" />
+                                            <Button Content="globals player" Command="{Binding RunQuickDevCommandCommand}" CommandParameter="globals player" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,0,8,0" />
+                                            <Button Content="📋 Copy All" Click="OnCopyAllDevLogsClick" Background="Transparent" BorderThickness="0" Foreground="#93C5FD" FontSize="10.5" Margin="0,0,8,0" Cursor="Hand" />
+                                            <Button Content="Clear" Command="{Binding ClearDevConsoleCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" Cursor="Hand" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox Content="Errors/Warns Only" IsChecked="{Binding DevFilterErrorsOnly}" Foreground="#FCA5A5" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <CheckBox Content="Auto-Scroll" IsChecked="{Binding DevAutoScroll}" Foreground="{StaticResource Brush.TextMuted}" FontSize="10.5" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <TextBox Text="{Binding DevFilterQuery, UpdateSourceTrigger=PropertyChanged}" Width="150" Height="20" Padding="4,1" FontSize="10.5"
+                                                     Style="{StaticResource OrionInput}" ToolTip="Filter console &amp; IPC output..." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ListBox x:Name="DevConsoleListBox" Grid.Row="1" ItemsSource="{Binding FilteredDevConsoleLines}" SelectionMode="Extended"
+                                             Background="#0B0D11" BorderThickness="0,1,0,1" BorderBrush="#222630"
+                                             FontFamily="{StaticResource Font.Code}" FontSize="11"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             PreviewKeyDown="OnLogListKeyDown">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Formatted}" Foreground="{Binding ColorHex}" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <DockPanel Grid.Row="2" Margin="6,3">
+                                        <Button DockPanel.Dock="Right" Content="▶ Run" Command="{Binding SendDevConsoleCommandCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="12,2" Margin="6,0,0,0" />
+                                        <TextBox Text="{Binding DevConsoleInput, UpdateSourceTrigger=PropertyChanged}" PreviewKeyDown="OnDevConsoleInputKeyDown"
+                                                 Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="11"
+                                                 ToolTip="Type 'help', 'mods', 'reload &lt;mod_id&gt;', 'globals player', or any Luau expression..." />
+                                    </DockPanel>
+                                </Grid>
+                            </TabItem>
+                            </TabControl>
+                        </Grid>
                     </Grid>
                 </Border>
             </Grid>

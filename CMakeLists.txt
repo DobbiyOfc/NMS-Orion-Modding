@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-project(NMSOrion VERSION 5.0.0 LANGUAGES CXX)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" ORION_VERSION_RAW)
+string(STRIP "${ORION_VERSION_RAW}" ORION_VERSION)
+project(NMSOrion VERSION ${ORION_VERSION} LANGUAGES CXX)
+if(MSVC)
+    enable_language(ASM_MASM)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,10 +30,19 @@ set(ORION_LUAU_HOST_SOURCES
     runtime/native/luau/bindings/EventBindings.cpp
 )
 
+# Ensure all targets share identical ABI flags and header-change rebuilds
+set(ORION_ABI_HEADERS
+    runtime/native/api_contract/OrionApiV1.h
+    runtime/native/api_contract/LiveOrionApiV1.h
+    runtime/native/api_contract/MockOrionApiV1.h
+    runtime/native/diagnostics/CrashGuard.h
+)
+
 # Orion Core: OrionCore.dll — Native C++17 + Embedded Luau Runtime (Zero Python)
 add_library(OrionCore SHARED
     runtime/OrionCore.cpp
     ${ORION_LUAU_HOST_SOURCES}
+    ${ORION_ABI_HEADERS}
     runtime/native/luau/OrionLuauInspector.cpp
     runtime/native/luau/OrionLuauJson.cpp
 )
@@ -129,3 +143,21 @@ set_target_properties(orion_test_ext PROPERTIES
     OUTPUT_NAME "orion_test_ext"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime/tests"
 )
+
+if(MSVC)
+    # Auto-injector proxy: winmm.dll
+    add_library(winmm SHARED
+        runtime/native/bootstrap/OrionWinmmProxy.cpp
+        runtime/native/bootstrap/OrionWinmmStubs.asm
+        runtime/native/bootstrap/OrionWinmmProxy.def
+    )
+    target_include_directories(winmm PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/native/bootstrap
+    )
+    target_link_libraries(winmm PRIVATE kernel32 user32)
+    target_compile_options(winmm PRIVATE /O2 /EHsc /W3)
+    set_target_properties(winmm PROPERTIES
+        OUTPUT_NAME "winmm"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/runtime"
+    )
+endif()

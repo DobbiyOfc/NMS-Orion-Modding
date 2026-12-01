@@ -18,5 +18,6 @@ Runtime diagnostics and API fuzzing/inspection mod that verifies `@orion/v1` nam
 ## Build & Install
 ```bat
 orion.bat build sdk\projects\LiveFuzzerMod
-orion.bat install sdk\projects\LiveFuzzerMod
+orion.bat build sdk\projects\LiveFuzzerMod --out livefuzzermod.orionmod
+orion.bat install livefuzzermod.orionmod
 ```

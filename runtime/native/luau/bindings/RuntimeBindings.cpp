@@ -1,6 +1,5 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
-#include "native/luau/OrionScreenBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>
@@ -202,23 +201,58 @@ int l_input_bindHotkey(lua_State* L) {
     return 0;
 }
 
+// Safe relative path resolution preventing absolute path replacement and '..' traversal
+inline bool ResolveSafeRelativeAssetPath(
+    const std::filesystem::path& base_dir,
+    const std::string& rel,
+    std::filesystem::path& out_path) {
+    if (rel.empty() || rel.find('\0') != std::string::npos) return false;
+    if (rel.find(':') != std::string::npos) return false;
+    std::filesystem::path p_rel(rel);
+    if (p_rel.is_absolute() || p_rel.has_root_name() || p_rel.has_root_directory()) return false;
+    for (const auto& part : p_rel) {
+        if (part == "..") return false;
+    }
+    std::error_code ec;
+    auto base_canon = std::filesystem::weakly_canonical(base_dir, ec);
+    if (ec) return false;
+    auto target_canon = std::filesystem::weakly_canonical(base_canon / p_rel, ec);
+    if (ec) return false;
+    auto base_str = base_canon.lexically_normal().native();
+    auto target_str = target_canon.lexically_normal().native();
+    if (target_str.size() < base_str.size()) return false;
+    if (target_str.compare(0, base_str.size(), base_str) != 0) return false;
+    if (target_str.size() > base_str.size() &&
+        target_str[base_str.size()] != L'\\' && target_str[base_str.size()] != L'/') {
+        return false;
+    }
+    out_path = target_canon;
+    return true;
+}
+
 // --- orion.audio ---
 int l_audio_play(lua_State* L) {
-    const char* path = luaL_checkstring(L, 1);
+    auto* mod = GetMod(L);
+    std::string rel = luaL_checkstring(L, 1);
+    std::filesystem::path safe_path;
+    if (!ResolveSafeRelativeAssetPath(mod->package.source_path, rel, safe_path)) {
+        luaL_error(L, "Sandbox violation: invalid audio path '%s'", rel.c_str());
+    }
     float vol = static_cast<float>(luaL_optnumber(L, 2, 1.0));
     bool loop = lua_toboolean(L, 3) != 0;
-    lua_pushinteger(L, GetMod(L)->host->Api()->PlaySound2D(path, vol, loop));
+    lua_pushinteger(L, mod->host->Api()->PlaySound2D(safe_path.string().c_str(), vol, loop));
     return 1;
 }
 int l_audio_playAsset(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
-    if (rel.find("..") != std::string::npos) {
-        luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
-    }
     float vol = static_cast<float>(luaL_optnumber(L, 2, 1.0));
     bool loop = lua_toboolean(L, 3) != 0;
     if (mod->package.manifest.is_closed_package) {
+        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+            (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+            luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+        }
         auto it = mod->package.assets.find(rel);
         if (it == mod->package.assets.end() || it->second.empty()) {
             lua_pushinteger(L, 0);
@@ -228,10 +262,19 @@ int l_audio_playAsset(lua_State* L) {
             it->second.data(), static_cast<uint32_t>(it->second.size()), vol, loop));
         return 1;
     }
-    auto p = mod->package.source_path / "assets" / rel;
+    std::filesystem::path p;
+    if (!ResolveSafeRelativeAssetPath(mod->package.source_path / "assets", rel, p)) {
+        luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+    }
     if (!std::filesystem::exists(p)) { lua_pushinteger(L, 0); return 1; }
     std::ifstream f(p, std::ios::binary | std::ios::ate);
-    size_t sz = static_cast<size_t>(f.tellg());
+    if (!f.is_open()) { lua_pushinteger(L, 0); return 1; }
+    const auto raw_sz = f.tellg();
+    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 64ULL * 1024ULL * 1024ULL) {
+        lua_pushinteger(L, 0);
+        return 1;
+    }
+    size_t sz = static_cast<size_t>(raw_sz);
     f.seekg(0, std::ios::beg);
     std::vector<uint8_t> buf(sz);
     if (sz > 0) f.read(reinterpret_cast<char*>(buf.data()), sz);
@@ -254,6 +297,19 @@ int l_audio_muteVanillaMusic(lua_State* L) {
 }
 int l_audio_setMuffle(lua_State* L) {
     lua_pushboolean(L, GetMod(L)->host->Api()->SetAudioMuffle(static_cast<float>(luaL_checknumber(L, 1))) ? 1 : 0);
+    return 1;
+}
+int l_audio_getMusicVolume(lua_State* L) {
+    lua_pushnumber(L, GetMod(L)->host->Api()->GetMusicVolume());
+    return 1;
+}
+int l_audio_getAudioSettings(lua_State* L) {
+    auto s = GetMod(L)->host->Api()->GetAudioSettings();
+    lua_newtable(L);
+    lua_pushboolean(L, s.valid ? 1 : 0);     lua_setfield(L, -2, "valid");
+    lua_pushnumber(L, s.music_volume);       lua_setfield(L, -2, "musicVolume");
+    lua_pushnumber(L, s.sfx_volume);         lua_setfield(L, -2, "sfxVolume");
+    lua_pushnumber(L, s.voice_volume);       lua_setfield(L, -2, "voiceVolume");
     return 1;
 }
 int l_audio_play3D(lua_State* L) {
@@ -954,11 +1010,20 @@ static std::filesystem::path ResolveDevAssetsDir(const std::filesystem::path& so
 int l_assets_exists(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
-    if (rel.find("..") != std::string::npos) { lua_pushboolean(L, 0); return 1; }
     if (mod->package.manifest.is_closed_package) {
+        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+            (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+            lua_pushboolean(L, 0);
+            return 1;
+        }
         lua_pushboolean(L, mod->package.assets.count(rel) > 0 ? 1 : 0);
     } else {
-        lua_pushboolean(L, std::filesystem::exists(ResolveDevAssetsDir(mod->package.source_path) / rel) ? 1 : 0);
+        std::filesystem::path p;
+        if (!ResolveSafeRelativeAssetPath(ResolveDevAssetsDir(mod->package.source_path), rel, p)) {
+            lua_pushboolean(L, 0);
+            return 1;
+        }
+        lua_pushboolean(L, std::filesystem::exists(p) ? 1 : 0);
     }
     return 1;
 }
@@ -966,19 +1031,29 @@ int l_assets_exists(lua_State* L) {
 int l_assets_readBytes(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
-    if (rel.find("..") != std::string::npos) {
-        luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
-    }
     if (mod->package.manifest.is_closed_package) {
+        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+            (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+            luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
+        }
         auto it = mod->package.assets.find(rel);
         if (it == mod->package.assets.end()) { lua_pushnil(L); return 1; }
         lua_pushlstring(L, reinterpret_cast<const char*>(it->second.data()), it->second.size());
         return 1;
     }
-    auto p = ResolveDevAssetsDir(mod->package.source_path) / rel;
+    std::filesystem::path p;
+    if (!ResolveSafeRelativeAssetPath(ResolveDevAssetsDir(mod->package.source_path), rel, p)) {
+        luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
+    }
     if (!std::filesystem::exists(p)) { lua_pushnil(L); return 1; }
     std::ifstream f(p, std::ios::binary | std::ios::ate);
-    size_t sz = static_cast<size_t>(f.tellg());
+    if (!f.is_open()) { lua_pushnil(L); return 1; }
+    const auto raw_sz = f.tellg();
+    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 64ULL * 1024ULL * 1024ULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+    size_t sz = static_cast<size_t>(raw_sz);
     f.seekg(0, std::ios::beg);
     std::string buf(sz, '\0');
     if (sz > 0) f.read(&buf[0], sz);
@@ -1593,7 +1668,18 @@ int l_inspect_selftest(lua_State* L) {
 }
 
 int l_inspect_execCommand(lua_State* L) {
-    auto json = GetMod(L)->host->ExecuteInspectorCommand(luaL_checkstring(L, 1));
+    auto* mod = GetMod(L);
+    if (mod->package.manifest.permissions.count("debug.inspector") == 0) {
+        luaL_error(L, "Sandbox violation: 'orion.inspect.execCommand' requires 'debug.inspector' permission");
+    }
+    std::string cmd = luaL_checkstring(L, 1);
+    // Never allow cross-mod eval or destructive reload from inside Luau scripts
+    std::string trimmed = cmd;
+    while (!trimmed.empty() && trimmed.front() == ' ') trimmed.erase(0, 1);
+    if (trimmed.rfind("eval", 0) == 0 || trimmed.rfind("reload", 0) == 0) {
+        luaL_error(L, "Sandbox violation: 'eval' and 'reload' inspector commands cannot be invoked from Luau");
+    }
+    auto json = mod->host->ExecuteInspectorCommand(cmd);
     PushSimpleJsonObject(L, json);
     return 1;
 }

@@ -1061,6 +1061,21 @@ def run_query_script(
     def _log(*args: Any) -> None:
         logs.append(" ".join(str(a) for a in args))
 
+    import ast as _ast
+
+    _FORBIDDEN_CALLS = {
+        "eval", "exec", "compile", "__import__", "open", "getattr", "setattr",
+        "delattr", "globals", "locals", "vars", "dir", "breakpoint", "input",
+    }
+    _tree = _ast.parse(script_code, mode="exec")
+    for _node in _ast.walk(_tree):
+        if isinstance(_node, (_ast.Import, _ast.ImportFrom)):
+            raise PermissionError("Sandbox violation: import statements are not allowed in Orion queries.")
+        if isinstance(_node, _ast.Attribute) and _node.attr.startswith("_"):
+            raise PermissionError(f"Sandbox violation: access to private/dunder attribute '{_node.attr}' is blocked.")
+        if isinstance(_node, _ast.Name) and (_node.id.startswith("__") or _node.id in _FORBIDDEN_CALLS):
+            raise PermissionError(f"Sandbox violation: identifier '{_node.id}' is blocked.")
+
     safe_builtins = {
         "len": len, "range": range, "enumerate": enumerate, "sorted": sorted,
         "min": min, "max": max, "sum": sum, "abs": abs, "round": round,
@@ -1079,7 +1094,7 @@ def run_query_script(
     }
 
     t0 = time.perf_counter()
-    exec(compile(script_code, "<orion_query>", "exec"), env, env)
+    exec(compile(_tree, "<orion_query>", "exec"), env, env)
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     columns: list[str] = []

@@ -4,7 +4,7 @@
 
 ## Guides in This Folder
 1. [Luau IDE, IntelliSense & Settings](luau-ide-and-settings.md) — Code editor, autocomplete, Color Picker, Preview HUD, and Editor Settings.
-2. [PCBANKS Asset Browser & Previews](asset-browser-and-previews.md) — 3D, UI Hierarchy, Audio, Fonts, DDS, VFX, `Ver MXML`, and Organized Export.
+2. [PCBANKS Asset Browser & Previews](asset-browser-and-previews.md) — 3D, UI Hierarchy, Audio, Fonts, DDS, VFX, `View MXML`, and Organized Export.
 3. [3D Converter, Shader Lab & Delta Editor](converters-and-editors.md) — Built-in 3D-to-NMS converter, GLSL shader lab, and `.mbin_delta.json` editor.
 
 ---

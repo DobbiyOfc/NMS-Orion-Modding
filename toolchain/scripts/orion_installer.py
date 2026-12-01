@@ -29,16 +29,7 @@ if str(ROOT) not in sys.path:
 from toolchain.ui_tokens.config import detect_nms_game_dir, detect_nms_platform
 
 PROXY_DLL_SRC = ROOT / "runtime" / "winmm.dll"
-PY_RUNTIME_CFG = ROOT / "orion_core" / "python_runtime.txt"
 PROTON_LAUNCH_OPT = 'WINEDLLOVERRIDES="winmm=n,b" %command%'
-
-
-def detect_python_dll() -> Path:
-    ver = f"python{sys.version_info.major}{sys.version_info.minor}.dll"
-    cand = Path(sys.base_prefix) / ver
-    if cand.exists():
-        return cand
-    return Path(ver)
 
 
 def find_binaries_dir(override: Optional[Path] = None) -> Path:
@@ -62,7 +53,7 @@ def find_binaries_dir(override: Optional[Path] = None) -> Path:
 
 def install(game_dir: Optional[Path] = None, platform: str = "auto") -> int:
     if not PROXY_DLL_SRC.exists():
-        raise FileNotFoundError(f"Missing {PROXY_DLL_SRC}. Run `python tools/build.py` first.")
+        raise FileNotFoundError(f"Missing {PROXY_DLL_SRC}. Run `build.bat` first.")
 
     bin_dir = find_binaries_dir(game_dir)
     resolved_platform = detect_nms_platform(bin_dir.parent) if platform == "auto" else platform

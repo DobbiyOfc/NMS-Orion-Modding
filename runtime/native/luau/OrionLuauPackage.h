@@ -247,10 +247,21 @@ inline std::unordered_map<std::string, std::string> ExtractStringMap(const std::
 
 } // namespace mini_json
 
+inline bool IsValidModId(const std::string& id) noexcept {
+    if (id.empty() || id.size() > 64) return false;
+    if (id == "." || id == ".." || id.find("..") != std::string::npos) return false;
+    for (unsigned char c : id) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::string& err) {
     out.id = mini_json::ExtractString(json, "id");
-    if (out.id.empty()) {
-        err = "Manifest missing required 'id' field";
+    if (!IsValidModId(out.id)) {
+        err = "Manifest missing or invalid 'id' field (allowed: [a-zA-Z0-9._-], 1-64 chars, no '..')";
         return false;
     }
     out.name = mini_json::ExtractString(json, "name", out.id);
@@ -258,7 +269,10 @@ inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::st
     out.author = mini_json::ExtractString(json, "author", "unknown");
     out.api_version = mini_json::ExtractString(json, "api_version", "1.0");
     out.entry = mini_json::ExtractString(json, "entry", "main");
-    out.max_frame_budget_ms = mini_json::ExtractNumber(json, "max_frame_budget_ms", 0.5);
+    double budget = mini_json::ExtractNumber(json, "max_frame_budget_ms", 0.5);
+    if (budget < 0.05) budget = 0.05;
+    if (budget > 16.0) budget = 16.0;
+    out.max_frame_budget_ms = budget;
     double mem_mb = mini_json::ExtractNumber(json, "max_memory_mb", 32.0);
     if (mem_mb > 1.0 && mem_mb <= 512.0) {
         out.max_memory_bytes = static_cast<size_t>(mem_mb * 1024.0 * 1024.0);
@@ -275,12 +289,12 @@ inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::st
 }
 
 // Package resource limits (mitigate excessive memory allocation before VM boot)
-constexpr size_t MAX_ORIONMOD_FILE_BYTES = 64ULL * 1024ULL * 1024ULL * 1024ULL;
-constexpr size_t MAX_ORIONMOD_ENTRIES = 1048576;
-constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 0xFFFFFFFFULL;
-constexpr size_t MAX_ORIONMOD_TOTAL_UNCOMPRESSED_BYTES = 64ULL * 1024ULL * 1024ULL * 1024ULL;
-constexpr size_t MAX_ORIONMOD_ASSETS_COUNT = 1048576;
-constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 64ULL * 1024ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_FILE_BYTES = 256ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ENTRIES = 8192;
+constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 64ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_TOTAL_UNCOMPRESSED_BYTES = 512ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ASSETS_COUNT = 4096;
+constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 256ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_NATIVE_EXT_COUNT = 8;
 
 inline uint32_t ComputeCrc32(const uint8_t* data, size_t len) noexcept {

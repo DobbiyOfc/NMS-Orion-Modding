@@ -40,6 +40,8 @@ __declspec(dllexport) bool     Orion_SetAudioListener3D(float x, float y, float 
 __declspec(dllexport) uint32_t Orion_PlayNativeSFX(const char* event_name, uint64_t game_obj_id);
 __declspec(dllexport) bool     Orion_MuteVanillaMusic(bool mute);
 __declspec(dllexport) bool     Orion_SetAudioMuffle(float amount);
+__declspec(dllexport) bool     Orion_GetAudioSettings(float* out_music, float* out_sfx, float* out_voice);
+__declspec(dllexport) float    Orion_GetMusicVolume();
 __declspec(dllexport) int32_t  Orion_GetPlayerSnapshot(int32_t* out_health, int32_t* out_shield, int32_t* out_ship_health,
                                                        uint32_t* out_units, uint32_t* out_nanites, uint32_t* out_specials,
                                                        int32_t* out_galaxy, int32_t* out_vx, int32_t* out_vy, int32_t* out_vz,
@@ -208,6 +210,14 @@ public:
     }
     bool SetAudioMuffle(float amount) override {
         return Orion_SetAudioMuffle(amount);
+    }
+    AudioSettingsV1 GetAudioSettings() override {
+        AudioSettingsV1 s;
+        s.valid = Orion_GetAudioSettings(&s.music_volume, &s.sfx_volume, &s.voice_volume);
+        return s;
+    }
+    float GetMusicVolume() override {
+        return Orion_GetMusicVolume();
     }
 
     PlayerSnapshotV1 GetPlayerSnapshot() override {
@@ -516,13 +526,26 @@ public:
         auto d = GetDiagnostics();
         return orion::expanded::ExpandedRuntime::Instance().WorldToScreen(wx, wy, wz, d.width, d.height);
     }
+    static bool IsExpandedSimEnabled() noexcept {
+        static int cached = -1;
+        if (cached < 0) {
+            char buf[8]{};
+            DWORD n = GetEnvironmentVariableA("ORION_ENABLE_EXPANDED_SIM", buf, sizeof(buf));
+            cached = (n > 0 && buf[0] == '1') ? 1 : 0;
+        }
+        return cached == 1;
+    }
+
     TransformSnapshotV1 GetPlayerTransform() override {
-        return orion::expanded::ExpandedRuntime::Instance().GetPlayerTransform();
+        if (IsExpandedSimEnabled()) return orion::expanded::ExpandedRuntime::Instance().GetPlayerTransform();
+        return {};
     }
     bool TeleportPlayer(float x, float y, float z) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().TeleportPlayer(x, y, z);
     }
     bool ApplyPlayerImpulse(float vx, float vy, float vz) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().ApplyPlayerImpulse(vx, vy, vz);
     }
 
@@ -531,100 +554,141 @@ public:
         Orion_PlayNativeSFX(style == "warning" ? "FE_BACK" : "FE_CLICK", 1ULL);
     }
     bool AddWaypoint(const std::string& id, const std::string& label, float x, float y, float z, uint32_t rgba) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().AddWaypoint(id, label, x, y, z, rgba);
     }
     bool RemoveWaypoint(const std::string& id) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().RemoveWaypoint(id);
     }
     void ClearWaypoints() override {
+        if (!IsExpandedSimEnabled()) return;
         orion::expanded::ExpandedRuntime::Instance().ClearWaypoints();
     }
 
-    // --- Phase 2: Inventory, Ship, MultiTool, Save, Missions ---
+    // --- Phase 2: Inventory, Ship, MultiTool, Save, Missions (live hooks pending; gated behind ORION_ENABLE_EXPANDED_SIM=1) ---
     std::vector<InventorySlotV1> GetInventorySlots(const std::string& container) override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().GetInventorySlots(container);
     }
     bool AddInventoryItem(const std::string& container, const std::string& item_id, int32_t amount) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().AddInventoryItem(container, item_id, amount);
     }
     bool RemoveInventoryItem(const std::string& container, const std::string& item_id, int32_t amount) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().RemoveInventoryItem(container, item_id, amount);
     }
     bool HasInventoryItem(const std::string& container, const std::string& item_id, int32_t min_amount) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().HasInventoryItem(container, item_id, min_amount);
     }
     bool UnlockRecipe(const std::string& recipe_id) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().UnlockRecipe(recipe_id);
     }
     bool HasRecipe(const std::string& recipe_id) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().HasRecipe(recipe_id);
     }
     bool RepairTechnology(const std::string& container, int32_t slot_index) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().RepairTechnology(container, slot_index);
     }
 
     ShipSnapshotV1 GetShipSnapshot() override {
-        auto s = orion::expanded::ExpandedRuntime::Instance().GetShip();
+        ShipSnapshotV1 s{};
+        if (IsExpandedSimEnabled()) {
+            s = orion::expanded::ExpandedRuntime::Instance().GetShip();
+        }
         auto p = GetPlayerSnapshot();
         if (p.valid) {
+            s.valid = true;
             s.health = p.ship_health;
             s.shield = p.ship_shield;
         }
         return s;
     }
     bool SetShipFuel(const std::string& kind, float pct) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().SetShipFuel(kind, pct);
     }
     bool SummonShip() override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().SummonShip();
     }
     MultiToolSnapshotV1 GetMultiToolSnapshot() override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().GetMultiTool();
     }
     bool SetMultiToolAmmo(int32_t ammo) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().SetMultiToolAmmo(ammo);
     }
     SaveMetadataV1 GetSaveMetadata() override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().GetSaveMetadata();
     }
     MissionSnapshotV1 GetActiveMission() override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().GetActiveMission();
     }
 
-    // --- Phase 3: World Entities, Physics Raycast, Scene Spawn, Weather R/W ---
+    // --- Phase 3: World Entities, Physics Raycast, Scene Spawn, Weather R/W (gated behind ORION_ENABLE_EXPANDED_SIM=1) ---
     std::vector<WorldEntityV1> ListWorldEntities(const std::string& kind_filter, float max_range) override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().ListWorldEntities(kind_filter, max_range);
     }
     bool DamageWorldEntity(int32_t entity_id, float amount) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().DamageWorldEntity(entity_id, amount);
     }
     int32_t SpawnWorldScene(const std::string& mbin_path, float x, float y, float z, float yaw, float pitch, float roll) override {
+        if (!IsExpandedSimEnabled()) return -1;
         return orion::expanded::ExpandedRuntime::Instance().SpawnWorldScene(mbin_path, x, y, z, yaw, pitch, roll);
     }
     bool DespawnWorldScene(int32_t spawn_id) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().DespawnWorldScene(spawn_id);
     }
     RaycastHitV1 Raycast(float ox, float oy, float oz, float dx, float dy, float dz, float max_dist) override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().Raycast(ox, oy, oz, dx, dy, dz, max_dist);
     }
-    bool SetTimeOfDay(float hour_0_24) override { return orion::expanded::ExpandedRuntime::Instance().SetTimeOfDay(hour_0_24); }
-    float GetTimeOfDay() override { return orion::expanded::ExpandedRuntime::Instance().GetTimeOfDay(); }
-    bool FreezeTimeOfDay(bool freeze) override { return orion::expanded::ExpandedRuntime::Instance().FreezeTimeOfDay(freeze); }
-    bool SetStormState(bool active, float intensity) override { return orion::expanded::ExpandedRuntime::Instance().SetStormState(active, intensity); }
-    bool SetLocalGravity(float scale) override { return orion::expanded::ExpandedRuntime::Instance().SetLocalGravity(scale); }
-    bool SetFogDensity(float density) override { return orion::expanded::ExpandedRuntime::Instance().SetFogDensity(density); }
+    bool SetTimeOfDay(float hour_0_24) override {
+        return IsExpandedSimEnabled() && orion::expanded::ExpandedRuntime::Instance().SetTimeOfDay(hour_0_24);
+    }
+    float GetTimeOfDay() override {
+        return IsExpandedSimEnabled() ? orion::expanded::ExpandedRuntime::Instance().GetTimeOfDay() : -1.0f;
+    }
+    bool FreezeTimeOfDay(bool freeze) override {
+        return IsExpandedSimEnabled() && orion::expanded::ExpandedRuntime::Instance().FreezeTimeOfDay(freeze);
+    }
+    bool SetStormState(bool active, float intensity) override {
+        return IsExpandedSimEnabled() && orion::expanded::ExpandedRuntime::Instance().SetStormState(active, intensity);
+    }
+    bool SetLocalGravity(float scale) override {
+        return IsExpandedSimEnabled() && orion::expanded::ExpandedRuntime::Instance().SetLocalGravity(scale);
+    }
+    bool SetFogDensity(float density) override {
+        return IsExpandedSimEnabled() && orion::expanded::ExpandedRuntime::Instance().SetFogDensity(density);
+    }
 
-    // --- Phase 4: Base Building & Render Targets ---
+    // --- Phase 4: Base Building & Render Targets (gated behind ORION_ENABLE_EXPANDED_SIM=1) ---
     std::vector<BaseInfoV1> ListBases() override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().ListBases();
     }
     BasePowerStatsV1 GetBasePowerStats(const std::string& base_id) override {
+        if (!IsExpandedSimEnabled()) return {};
         return orion::expanded::ExpandedRuntime::Instance().GetBasePowerStats(base_id);
     }
     int32_t PlaceBasePart(const std::string& base_id, const std::string& part_id, float x, float y, float z, float yaw) override {
+        if (!IsExpandedSimEnabled()) return -1;
         return orion::expanded::ExpandedRuntime::Instance().PlaceBasePart(base_id, part_id, x, y, z, yaw);
     }
     bool RemoveBasePart(const std::string& base_id, int32_t part_uid) override {
+        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().RemoveBasePart(base_id, part_uid);
     }
     RenderTargetInfoV1 GetRenderTargetInfo() override {

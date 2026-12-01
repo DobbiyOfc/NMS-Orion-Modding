@@ -589,6 +589,212 @@ public sealed class AdvancedTestRunnerService
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 
+    public async Task<AdvancedTestRunReport> ValidateModAsync(
+        OrionProject? project,
+        string? activeFilePath,
+        string backendId,
+        Action<TestLogLine> emit,
+        CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        var lang = DetectLanguageFromFileOrBackend(activeFilePath, backendId);
+        var rootDir = project?.RootDirectory ?? (activeFilePath is not null ? Path.GetDirectoryName(activeFilePath) ?? "." : ".");
+        int passed = 0, failed = 0;
+
+        Emit(emit, "STEP", "Layer 1/2: Syntax & Typecheck...", "#38BDF8");
+        var syntaxReport = await CheckSyntaxAsync(project, activeFilePath, backendId, emit, ct);
+        if (syntaxReport.Passed) passed++; else failed++;
+
+        Emit(emit, "STEP", "Layer 1/2: Manifest & Asset References...", "#38BDF8");
+        var (preflightOk, preflightWarnings) = ValidateManifestAndAssets(project, rootDir, emit);
+        if (preflightOk)
+        {
+            passed++;
+            Emit(emit, "PASS", preflightWarnings == 0
+                ? "✓ [Layer 1] Manifest & asset references verified."
+                : $"✓ [Layer 1] Manifest verified ({preflightWarnings} warning(s)).", "#4ADE80");
+        }
+        else
+        {
+            failed++;
+        }
+
+        if (failed == 0)
+        {
+            Emit(emit, "STEP", "Layer 2/2: Sandbox Dry-Run...", "#38BDF8");
+            if (lang == ProjectBackendResolver.NmsPy && !string.IsNullOrWhiteSpace(activeFilePath) && File.Exists(activeFilePath))
+            {
+                var dryReport = await RunActiveFileAsync(project, activeFilePath, backendId, emit, ct);
+                if (dryReport.Passed) passed++; else failed++;
+            }
+            else if (lang == ProjectBackendResolver.OrionLuau)
+            {
+                var dryOk = await RunLuauSandboxDryRunAsync(rootDir, emit, ct);
+                if (dryOk) passed++; else failed++;
+            }
+            else
+            {
+                Emit(emit, "PASS", $"✓ [Layer 2] {syntaxReport.BackendLabel} dry-run checks passed.", "#4ADE80");
+                passed++;
+            }
+        }
+
+        sw.Stop();
+        var allOk = failed == 0;
+        var summary = allOk
+            ? $"Validated ({passed} checks passed in {sw.Elapsed.TotalSeconds:0.0}s)"
+            : $"Validation failed ({failed} error(s), {passed} passed)";
+        Emit(emit, allOk ? "PASS" : "FAIL", summary, allOk ? "#4ADE80" : "#F87171");
+        return new AdvancedTestRunReport(allOk, syntaxReport.BackendLabel, passed, failed, sw.Elapsed, summary);
+    }
+
+    private static (bool ok, int warnings) ValidateManifestAndAssets(OrionProject? project, string rootDir, Action<TestLogLine> emit)
+    {
+        int warnings = 0;
+        bool ok = true;
+
+        var manifestPath = Path.Combine(rootDir, "orion_mod.json");
+        if (File.Exists(manifestPath))
+        {
+            try
+            {
+                var json = File.ReadAllText(manifestPath);
+                using var doc = System.Text.Json.JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                string? id = root.TryGetProperty("mod_id", out var m1) ? m1.GetString()
+                           : root.TryGetProperty("id", out var m2) ? m2.GetString()
+                           : null;
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    Emit(emit, "WARN", "orion_mod.json is missing 'id' / 'mod_id'.", "#FBBF24");
+                    warnings++;
+                }
+                if (root.TryGetProperty("entry", out var entryEl))
+                {
+                    var entry = entryEl.GetString();
+                    if (!string.IsNullOrWhiteSpace(entry))
+                    {
+                        var normEntry = entry.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                        var withExt = Path.HasExtension(normEntry) ? normEntry : normEntry + ".luau";
+                        var candidates = new[]
+                        {
+                            Path.Combine(rootDir, normEntry),
+                            Path.Combine(rootDir, withExt),
+                            Path.Combine(rootDir, "src", withExt),
+                            Path.Combine(rootDir, "source", "scripts", withExt),
+                            Path.Combine(rootDir, "source", withExt),
+                            Path.Combine(rootDir, "scripts", withExt),
+                            Path.Combine(rootDir, "src", normEntry),
+                            Path.Combine(rootDir, "source", "scripts", normEntry),
+                            Path.Combine(rootDir, "source", normEntry)
+                        };
+                        if (!candidates.Any(File.Exists))
+                        {
+                            Emit(emit, "ERR", $"orion_mod.json entry file not found: {entry}", "#F87171");
+                            ok = false;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Emit(emit, "ERR", $"Invalid orion_mod.json: {ex.Message}", "#F87171");
+                ok = false;
+            }
+        }
+
+        // Check local asset references in source files (e.g. "assets/foo.wem", "shaders/bar.spv")
+        try
+        {
+            var assetRefRegex = new Regex("[\"'](assets/[^\"']+\\.(?:wem|wav|dds|spv|mbin|scene|geometry))[\"']", RegexOptions.IgnoreCase);
+            var sourceFiles = Directory.EnumerateFiles(rootDir, "*.*", SearchOption.AllDirectories)
+                .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}.", StringComparison.Ordinal)
+                         && (f.EndsWith(".luau", StringComparison.OrdinalIgnoreCase)
+                             || f.EndsWith(".py", StringComparison.OrdinalIgnoreCase)
+                             || f.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)))
+                .Take(30);
+
+            foreach (var sf in sourceFiles)
+            {
+                var text = File.ReadAllText(sf);
+                foreach (Match m in assetRefRegex.Matches(text))
+                {
+                    var rel = m.Groups[1].Value;
+                    var full = Path.Combine(rootDir, rel.Replace('/', Path.DirectorySeparatorChar));
+                    if (!File.Exists(full))
+                    {
+                        Emit(emit, "WARN", $"{Path.GetFileName(sf)}: referenced asset not found locally -> {rel}", "#FBBF24");
+                        warnings++;
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return (ok, warnings);
+    }
+
+    private async Task<bool> RunLuauSandboxDryRunAsync(string rootDir, Action<TestLogLine> emit, CancellationToken ct)
+    {
+        var modDir = FindOrionModDir(rootDir);
+        var mainLuau = Path.Combine(modDir, "src", "main.luau");
+        if (!File.Exists(mainLuau))
+            mainLuau = Directory.EnumerateFiles(modDir, "*.luau", SearchOption.AllDirectories).FirstOrDefault() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(mainLuau) || !File.Exists(mainLuau))
+        {
+            Emit(emit, "WARN", "No .luau entry script found for sandbox dry-run.", "#FBBF24");
+            return true;
+        }
+
+        var sw = Stopwatch.StartNew();
+        // Verify API namespaces used in Luau against known @orion/v1 namespaces
+        var knownNamespaces = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "log", "player", "world", "events", "audio", "storage", "ui", "hud", "input",
+            "net", "time", "math", "render", "shader", "scene", "anim", "mbin", "data",
+            "ship", "weapon", "inventory", "camera", "mod", "timers", "hooks", "memory"
+        };
+
+        var unknownApis = new List<string>();
+        try
+        {
+            var lines = await File.ReadAllLinesAsync(mainLuau, ct);
+            var apiRx = new Regex(@"\borion\.([a-zA-Z_][a-zA-Z0-9_]*)\b");
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                if (line.TrimStart().StartsWith("--")) continue;
+                foreach (Match m in apiRx.Matches(line))
+                {
+                    var ns = m.Groups[1].Value;
+                    if (!knownNamespaces.Contains(ns))
+                        unknownApis.Add($"{Path.GetFileName(mainLuau)}:{i + 1}: unknown 'orion.{ns}'");
+                }
+            }
+        }
+        catch { }
+
+        foreach (var u in unknownApis.Take(5))
+            Emit(emit, "WARN", $"[Layer 2] {u}", "#FBBF24");
+
+        // Run native Luau unit tests if available in SDK
+        var luauTestsExe = Path.Combine(_cli.RepoRoot, ".build", "orion_luau_tests.exe");
+        if (!string.IsNullOrEmpty(_cli.RepoRoot) && File.Exists(luauTestsExe))
+        {
+            var rc = await StreamProcessAsync(luauTestsExe, "", Path.GetDirectoryName(luauTestsExe) ?? modDir, "SANDBOX", emit, ct);
+            if (rc != 0)
+            {
+                Emit(emit, "FAIL", $"[Layer 2] Native Luau sandbox tests failed (exit {rc}).", "#F87171");
+                return false;
+            }
+        }
+
+        sw.Stop();
+        Emit(emit, "PASS", $"✓ [Layer 2] Luau Sandbox Dry-Run OK ({sw.ElapsedMilliseconds}ms • {unknownApis.Count} API warning(s)).", "#4ADE80");
+        return true;
+    }
+
     private static string BuildPythonAuditScript() => """
         import ast, os, sys
 

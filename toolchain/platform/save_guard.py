@@ -44,7 +44,7 @@ class SaveGuard:
         max_backups: int = 15,
     ) -> None:
         self.save_dir = Path(save_dir) if save_dir is not None else detect_nms_save_dir()
-        self.backup_root = Path(backup_root) if backup_root is not None else (ORION_ROOT / "orion_saves" / "backups")
+        self.backup_root = Path(backup_root) if backup_root is not None else (ORION_ROOT / "toolchain" / "saves" / "backups")
         self.max_backups = max(1, int(max_backups))
 
     def _copy_save_tree(self, src: Path, dst: Path) -> tuple[int, int, dict[str, str]]:
@@ -140,11 +140,26 @@ class SaveGuard:
     def restore_backup(self, backup_id: str, *, create_pre_restore_safety: bool = True) -> dict[str, Any]:
         if self.save_dir is None:
             raise FileNotFoundError("No Man's Sky save directory not configured.")
-        src_dir = self.backup_root / backup_id
+        if not backup_id or any(c in backup_id for c in ("/", "\\", "..")) or backup_id in (".", ".."):
+            raise ValueError(f"Invalid backup_id: {backup_id!r}")
+        root_res = self.backup_root.resolve()
+        src_dir = (self.backup_root / backup_id).resolve()
+        if not src_dir.is_relative_to(root_res) or src_dir == root_res:
+            raise ValueError(f"Backup path escapes backup_root: {backup_id!r}")
         data_dir = src_dir / "save_data"
         meta_file = src_dir / "backup_meta.json"
         if not data_dir.is_dir() or not meta_file.exists():
             raise FileNotFoundError(f"Backup '{backup_id}' not found under {self.backup_root}")
+
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        manifest = meta.get("sha256_manifest") or {}
+        for rel_posix, expected_sha in manifest.items():
+            target_file = (data_dir / rel_posix).resolve()
+            if not target_file.is_relative_to(data_dir.resolve()) or not target_file.is_file():
+                raise FileNotFoundError(f"Backup missing expected file: {rel_posix}")
+            actual_sha = hashlib.sha256(target_file.read_bytes()).hexdigest()
+            if actual_sha != expected_sha:
+                raise ValueError(f"Backup integrity check failed for {rel_posix} (expected {expected_sha}, got {actual_sha})")
 
         safety_id: Optional[str] = None
         if create_pre_restore_safety and self.save_dir.exists():

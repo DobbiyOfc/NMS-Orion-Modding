@@ -1,7 +1,7 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
-#include "native/luau/OrionScreenBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
+#include "native/diagnostics/CrashGuard.h"
 
 #include <algorithm>
 #include <cctype>
@@ -138,6 +138,8 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
     lua_pushcfunction(L, l_audio_playNativeSFX, "playNativeSFX");       lua_setfield(L, -2, "playNativeSFX");
     lua_pushcfunction(L, l_audio_muteVanillaMusic, "muteVanillaMusic"); lua_setfield(L, -2, "muteVanillaMusic");
     lua_pushcfunction(L, l_audio_setMuffle, "setMuffle");             lua_setfield(L, -2, "setMuffle");
+    lua_pushcfunction(L, l_audio_getMusicVolume, "getMusicVolume");   lua_setfield(L, -2, "getMusicVolume");
+    lua_pushcfunction(L, l_audio_getAudioSettings, "getAudioSettings"); lua_setfield(L, -2, "getAudioSettings");
     lua_setfield(L, -2, "audio");
 
     // game
@@ -461,8 +463,18 @@ uint64_t OrionLuauHost::RegisterIntercept(
 void OrionLuauHost::StepOnce(double dt, uint64_t frame_tick) {
     std::lock_guard<std::recursive_mutex> lk(mtx_);
 
-    // 1. Event-driven UI & Engine events + Derived Event System 2.0
-    DispatchUIAndEvents();
+    // 1. Event-driven UI & Engine events + Derived Event System 2.0 (SEH-guarded)
+    {
+        struct DispatchCtx { OrionLuauHost* host; } dctx{this};
+        uint32_t seh_code = 0;
+        if (!orion::diagnostics::SehRunGuarded([](void* p) {
+                static_cast<DispatchCtx*>(p)->host->DispatchUIAndEvents();
+            }, &dctx, &seh_code)) {
+            char ebuf[128];
+            std::snprintf(ebuf, sizeof(ebuf), "DispatchUIAndEvents caught native SEH 0x%08X (isolated)", seh_code);
+            api_->Log("ERROR", "OrionLuauHost", ebuf);
+        }
+    }
 
     // 1.5 Live Mod Inspector (JSONL console + overlay HUD + live_inspector.json)
     PollLiveInspector(frame_tick);
@@ -473,43 +485,65 @@ void OrionLuauHost::StepOnce(double dt, uint64_t frame_tick) {
         if (it == mods_.end()) { task.active = false; return true; }
         auto* mod = it->second.get();
         if (!mod || !mod->L) { task.active = false; return true; }
+        orion::diagnostics::ScopedActiveMod active_scope(mod->mod_id.c_str());
         lua_State* L = mod->L;
         mod->deadline_sec = deadline_sec;
 
-        bool ok = true;
-        if (task.klass == TaskClass::AsyncTask && task.thread) {
-            int status = lua_resume(task.thread, L, 0);
-            if (status == LUA_YIELD) {
-                ok = true; // Continues next frame
-            } else if (status == LUA_OK) {
-                task.active = false;
-                lua_unref(L, task.lua_ref);
-                task.lua_ref = LUA_NOREF;
+        struct TaskExecCtx {
+            OrionLuauHost* host;
+            ScheduledCallback* task;
+            LuauModInstance* mod;
+            lua_State* L;
+            double fdt;
+            uint64_t ftick;
+            bool ok;
+        } exec_ctx{this, &task, mod, L, fdt, ftick, true};
+
+        uint32_t seh_code = 0;
+        bool seh_ok = orion::diagnostics::SehRunGuarded([](void* raw) {
+            auto* c = static_cast<TaskExecCtx*>(raw);
+            if (c->task->klass == TaskClass::AsyncTask && c->task->thread) {
+                int status = lua_resume(c->task->thread, c->L, 0);
+                if (status == LUA_YIELD) {
+                    c->ok = true;
+                } else if (status == LUA_OK) {
+                    c->task->active = false;
+                    lua_unref(c->L, c->task->lua_ref);
+                    c->task->lua_ref = LUA_NOREF;
+                } else {
+                    const char* err = lua_tostring(c->task->thread, -1);
+                    c->host->api_->Log("ERROR", c->mod->mod_id, "Task '" + c->task->name + "' error: " + (err ? err : ""));
+                    c->task->active = false;
+                    lua_unref(c->L, c->task->lua_ref);
+                    c->task->lua_ref = LUA_NOREF;
+                    c->ok = false;
+                }
             } else {
-                const char* err = lua_tostring(task.thread, -1);
-                api_->Log("ERROR", mod->mod_id, "Task '" + task.name + "' error: " + (err ? err : ""));
-                task.active = false;
-                lua_unref(L, task.lua_ref);
-                task.lua_ref = LUA_NOREF;
-                ok = false;
+                lua_getref(c->L, c->task->lua_ref);
+                int nargs = 0;
+                if (c->task->klass == TaskClass::Gameplay) {
+                    lua_pushnumber(c->L, c->fdt);
+                    lua_pushnumber(c->L, static_cast<double>(c->ftick));
+                    nargs = 2;
+                }
+                if (lua_pcall(c->L, nargs, 0, 0) != LUA_OK) {
+                    const char* err = lua_tostring(c->L, -1);
+                    c->host->api_->Log("ERROR", c->mod->mod_id, "Scheduled callback error: " + std::string(err ? err : ""));
+                    lua_pop(c->L, 1);
+                    c->ok = false;
+                }
             }
-        } else {
-            lua_getref(L, task.lua_ref);
-            int nargs = 0;
-            if (task.klass == TaskClass::Gameplay) {
-                lua_pushnumber(L, fdt);
-                lua_pushnumber(L, static_cast<double>(ftick));
-                nargs = 2;
-            }
-            if (lua_pcall(L, nargs, 0, 0) != LUA_OK) {
-                const char* err = lua_tostring(L, -1);
-                api_->Log("ERROR", mod->mod_id, "Scheduled callback error: " + std::string(err ? err : ""));
-                lua_pop(L, 1);
-                ok = false;
-            }
+        }, &exec_ctx, &seh_code);
+
+        if (!seh_ok) {
+            char ebuf[160];
+            std::snprintf(ebuf, sizeof(ebuf), "Mod '%s' caught native SEH 0x%08X -> task suspended (game protected)", mod->mod_id.c_str(), seh_code);
+            api_->Log("ERROR", mod->mod_id, ebuf);
+            task.active = false;
+            exec_ctx.ok = false;
         }
         mod->deadline_sec = 0.0;
-        return ok;
+        return exec_ctx.ok;
     });
 
     // 3. Dev-mode hot-reload polling + Live Vulkan Shader manifest polling (every 0.5s)
@@ -569,11 +603,19 @@ void OrionLuauHost::StepOnce(double dt, uint64_t frame_tick) {
         for (const auto& mid : to_reload) {
             std::string err;
             auto it = mods_.find(mid);
-            if (it != mods_.end()) {
+            if (it != mods_.end() && it->second) {
+                auto src_path = it->second->package.source_path;
                 LoadedPackage pkg;
-                if (LoadDevModFolder(it->second->package.source_path, pkg, err)) {
+                if (LoadDevModFolder(src_path, pkg, err)) {
+                    const std::string new_id = pkg.manifest.id;
                     if (BootPackage(std::move(pkg), err)) {
-                        CallModLifecycle(mods_[mid].get(), "onReload", 25.0);
+                        auto reloaded = mods_.find(new_id);
+                        if (reloaded != mods_.end() && reloaded->second) {
+                            CallModLifecycle(reloaded->second.get(), "onReload", 25.0);
+                        }
+                    } else {
+                        // Keep watching the folder so fixing the syntax error triggers another reload.
+                        hot_reload_.WatchMod(mid, src_path);
                     }
                 }
             }

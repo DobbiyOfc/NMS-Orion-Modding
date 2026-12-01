@@ -164,15 +164,17 @@ public sealed class SaveEditorService
             Directory.CreateDirectory(bakDir);
             File.Copy(entry.FilePath, Path.Combine(bakDir, Path.GetFileName(entry.FilePath)), overwrite: true);
 
+            var tmpPath = entry.FilePath + ".orion_tmp";
             if (entry.Kind == "NMS_SAVE")
             {
                 var compressed = CompressHgSave(jsonContent);
-                File.WriteAllBytes(entry.FilePath, compressed);
+                File.WriteAllBytes(tmpPath, compressed);
             }
             else
             {
-                File.WriteAllText(entry.FilePath, jsonContent, new UTF8Encoding(false));
+                File.WriteAllText(tmpPath, jsonContent, new UTF8Encoding(false));
             }
+            File.Move(tmpPath, entry.FilePath, overwrite: true);
 
             return (true, $"Saved {Path.GetFileName(entry.FilePath)} (backup -> {bakDir}).");
         }
@@ -210,7 +212,7 @@ public sealed class SaveEditorService
             int compSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos + 4, 4));
             int uncompSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos + 8, 4));
             pos += 16;
-            if (compSize <= 0 || uncompSize <= 0 || pos + compSize > data.Length)
+            if (compSize <= 0 || uncompSize <= 0 || uncompSize > 16 * 1024 * 1024 || pos + compSize > data.Length)
                 throw new InvalidDataException("Corrupted HG LZ4 save block header.");
 
             var outBuf = new byte[uncompSize];
@@ -253,21 +255,35 @@ public sealed class SaveEditorService
             if (literalLen == 15)
             {
                 byte lenByte;
-                do { lenByte = src[ip++]; literalLen += lenByte; } while (lenByte == 255);
+                do
+                {
+                    if (ip >= src.Length) throw new InvalidDataException("Truncated LZ4 literal length.");
+                    lenByte = src[ip++];
+                    literalLen += lenByte;
+                } while (lenByte == 255);
             }
+            if (literalLen < 0 || ip + literalLen > src.Length || op + literalLen > dst.Length)
+                throw new InvalidDataException("Corrupted LZ4 literal bounds.");
             src.Slice(ip, literalLen).CopyTo(dst.Slice(op, literalLen));
             ip += literalLen;
             op += literalLen;
             if (ip >= src.Length) break;
 
+            if (ip + 2 > src.Length) throw new InvalidDataException("Truncated LZ4 match offset.");
             int matchOffset = src[ip++] | (src[ip++] << 8);
-            if (matchOffset == 0) throw new InvalidDataException("Invalid LZ4 match offset 0.");
+            if (matchOffset <= 0 || matchOffset > op) throw new InvalidDataException("Invalid LZ4 match offset.");
             int matchLen = (token & 0x0F) + 4;
             if (matchLen == 19)
             {
                 byte lenByte;
-                do { lenByte = src[ip++]; matchLen += lenByte; } while (lenByte == 255);
+                do
+                {
+                    if (ip >= src.Length) throw new InvalidDataException("Truncated LZ4 match length.");
+                    lenByte = src[ip++];
+                    matchLen += lenByte;
+                } while (lenByte == 255);
             }
+            if (op + matchLen > dst.Length) throw new InvalidDataException("Corrupted LZ4 match output bounds.");
             int matchPos = op - matchOffset;
             for (int i = 0; i < matchLen; i++)
                 dst[op++] = dst[matchPos + i];

@@ -1,6 +1,6 @@
 // OrionModInstaller.exe — Zero-Dependency 1-Click Player Bootstrapper (C++17 Win32)
 // Installs bundled OrionCore (winmm.dll + OrionCore.dll) into <NMS>\Binaries\ if missing/older
-// and installs all *.orionmod packages into <NMS>\OrionMods\.
+// and installs all *.orionmod packages into <NMS>\GAMEDATA\MODS\.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <filesystem>
@@ -19,14 +19,53 @@ static fs::path ReadRegPath(HKEY hive, const char* subkey, const char* value_nam
     return {};
 }
 
+static std::vector<fs::path> ParseSteamLibraryFolders(const fs::path& steam_root) {
+    std::vector<fs::path> libs;
+    if (steam_root.empty()) return libs;
+    std::error_code ec;
+    fs::path vdf = steam_root / "steamapps" / "libraryfolders.vdf";
+    if (!fs::exists(vdf, ec)) return libs;
+    std::ifstream in(vdf);
+    std::string line;
+    while (std::getline(in, line)) {
+        auto key_pos = line.find("\"path\"");
+        if (key_pos == std::string::npos) continue;
+        auto q1 = line.find('"', key_pos + 6);
+        if (q1 == std::string::npos) continue;
+        auto q2 = line.find('"', q1 + 1);
+        if (q2 == std::string::npos || q2 <= q1 + 1) continue;
+        std::string raw = line.substr(q1 + 1, q2 - q1 - 1);
+        std::string clean;
+        clean.reserve(raw.size());
+        for (size_t i = 0; i < raw.size(); ++i) {
+            if (raw[i] == '\\' && i + 1 < raw.size() && raw[i + 1] == '\\') {
+                clean.push_back('\\');
+                ++i;
+            } else {
+                clean.push_back(raw[i]);
+            }
+        }
+        libs.push_back(fs::path(clean) / "steamapps" / "common" / "No Man's Sky");
+    }
+    return libs;
+}
+
 static fs::path DetectNMSDir() {
     // 1. Check Windows Registry (Steam App 275850, SteamPath, GOG Galaxy)
-    fs::path reg_candidates[] = {
-        ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 275850", "InstallLocation"),
-        ReadRegPath(HKEY_CURRENT_USER, "SOFTWARE\\Valve\\Steam", "SteamPath") / "steamapps" / "common" / "No Man's Sky",
-        ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath") / "steamapps" / "common" / "No Man's Sky",
-        ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\GOG.com\\Games\\1446213994", "path"),
-    };
+    std::vector<fs::path> reg_candidates;
+    if (auto p = ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 275850", "InstallLocation"); !p.empty())
+        reg_candidates.push_back(p);
+    if (auto sp = ReadRegPath(HKEY_CURRENT_USER, "SOFTWARE\\Valve\\Steam", "SteamPath"); !sp.empty()) {
+        reg_candidates.push_back(sp / "steamapps" / "common" / "No Man's Sky");
+        for (auto& lib : ParseSteamLibraryFolders(sp)) reg_candidates.push_back(std::move(lib));
+    }
+    if (auto ip = ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"); !ip.empty()) {
+        reg_candidates.push_back(ip / "steamapps" / "common" / "No Man's Sky");
+        for (auto& lib : ParseSteamLibraryFolders(ip)) reg_candidates.push_back(std::move(lib));
+    }
+    if (auto gp = ReadRegPath(HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\GOG.com\\Games\\1446213994", "path"); !gp.empty())
+        reg_candidates.push_back(gp);
+
     std::error_code ec;
     for (const auto& cand : reg_candidates) {
         if (!cand.empty() && fs::exists(cand / "Binaries" / "NMS.exe", ec)) {
@@ -79,7 +118,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR lpCmdLine, int) {
     if (nms_dir.empty()) {
         MessageBoxA(nullptr,
                     "Could not auto-detect No Man's Sky.\n"
-                    "Please extract the Binaries/ and OrionMods/ folders directly into your No Man's Sky game folder.",
+                    "Please extract the Binaries/ and GAMEDATA/ folders directly into your No Man's Sky game folder.",
                     "OrionCore Mod Installer", MB_OK | MB_ICONWARNING);
         return 1;
     }

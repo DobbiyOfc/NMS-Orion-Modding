@@ -1,6 +1,6 @@
 # NMS Orion Security & Threat Model
 
-This document describes the **actual security boundaries, isolation mechanisms, and trust assumptions** implemented in `OrionCore` (`runtime/native/luau/OrionLuauHost.cpp`).
+This document describes the **actual security boundaries, isolation mechanisms, and trust assumptions** implemented in `OrionCore` (`runtime/native/luau/host/LuauRuntimeHost.cpp`).
 
 > [!IMPORTANT]
 > **What "sandboxed Luau VM" means here:** Standard Luau mods run in isolated per-mod VMs with memory/CPU budgets and no direct OS/filesystem/process APIs. However, **user-approved `orion.unsafe` permissions or native C++ `native_extensions` run with full `NMS.exe` process privileges.**

@@ -1,6 +1,5 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
-#include "native/luau/OrionScreenBuiltin.h"
 #include "native/luau/host/OrionLuauInternal.h"
 
 #include <algorithm>
@@ -138,6 +137,7 @@ void OrionLuauHost::DispatchInterceptChain(const std::string& target_key, const 
             api_->Log("ERROR", mod->mod_id, std::string("intercept ") + stage + " error: " + (err ? err : "unknown"));
             lua_pop(L, 1);
         }
+        mod->deadline_sec = 0.0;
     };
 
     for (const auto& listener : ordered) {
@@ -160,48 +160,55 @@ void OrionLuauHost::EmitCustomEvent(const std::string& ev, const std::string& pa
 
     for (auto& [mid, mod] : mods_) {
         if (!mod || !mod->L) continue;
-        for (size_t i = 0; i < mod->event_bindings.size(); ) {
-            auto& b = mod->event_bindings[i];
+        // Snapshot matching binding IDs so callbacks calling orion.events.on/off cannot invalidate iterators.
+        std::vector<uint64_t> matching_ids;
+        matching_ids.reserve(mod->event_bindings.size());
+        for (const auto& b : mod->event_bindings) {
             if (b.event_name == ev || b.event_name == "*") {
-                lua_State* L = mod->L;
-                bool pass = true;
-                if (b.predicate_ref != LUA_NOREF) {
-                    lua_getref(L, b.predicate_ref);
-                    PushSimpleJsonObject(L, payload_json);
-                    if (lua_istable(L, -1)) {
-                        lua_pushstring(L, ev.c_str()); lua_setfield(L, -2, "_event");
-                    }
-                    mod->deadline_sec = NowSeconds() + 0.010;
-                    if (lua_pcall(L, 1, 1, 0) == LUA_OK) {
-                        pass = lua_toboolean(L, -1) != 0;
-                    } else {
-                        pass = false;
-                    }
-                    lua_pop(L, 1);
-                    mod->deadline_sec = 0.0;
+                matching_ids.push_back(b.id);
+            }
+        }
+        for (uint64_t bid : matching_ids) {
+            auto bit = std::find_if(mod->event_bindings.begin(), mod->event_bindings.end(),
+                                    [bid](const ModEventBinding& item) { return item.id == bid; });
+            if (bit == mod->event_bindings.end()) continue;
+            int fn_ref = bit->fn_ref;
+            int pred_ref = bit->predicate_ref;
+            bool is_once = bit->once;
+            lua_State* L = mod->L;
+            bool pass = true;
+            if (pred_ref != LUA_NOREF) {
+                lua_getref(L, pred_ref);
+                PushSimpleJsonObject(L, payload_json);
+                if (lua_istable(L, -1)) {
+                    lua_pushstring(L, ev.c_str()); lua_setfield(L, -2, "_event");
                 }
-                if (pass) {
-                    lua_getref(L, b.fn_ref);
-                    PushSimpleJsonObject(L, payload_json);
-                    if (lua_istable(L, -1)) {
-                        lua_pushstring(L, ev.c_str()); lua_setfield(L, -2, "_event");
-                    }
-                    mod->deadline_sec = NowSeconds() + 0.025;
-                    if (lua_pcall(L, 1, 0, 0) != LUA_OK) {
-                        const char* err = lua_tostring(L, -1);
-                        api_->Log("ERROR", mod->mod_id, "Event '" + ev + "' error: " + (err ? err : ""));
-                        lua_pop(L, 1);
-                    }
-                    mod->deadline_sec = 0.0;
-                    if (b.once) {
-                        lua_unref(L, b.fn_ref);
-                        if (b.predicate_ref != LUA_NOREF) lua_unref(L, b.predicate_ref);
-                        mod->event_bindings.erase(mod->event_bindings.begin() + i);
-                        continue;
-                    }
+                mod->deadline_sec = NowSeconds() + 0.010;
+                if (lua_pcall(L, 1, 1, 0) == LUA_OK) {
+                    pass = lua_toboolean(L, -1) != 0;
+                } else {
+                    pass = false;
+                }
+                lua_pop(L, 1);
+                mod->deadline_sec = 0.0;
+            }
+            if (pass) {
+                lua_getref(L, fn_ref);
+                PushSimpleJsonObject(L, payload_json);
+                if (lua_istable(L, -1)) {
+                    lua_pushstring(L, ev.c_str()); lua_setfield(L, -2, "_event");
+                }
+                mod->deadline_sec = NowSeconds() + 0.025;
+                if (lua_pcall(L, 1, 0, 0) != LUA_OK) {
+                    const char* err = lua_tostring(L, -1);
+                    api_->Log("ERROR", mod->mod_id, "Event '" + ev + "' error: " + (err ? err : ""));
+                    lua_pop(L, 1);
+                }
+                mod->deadline_sec = 0.0;
+                if (is_once) {
+                    UnregisterEventBinding(mod.get(), bid);
                 }
             }
-            ++i;
         }
     }
 }

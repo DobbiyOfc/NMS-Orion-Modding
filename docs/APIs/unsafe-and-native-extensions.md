@@ -1,6 +1,6 @@
 # Advanced: `orion.unsafe`, RTTI/VTable & Native C++ Extensions
 
-By default, every Orion Luau mod runs inside a strict sandbox (`@orion/v1`) with no arbitrary memory access, no direct native calls, and Day-0 (D0) update resilience.
+By default, every Orion Luau mod runs inside a strict sandbox (`@orion/v1`) with no arbitrary memory access and no direct native calls.
 
 For **advanced developers** who need capabilities not yet exposed by the stable `@orion/v1` contract—such as reading/writing arbitrary `NMS.exe` memory, invoking unexposed internal C++ functions, installing dynamic hooks, or shipping custom C/C++ DLLs—Orion provides two **opt-in** escape hatches backed by `Microkernel.h` and `NativeExtensionHost.h`.
 
@@ -14,7 +14,7 @@ Unsafe APIs and native extensions are **disabled by default**. Both conditions m
    - `"unsafe.memory"` — enables `orion.unsafe` memory/AOB/invoker calls, `orion.rtti.invokeVTable`, and `orion.delta.*LiveArray*`.
    - `"unsafe.hooks"` — enables `orion.unsafe` dynamic hooks, `orion.rtti.hookVTable`, and `orion.prober.attach`.
    - `"native.extension"` — enables loading C/C++ DLLs listed in `native_extensions`.
-2. **Host approval**: The runtime host must explicitly approve the `mod_id` via `OrionLuauHost::ApproveUnsafeForMod(mod_id, true)` (for `unsafe.*`) or `OrionLuauHost::ApproveExtensionsForMod(mod_id, true)` (for `native.extension`).
+2. **Host approval**: The runtime host must explicitly approve the `mod_id` via `OrionLuauHost::ApproveUnsafeMemoryForMod(mod_id, true)` / `ApproveUnsafeHooksForMod(mod_id, true)` (or `ApproveUnsafeForMod(mod_id, true)`) for `unsafe.*`, or `OrionLuauHost::ApproveExtensionsForMod(mod_id, true)` for `native.extension`.
 
 If either check fails, `orion.unsafe` is `nil` and any gated call raises a Luau error.
 
@@ -23,17 +23,17 @@ If either check fails, `orion.unsafe` is `nil` and any gated call raises a Luau 
   "id": "my_advanced_mod",
   "version": "1.0.0",
   "api_version": "1.0",
-  "entry": "src/main.luau",
+  "entry": "main",
   "permissions": ["unsafe.memory", "unsafe.hooks", "native.extension"],
   "native_extensions": ["bin/my_ext.dll"]
 }
 ```
 
-### Stability & Day-0 (D0) Trade-offs
+### Stability & Update Trade-offs
 
-| Layer | Sandbox | Crash Safety | Day-0 Across NMS Updates |
+| Layer | Sandbox | Crash Safety | Across NMS Updates |
 |---|---|---|---|
-| Standard `@orion/v1` | Full (CPU & RAM budgeted) | High | Automatic (via `OrionReflect` + `OrionMBIN`) |
+| Standard `@orion/v1` | Full (CPU & RAM budgeted) | High | Cache-assisted (`OrionReflect` + `OrionMBIN`; verify in-game per update) |
 | `orion.unsafe` / `orion.rtti` | Opt-in (`unsafe.*`) | SEH + `VirtualQuery` guarded | Depends on mod (use `findAOB` / `orion.rtti`, not hardcoded RVAs) |
 | Native C/C++ Extension (`.dll`) | None (full native process access) | Developer responsibility | Developer responsibility |
 

@@ -238,39 +238,39 @@
   "signature_checks": {
     "AwardNanites": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "AwardUnits": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "FrontendUpdateRender": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "IsBlockedFromShipPurchase": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "IsOnPlanet": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "NGuiLoadFromMetadata": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "SaveToData": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "ShipOwnership_UpdateMeshRefresh": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     },
     "SimpleInteract_DoAction": {
       "passed": true,
-      "reason": "no_baseline"
+      "reason": "ok"
     }
   },
   "offsets": {

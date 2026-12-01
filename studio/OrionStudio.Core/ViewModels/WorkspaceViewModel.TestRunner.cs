@@ -8,12 +8,248 @@ namespace OrionStudio.Core.ViewModels;
 
 public sealed partial class WorkspaceViewModel
 {
+    [ObservableProperty] private bool _isWorkflowStepperVisible;
+    [ObservableProperty] private string _workflowStep1Text = "✓ Save";
+    [ObservableProperty] private string _workflowStep1Color = "#94A3B8";
+    [ObservableProperty] private string _workflowStep2Text = "○ Validate";
+    [ObservableProperty] private string _workflowStep2Color = "#94A3B8";
+    [ObservableProperty] private string _workflowStep3Text = "○ Pack & Install";
+    [ObservableProperty] private string _workflowStep3Color = "#94A3B8";
+    [ObservableProperty] private string _workflowStep4Text = "○ Launch / Reload";
+    [ObservableProperty] private string _workflowStep4Color = "#94A3B8";
+    [ObservableProperty] private string _workflowStatusMessage = string.Empty;
+    [ObservableProperty] private string _workflowStatusColor = "#94A3B8";
+
     private void AppendTestLog(TestLogLine line)
     {
         if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
             _uiContext.Post(_ => TestLogs.Add(line), null);
         else
             TestLogs.Add(line);
+    }
+
+    [RelayCommand]
+    private void DismissWorkflowStepper() => IsWorkflowStepperVisible = false;
+
+    [RelayCommand]
+    private async Task ValidateProjectAsync()
+    {
+        if (IsRunningTests) return;
+        await SaveAllAsync();
+        IsRunningTests = true;
+        IsBottomPanelVisible = true;
+        ActiveOutputTabIndex = 1; // 🧪 Tests
+        TestLogs.Clear();
+        TestStatusSummary = "Validating (3-Layer)...";
+        TestStatusColorHex = "#38BDF8";
+        try
+        {
+            var report = await _testRunner.ValidateModAsync(ActiveProject, ActiveDocument?.FilePath, ActiveBackendId, AppendTestLog);
+            TestStatusSummary = $"{report.BackendLabel}: {report.Summary}";
+            TestStatusColorHex = report.Passed ? "#4ADE80" : "#F87171";
+            AppendLog(report.Passed ? LogSeverity.Success : LogSeverity.Error, $"[Validate] {TestStatusSummary}", "Test");
+        }
+        catch (Exception ex)
+        {
+            AppendTestLog(new TestLogLine(DateTime.Now.ToString("HH:mm:ss.fff"), "ERR", ex.Message, "#F87171"));
+            TestStatusSummary = $"ERROR: {ex.Message}";
+            TestStatusColorHex = "#F87171";
+        }
+        finally
+        {
+            IsRunningTests = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SmartTestInGameAsync()
+    {
+        if (IsRunningTests) return;
+        IsWorkflowStepperVisible = true;
+        IsBottomPanelVisible = true;
+        WorkflowStep1Text = "⏳ Save"; WorkflowStep1Color = "#38BDF8";
+        WorkflowStep2Text = "○ Validate"; WorkflowStep2Color = "#94A3B8";
+        WorkflowStep3Text = "○ Pack & Install"; WorkflowStep3Color = "#94A3B8";
+        WorkflowStep4Text = IsNmsRunning ? "○ Hot Reload" : "○ Launch NMS"; WorkflowStep4Color = "#94A3B8";
+        WorkflowStatusMessage = "Running pipeline..."; WorkflowStatusColor = "#38BDF8";
+
+        // 1. Save
+        await SaveAllAsync();
+        WorkflowStep1Text = "✓ Save"; WorkflowStep1Color = "#4ADE80";
+
+        // 2. Validate (Layer 1 + Layer 2)
+        if (ActiveProject is not null)
+        {
+            WorkflowStep2Text = "⏳ Validate"; WorkflowStep2Color = "#38BDF8";
+            IsRunningTests = true;
+            TestLogs.Clear();
+            bool valOk = false;
+            try
+            {
+                var report = await _testRunner.ValidateModAsync(ActiveProject, ActiveDocument?.FilePath, ActiveBackendId, AppendTestLog);
+                TestStatusSummary = $"{report.BackendLabel}: {report.Summary}";
+                TestStatusColorHex = report.Passed ? "#4ADE80" : "#F87171";
+                valOk = report.Passed;
+            }
+            catch (Exception ex)
+            {
+                AppendTestLog(new TestLogLine(DateTime.Now.ToString("HH:mm:ss.fff"), "ERR", ex.Message, "#F87171"));
+                TestStatusSummary = $"ERROR: {ex.Message}";
+                TestStatusColorHex = "#F87171";
+            }
+            finally
+            {
+                IsRunningTests = false;
+            }
+
+            if (!valOk)
+            {
+                WorkflowStep2Text = "✕ Validate Failed"; WorkflowStep2Color = "#F87171";
+                WorkflowStatusMessage = "Stopped: fix validation errors in Tests tab."; WorkflowStatusColor = "#F87171";
+                ActiveOutputTabIndex = 1; // focus Tests tab on error
+                return;
+            }
+            WorkflowStep2Text = "✓ Validate"; WorkflowStep2Color = "#4ADE80";
+        }
+        else
+        {
+            WorkflowStep2Text = "– Validate (no project)"; WorkflowStep2Color = "#94A3B8";
+        }
+
+        // 3. Pack & Install
+        string modId = ActiveProject is not null && !string.IsNullOrWhiteSpace(ActiveProject.ModId)
+            ? ActiveProject.ModId
+            : (ActiveProject?.Name ?? string.Empty);
+
+        if (ActiveProject is not null)
+        {
+            WorkflowStep3Text = "⏳ Pack & Install"; WorkflowStep3Color = "#38BDF8";
+            try
+            {
+                await InstallModAsync();
+                WorkflowStep3Text = "✓ Installed"; WorkflowStep3Color = "#4ADE80";
+            }
+            catch (Exception ex)
+            {
+                WorkflowStep3Text = "✕ Install Failed"; WorkflowStep3Color = "#F87171";
+                WorkflowStatusMessage = ex.Message; WorkflowStatusColor = "#F87171";
+                ActiveOutputTabIndex = 0;
+                return;
+            }
+        }
+        else
+        {
+            WorkflowStep3Text = "– Install (skipped)"; WorkflowStep3Color = "#94A3B8";
+        }
+
+        // 4. Smart Deploy: Hot Reload if NMS running, else Launch NMS
+        bool nmsRunning = false;
+        try { nmsRunning = System.Diagnostics.Process.GetProcessesByName("NMS").Length > 0; } catch { }
+        IsNmsRunning = nmsRunning;
+        ActiveOutputTabIndex = 0; // switch to unified Output to watch live logs!
+
+        void OnHandshake(bool ok, string msg)
+        {
+            LiveHandshakeCompleted -= OnHandshake;
+            if (_uiContext is not null && SynchronizationContext.Current != _uiContext)
+                _uiContext.Post(_ => ApplyHandshake(ok, msg), null);
+            else
+                ApplyHandshake(ok, msg);
+        }
+
+        void ApplyHandshake(bool ok, string msg)
+        {
+            WorkflowStep4Text = ok ? "✓ Verified Live" : "✕ Live Error";
+            WorkflowStep4Color = ok ? "#4ADE80" : "#F87171";
+            WorkflowStatusMessage = msg;
+            WorkflowStatusColor = ok ? "#4ADE80" : "#F87171";
+        }
+
+        LiveHandshakeCompleted -= OnHandshake;
+        LiveHandshakeCompleted += OnHandshake;
+
+        if (nmsRunning)
+        {
+            WorkflowStep4Text = "⏳ Hot Reloading..."; WorkflowStep4Color = "#FBBF24";
+            var cmd = string.IsNullOrWhiteSpace(modId) ? "reload" : $"reload {modId}";
+            var ipcRes = await _ipc.SendCommandAsync(cmd, (sev, msg) => AppendLog(sev, msg, "IPC"));
+            if (!string.IsNullOrWhiteSpace(modId))
+                BeginLiveHandshake(modId, 10);
+
+            if (ipcRes.ExitCode == 0)
+            {
+                WorkflowStep4Text = "✓ Hot Reloaded"; WorkflowStep4Color = "#4ADE80";
+                WorkflowStatusMessage = $"Reloaded '{modId}' — watching live output..."; WorkflowStatusColor = "#4ADE80";
+            }
+            else
+            {
+                WorkflowStep4Text = "⚠ IPC Offline"; WorkflowStep4Color = "#FBBF24";
+                WorkflowStatusMessage = "Mod installed, but OrionCore IPC was not reachable."; WorkflowStatusColor = "#FBBF24";
+            }
+        }
+        else
+        {
+            WorkflowStep4Text = "⏳ Launching NMS..."; WorkflowStep4Color = "#38BDF8";
+            if (!string.IsNullOrWhiteSpace(modId))
+                BeginLiveHandshake(modId, 45);
+            await LaunchNmsOnlyAsync(WorkflowStep4Update);
+        }
+
+        void WorkflowStep4Update(bool launched, string msg)
+        {
+            WorkflowStep4Text = launched ? "✓ NMS Launched" : "✕ Launch Failed";
+            WorkflowStep4Color = launched ? "#4ADE80" : "#F87171";
+            WorkflowStatusMessage = msg;
+            WorkflowStatusColor = launched ? "#4ADE80" : "#F87171";
+        }
+    }
+
+    private Task LaunchNmsOnlyAsync(Action<bool, string> onDone)
+    {
+        var nmsExe = ResolveNmsExecutablePath(_settings.Current.NmsGameDir);
+        if (nmsExe is null)
+        {
+            var msg = $"NMS.exe not found (configured: '{_settings.Current.NmsGameDir}').";
+            AppendLog(LogSeverity.Warning, msg, "Build");
+            onDone(false, msg);
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            if (IsSteamNmsInstall(nmsExe))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "steam://rungameid/275850",
+                        UseShellExecute = true
+                    });
+                    AppendLog(LogSeverity.Success, $"Launched No Man's Sky via Steam ({nmsExe})", "Build");
+                    onDone(true, "Launched via Steam — watching live output...");
+                    _ = WatchNmsStartupForCrashAsync();
+                    return Task.CompletedTask;
+                }
+                catch { }
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = nmsExe,
+                WorkingDirectory = Path.GetDirectoryName(nmsExe)!,
+                UseShellExecute = true
+            });
+            AppendLog(LogSeverity.Success, $"Launched {nmsExe}", "Build");
+            onDone(true, $"Launched {Path.GetFileName(nmsExe)} — watching live output...");
+            _ = WatchNmsStartupForCrashAsync();
+        }
+        catch (Exception ex)
+        {
+            AppendLog(LogSeverity.Error, $"Failed to launch NMS.exe: {ex.Message}", "Build");
+            onDone(false, ex.Message);
+        }
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
@@ -141,6 +377,45 @@ public sealed partial class WorkspaceViewModel
             await activeBackend.InstallAsync(ActiveProject, gameRootForBackend, AppendLog);
             return;
         }
+        var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
+        var modsDir = Path.Combine(gameRoot, "GAMEDATA", "MODS");
+        Directory.CreateDirectory(modsDir);
+
+        // Auto-compile any .MXML files in the project to .MBIN before deploying so XML edits work immediately in NMS
+        var mxmlFiles = Directory.EnumerateFiles(ActiveProject.RootDirectory, "*.MXML", SearchOption.AllDirectories)
+            .Where(f => !Path.GetFileName(f).Equals("LocTable.MXML", StringComparison.OrdinalIgnoreCase) &&
+                        !f.Contains("_mxml_tmp", StringComparison.OrdinalIgnoreCase) &&
+                        !f.Contains(".orion_trash", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (mxmlFiles.Count > 0)
+        {
+            AppendLog(LogSeverity.Important, $"Compiling {mxmlFiles.Count} XML (.MXML) file(s) to .MBIN...");
+            var regenRes = await _converter.RegenerateMbinsAsync(ActiveProject.RootDirectory, AppendLog);
+            if (regenRes.ExitCode != 0)
+                AppendLog(LogSeverity.Warning, $"XML -> MBIN compile warning: {regenRes.StdErr.Trim()}");
+        }
+
+        if (IsZeroRuntimeProject(ActiveProject))
+        {
+            var dstFolder = Path.Combine(modsDir, ActiveProject.Name);
+            InstallLooseModFolder(ActiveProject.RootDirectory, dstFolder);
+            AppendLog(LogSeverity.Success, $"Installed Standard NMS mod -> {dstFolder}");
+            return;
+        }
+
+        // Hybrid / Orion project: also deploy any loose NMS files (.MBIN, .EXML, GLOBALS/, MODELS/, TEXTURES/, AUDIO/, LocTable.MXML)
+        if (HasLooseNmsAssets(ActiveProject.RootDirectory))
+        {
+            var dstFolder = Path.Combine(modsDir, ActiveProject.Name);
+            InstallLooseModFolder(ActiveProject.RootDirectory, dstFolder);
+            AppendLog(LogSeverity.Success, $"Deployed NMS loose files (.MBIN/.EXML/Assets) -> {dstFolder}");
+        }
+
+        var hasLuauScripts = Directory.EnumerateFiles(ActiveProject.RootDirectory, "*.luau", SearchOption.AllDirectories)
+            .Any(f => !f.Contains(".orion", StringComparison.OrdinalIgnoreCase));
+        if (!hasLuauScripts)
+            return;
+
         AppendLog(LogSeverity.Important, $"Packing {ActiveProject.Name}.orionmod...");
         await _luau.BuildProjectAsync(ActiveProject.RootDirectory, false, AppendLog);
 
@@ -152,12 +427,50 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
-        var modsDir = Path.Combine(gameRoot, "GAMEDATA", "MODS");
-        Directory.CreateDirectory(modsDir);
         var destPath = Path.Combine(modsDir, $"{modId}.orionmod");
         File.Copy(builtFile, destPath, overwrite: true);
         AppendLog(LogSeverity.Success, $"Installed {modId}.orionmod -> {destPath}");
+    }
+
+    private static bool HasLooseNmsAssets(string rootDir)
+    {
+        if (Directory.Exists(Path.Combine(rootDir, "GLOBALS")) ||
+            Directory.Exists(Path.Combine(rootDir, "MODELS")) ||
+            Directory.Exists(Path.Combine(rootDir, "TEXTURES")) ||
+            Directory.Exists(Path.Combine(rootDir, "AUDIO")))
+            return true;
+        return Directory.EnumerateFiles(rootDir, "*.*", SearchOption.AllDirectories)
+            .Any(f => !f.Contains(".orion", StringComparison.OrdinalIgnoreCase) &&
+                      !f.Contains(".build", StringComparison.OrdinalIgnoreCase) &&
+                      (f.EndsWith(".mbin", StringComparison.OrdinalIgnoreCase) ||
+                       f.EndsWith(".exml", StringComparison.OrdinalIgnoreCase) ||
+                       Path.GetFileName(f).Equals("LocTable.MXML", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static bool IsZeroRuntimeProject(OrionProject proj)
+        => string.Equals(proj.BackendPluginId, OrionStudio.Core.Plugins.ProjectBackendResolver.NmsPatch, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(proj.BackendPluginId, OrionStudio.Core.Plugins.ProjectBackendResolver.NmsAsset, StringComparison.OrdinalIgnoreCase)
+           || string.Equals(proj.Profile, "patch", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(proj.Profile, "asset", StringComparison.OrdinalIgnoreCase);
+
+    private static void InstallLooseModFolder(string srcDir, string dstDir)
+    {
+        Directory.CreateDirectory(dstDir);
+        foreach (var file in Directory.GetFiles(srcDir))
+        {
+            var name = Path.GetFileName(file);
+            if (name.Equals("orion_mod.json", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("project.orionproj", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals(".luaurc", StringComparison.OrdinalIgnoreCase))
+                continue;
+            File.Copy(file, Path.Combine(dstDir, name), overwrite: true);
+        }
+        foreach (var sub in Directory.GetDirectories(srcDir))
+        {
+            var dname = Path.GetFileName(sub);
+            if (dname.StartsWith('.')) continue;
+            InstallLooseModFolder(sub, Path.Combine(dstDir, dname));
+        }
     }
 
     [RelayCommand]
@@ -262,32 +575,46 @@ public sealed partial class WorkspaceViewModel
         }
         else if (ActiveProject is not null)
         {
-            stepPack.SetRunning("Packing and copying .orionmod to GAMEDATA\\MODS...");
+            stepPack.SetRunning(IsZeroRuntimeProject(ActiveProject)
+                ? $"Installing Zero-Runtime mod {ActiveProject.Name} to GAMEDATA\\MODS..."
+                : "Packing and copying .orionmod to GAMEDATA\\MODS...");
             try
             {
                 await SaveAllAsync();
-                await _luau.BuildProjectAsync(ActiveProject.RootDirectory, false, (sev, msg) =>
+                var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
+                var modsDir = Path.Combine(gameRoot, "GAMEDATA", "MODS");
+                Directory.CreateDirectory(modsDir);
+
+                if (IsZeroRuntimeProject(ActiveProject))
                 {
-                    AppendLog(sev, msg);
-                    op.AddLog(msg);
-                });
-                var modId = string.IsNullOrWhiteSpace(ActiveProject.ModId) ? "orion_mod" : ActiveProject.ModId;
-                var builtFile = FindBuiltOrionMod(ActiveProject.RootDirectory, modId);
-                if (builtFile is not null)
-                {
-                    var gameRoot = ResolveGameRoot(_settings.Current.NmsGameDir);
-                    var modsDir = Path.Combine(gameRoot, "GAMEDATA", "MODS");
-                    Directory.CreateDirectory(modsDir);
-                    installedPath = Path.Combine(modsDir, $"{modId}.orionmod");
-                    File.Copy(builtFile, installedPath, overwrite: true);
-                    AppendLog(LogSeverity.Success, $"Installed {modId}.orionmod -> {installedPath}");
+                    installedPath = Path.Combine(modsDir, ActiveProject.Name);
+                    InstallLooseModFolder(ActiveProject.RootDirectory, installedPath);
+                    AppendLog(LogSeverity.Success, $"Installed Zero-Runtime mod -> {installedPath}");
                     op.AddLog($"Installed -> {installedPath}");
-                    stepPack.SetSuccess($"Installed {modId}.orionmod");
+                    stepPack.SetSuccess($"Installed {ActiveProject.Name} (Zero-Runtime)");
                 }
                 else
                 {
-                    stepPack.SetWarning("Built .orionmod not found; continuing to launch.");
-                    op.AddLog($"Warning: {modId}.orionmod not found after build.");
+                    await _luau.BuildProjectAsync(ActiveProject.RootDirectory, false, (sev, msg) =>
+                    {
+                        AppendLog(sev, msg);
+                        op.AddLog(msg);
+                    });
+                    var modId = string.IsNullOrWhiteSpace(ActiveProject.ModId) ? "orion_mod" : ActiveProject.ModId;
+                    var builtFile = FindBuiltOrionMod(ActiveProject.RootDirectory, modId);
+                    if (builtFile is not null)
+                    {
+                        installedPath = Path.Combine(modsDir, $"{modId}.orionmod");
+                        File.Copy(builtFile, installedPath, overwrite: true);
+                        AppendLog(LogSeverity.Success, $"Installed {modId}.orionmod -> {installedPath}");
+                        op.AddLog($"Installed -> {installedPath}");
+                        stepPack.SetSuccess($"Installed {modId}.orionmod");
+                    }
+                    else
+                    {
+                        stepPack.SetWarning("Built .orionmod not found; continuing to launch.");
+                        op.AddLog($"Warning: {modId}.orionmod not found after build.");
+                    }
                 }
             }
             catch (Exception ex)

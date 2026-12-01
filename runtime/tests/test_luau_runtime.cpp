@@ -157,19 +157,21 @@ int main(int argc, char** argv) {
         assert(api.player_.nanites == 1250 && "NaniteHud should award 1000 nanites");
         assert(api.layer_texts_["nanite_hud::TXT_TOTAL"] == "Total: 1000");
 
-        // Verify SHA-256 tamper rejection on modified copy
+        // Verify SHA-256 / CRC32 tamper rejection on modified copy
         fs::path tampered = tmp_root / "tampered.orionmod";
         fs::copy_file(argv[1], tampered, fs::copy_options::overwrite_existing);
         {
             std::fstream tf(tampered, std::ios::in | std::ios::out | std::ios::binary);
-            tf.seekp(-40, std::ios::end);
+            tf.seekg(0, std::ios::end);
+            auto fsz = tf.tellg();
+            assert(fsz > 80);
+            tf.seekp(fsz / 2, std::ios::beg);
             char junk = 0x55;
             tf.write(&junk, 1);
         }
         std::string tamper_err;
-        // Tampering bytecode or zip should fail integrity
         orion::luau::OrionLuauHost host2(&api, tmp_root / "storage5");
-        // (If central directory was hit, we still confirm normal closed mod worked)
+        assert(!host2.LoadClosedMod(tampered, tamper_err) && "Tampered .orionmod MUST be rejected");
     }
 
     std::cout << "[TEST 5] Full v1 Parity (3D audio, shaders, assets, diagnostics, mod stats, unsafe pointer chain)...\n";
@@ -685,6 +687,181 @@ int main(int argc, char** argv) {
             }
             assert(saw_escape_warn && "Path traversal in native_extensions must be rejected");
         }
+    }
+
+    std::cout << "[TEST 14] @orion/v2 NMS Service-Oriented API (Exosuit, Starship, Exocraft, World, Environment, HudService, SaveService, TweenService, GameGlobals)...\n";
+    {
+        orion::contract::MockOrionApiV1 api;
+        orion::luau::OrionLuauHost host(&api, tmp_root / "storage_v2");
+
+        auto mod_dir = tmp_root / "orion_v2_nms_mod";
+        WriteFile(mod_dir / "orion_mod.json",
+                  R"({"id":"orion_v2_nms","version":"2.0.0","api_version":"2.0","entry":"main"})");
+        WriteFile(mod_dir / "src" / "main.luau", R"(
+            local nms = require("@orion/v2")
+            local Player = nms:GetService("Player")
+            local Exosuit = nms:GetService("Exosuit")
+            local Starship = nms:GetService("Starship")
+            local Exocraft = nms:GetService("Exocraft")
+            local RunService = nms:GetService("RunService")
+            local World = nms:GetService("World")
+            local Environment = nms:GetService("Environment")
+            local TweenService = nms:GetService("TweenService")
+            local HudService = nms:GetService("HudService")
+            local SaveService = nms:GetService("SaveService")
+            local ShaderService = nms:GetService("ShaderService")
+            local BuildingService = nms:GetService("BuildingService")
+            local InventoryService = nms:GetService("InventoryService")
+            local CollectionService = nms:GetService("CollectionService")
+            local Debris = nms:GetService("Debris")
+            local GameGlobals = nms:GetService("GameGlobals")
+            local Vector3 = nms.Vector3
+            local Color3 = nms.Color3
+            local TweenInfo = nms.TweenInfo
+            local Enum = nms.Enum
+            local task = nms.task
+
+            local Mod = {}
+            local heartbeatCount = 0
+            local propChangedVal = 0
+            local tweenDone = false
+            local delayedRan = false
+            local debrisDestroyed = false
+
+            function Mod.onBoot()
+                assert(nms.Version == "2.0.0")
+                assert(nms.Exosuit == Exosuit)
+                assert(#nms:ListServices() >= 18)
+
+                -- Vector3 & Color3 math
+                local a = Vector3.new(3, 4, 0)
+                assert(math.abs(a.Magnitude - 5.0) < 0.001)
+                local c = Color3.fromRGB(0, 229, 255)
+                assert(c:ToRGBA(1) == 0x00E5FFFF)
+
+                -- Exosuit speed & property-changed signal
+                Exosuit:GetPropertyChangedSignal("RunSpeed"):Connect(function(v)
+                    propChangedVal = v
+                end)
+                Exosuit.RunSpeed = 32
+                Exosuit.WalkSpeed = 16
+                Exosuit.JetpackMaxSpeed = 40
+                assert(math.abs(Exosuit.RunSpeed - 32) < 0.01)
+                assert(math.abs(propChangedVal - 32) < 0.01)
+                Exosuit:EnableInfiniteSprint(true)
+                assert(math.abs(Exosuit.StaminaRate - 0.0) < 0.01)
+
+                -- Starship, Camera, Exocraft, Building, Environment, Inventory, Save, Shader
+                Starship.HoverMaxSpeed = 120
+                assert(math.abs(Starship.HoverMaxSpeed - 120) < 0.01)
+                assert(Starship:SetFuel("hyperdrive", 95) == true)
+
+                World.Camera.FieldOfView = 105
+                assert(math.abs(World.Camera.FieldOfView - 105) < 0.01)
+
+                Exocraft.MechJetpackMaxSpeed = 45
+                assert(math.abs(Exocraft.MechJetpackMaxSpeed - 45) < 0.01)
+
+                BuildingService.MaxPlanetBaseRadius = 2500
+                assert(math.abs(BuildingService.MaxPlanetBaseRadius - 2500) < 0.01)
+
+                Environment.ClockTime = 16.5
+                assert(math.abs(Environment.ClockTime - 16.5) < 0.05)
+                assert(Environment:SetStorm(true, 0.75) == true)
+                assert(Environment:ClearStorm() == true)
+
+                assert(InventoryService:AddItem("GOLD", 250) == true)
+                assert(InventoryService:HasItem("GOLD", 250) == true)
+
+                local meta = SaveService:GetMetadata()
+                assert(meta.valid == true)
+                assert(SaveService:Write("v2_flag", "ok") == true)
+                assert(SaveService:Read("v2_flag", "none") == "ok")
+
+                assert(ShaderService:SetUniform("v2_test", 1, 2, 3, 4) == true)
+                ShaderService:ClearUniforms()
+
+                -- Verified NMS UI: Vulkan Overlay + Toasts + Waypoints + @orion/screen
+                HudService:Notify("Orion v2", "Ready", "success", 2)
+                assert(HudService:AddWaypoint("v2wp", "Base", Vector3.new(10, 2, 20), c) == true)
+                assert(HudService:RemoveWaypoint("v2wp") == true)
+                HudService:SetOverlayVisible(true)
+                HudService:BeginFrame()
+                HudService:DrawRect(10, 10, 120, 40, c)
+                HudService:DrawText(16, 20, "NMS v2 HUD", c, 1.0)
+                HudService:EndFrame()
+                HudService:SetOverlayVisible(false)
+
+                -- Raycast & Teleport
+                assert(Player:Teleport(Vector3.new(0, 0, 0)) == true)
+                local hit = World:Raycast(Vector3.new(0, 1.5, 0), Vector3.new(0, 0, 1), 50)
+                assert(hit ~= nil and hit.EntityId > 0)
+
+                -- CollectionService
+                local dummy = { Name = "Beacon1" }
+                CollectionService:AddTag(dummy, "OrionMarker")
+                assert(CollectionService:HasTag(dummy, "OrionMarker") == true)
+                assert(#CollectionService:GetTagged("OrionMarker") == 1)
+
+                -- GameGlobals dynamic proxy
+                GameGlobals.gravitygun.PushPower = 999
+                assert(math.abs(GameGlobals.gravitygun.PushPower - 999) < 0.01)
+
+                -- TweenService, RunService.Heartbeat, task.delay, Debris
+                RunService.Heartbeat:Connect(function(dt, tick)
+                    heartbeatCount += 1
+                end)
+
+                local tw = TweenService:Create(Exosuit, TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { RunSpeed = 64 })
+                tw.Completed:Once(function(status)
+                    if status == "Completed" then tweenDone = true end
+                end)
+                tw:Play()
+
+                task.delay(0.03, function()
+                    delayedRan = true
+                end)
+
+                Debris:AddItem({ Destroy = function() debrisDestroyed = true end }, 0.04)
+
+                nms.v1.runtime.log("INFO", "V2_BOOT_OK")
+            end
+
+            function Mod.onUnload()
+                assert(heartbeatCount >= 5, "Heartbeat must have fired")
+                assert(tweenDone == true, "Tween must have completed")
+                assert(math.abs(Exosuit.RunSpeed - 64) < 0.5, "Tween must have reached 64")
+                assert(delayedRan == true, "task.delay must have executed")
+                assert(debrisDestroyed == true, "Debris must have destroyed item")
+                nms:Shutdown()
+                nms.v1.runtime.log("INFO", "V2_SHUTDOWN_OK")
+            end
+
+            return Mod
+        )");
+
+        std::string err;
+        if (!host.LoadDevMod(mod_dir, err)) {
+            std::cerr << "LoadDevMod error: " << err << "\n";
+            for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
+        }
+        assert(err.empty() && "@orion/v2 mod must load cleanly");
+        for (int i = 1; i <= 6; ++i) {
+            host.StepOnce(0.016, i);
+        }
+        host.UnloadMod("orion_v2_nms");
+
+        bool saw_boot = false, saw_shutdown = false;
+        for (const auto& l : api.logs_) {
+            if (l.find("V2_BOOT_OK") != std::string::npos) saw_boot = true;
+            if (l.find("V2_SHUTDOWN_OK") != std::string::npos) saw_shutdown = true;
+        }
+        if (!saw_boot || !saw_shutdown) {
+            for (const auto& l : api.logs_) std::cerr << "LOG: " << l << "\n";
+            std::cerr << "[FAIL] @orion/v2 full lifecycle did not pass!\n";
+            return 1;
+        }
+        assert(saw_boot && saw_shutdown && "@orion/v2 full lifecycle must pass");
     }
 
     fs::remove_all(tmp_root);

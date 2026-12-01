@@ -54,7 +54,7 @@ public:
         defaults_["ui.MouseSensitivity"] = 1.0;
         current_ = defaults_;
 
-        // Seed fallback GcPlayerGlobals offsets so player speed APIs work even in Portable mode
+        // Seed fallback GcPlayerGlobals offsets so player speed/jetpack/combat APIs work even in Portable mode
         GlobalSingletonMeta playerMeta;
         playerMeta.alias = "player";
         playerMeta.class_name = "GcPlayerGlobals";
@@ -64,13 +64,154 @@ public:
         playerMeta.fields["GroundRunSpeedLowG"] = {0x12DCULL, "f32", 98};
         playerMeta.fields["GroundWalkSpeed"] = {0x12F0ULL, "f32", 98};
         playerMeta.fields["GroundWalkSpeedLowG"] = {0x12F4ULL, "f32", 98};
+        playerMeta.fields["GroundWalkSpeedSlow"] = {0x12F8ULL, "f32", 98};
         playerMeta.fields["JetpackFillRate"] = {0x1494ULL, "f32", 98};
+        playerMeta.fields["JetpackFillRateMidair"] = {0x149CULL, "f32", 98};
+        playerMeta.fields["JetpackForce"] = {0x14A8ULL, "f32", 98};
         playerMeta.fields["JetpackMaxSpeed"] = {0x14C8ULL, "f32", 98};
+        playerMeta.fields["JetpackMaxUpSpeed"] = {0x14CCULL, "f32", 98};
+        playerMeta.fields["JetpackUpForce"] = {0x14E0ULL, "f32", 98};
+        playerMeta.fields["RocketBootsBoostForce"] = {0x1784ULL, "f32", 98};
+        playerMeta.fields["RocketBootsEnabled"] = {0x1BA3ULL, "bool", 98};
         playerMeta.fields["RocketBootsMaxSpeed"] = {0x17CCULL, "f32", 98};
         playerMeta.fields["SpaceJetpackMaxSpeed"] = {0x1878ULL, "f32", 98};
         playerMeta.fields["SurfaceSwimMaxSpeed"] = {0x1940ULL, "f32", 98};
         playerMeta.fields["UnderwaterSwimMaxSpeed"] = {0x1AB4ULL, "f32", 98};
+        playerMeta.fields["StaminaRate"] = {0x18F4ULL, "f32", 98};
+        playerMeta.fields["StaminaRecoveryRate"] = {0x18FCULL, "f32", 98};
+        playerMeta.fields["MeleeDamageScale"] = {0x15B8ULL, "f32", 98};
+        playerMeta.fields["MeleeBoostAirForce"] = {0x15ACULL, "f32", 98};
+        playerMeta.fields["MeleeSpeedBoost"] = {0x15E4ULL, "f32", 98};
+        playerMeta.fields["MeleeCooldown"] = {0x15B0ULL, "f32", 98};
+        playerMeta.fields["InteractionButtonRange"] = {0x1434ULL, "f32", 98};
+        playerMeta.fields["ShieldRechargeRate"] = {0x1954ULL, "f32", 98};
+        playerMeta.fields["HealthPipRechargeRate"] = {0x13B4ULL, "f32", 98};
+        playerMeta.fields["MaxHealthPips"] = {0x1570ULL, "i32", 98};
         singletons_["player"] = std::move(playerMeta);
+
+        // Seed fallback GcSpaceshipGlobals offsets for @orion/v2 Starship
+        GlobalSingletonMeta shipMeta;
+        shipMeta.alias = "spaceship";
+        shipMeta.class_name = "GcSpaceshipGlobals";
+        shipMeta.rva = 0x5306A90ULL;
+        shipMeta.confidence = 98;
+        shipMeta.fields["HoverMaxSpeed"] = {0x1608ULL, "f32", 98};
+        shipMeta.fields["HoverMinSpeed"] = {0x160CULL, "f32", 98};
+        shipMeta.fields["HoverTakeoffHeight"] = {0x1618ULL, "f32", 98};
+        shipMeta.fields["LandingMaxSpeed"] = {0x1664ULL, "f32", 98};
+        shipMeta.fields["MiniWarpSpeed"] = {0x1774ULL, "f32", 98};
+        shipMeta.fields["MiniWarpChargeTime"] = {0x170CULL, "f32", 98};
+        shipMeta.fields["MiniWarpFuelTime"] = {0x172CULL, "f32", 98};
+        shipMeta.fields["CombatBoostMultiplier"] = {0x1378ULL, "f32", 98};
+        shipMeta.fields["BoostChargeRate"] = {0x12FCULL, "f32", 98};
+        shipMeta.fields["ShieldRechargeRate"] = {0x1954ULL, "f32", 98};
+        shipMeta.fields["TakeOffCost"] = {0x1A2CULL, "i32", 98};
+        shipMeta.fields["LandingCost"] = {0x1644ULL, "i32", 98};
+        shipMeta.fields["PadTurnSpeed"] = {0x17FCULL, "f32", 98};
+        shipMeta.fields["DriftEffectIntensity"] = {0x1468ULL, "f32", 98};
+        shipMeta.fields["AutoEjectOnLanding"] = {0x1ECDULL, "bool", 98};
+        shipMeta.fields["WarpInRange"] = {0x1AB8ULL, "f32", 98};
+        singletons_["spaceship"] = std::move(shipMeta);
+
+        // Seed fallback GcCameraGlobals offsets for @orion/v2 Camera
+        GlobalSingletonMeta camMeta;
+        camMeta.alias = "camera";
+        camMeta.class_name = "GcCameraGlobals";
+        camMeta.rva = 0x5048220ULL;
+        camMeta.confidence = 98;
+        camMeta.fields["FirstPersonFoV"] = {0x4DFCULL, "f32", 98};
+        camMeta.fields["ThirdPersonFoV"] = {0x5090ULL, "f32", 98};
+        camMeta.fields["ShipFoVMin"] = {0x4FFCULL, "f32", 98};
+        camMeta.fields["ShipFoVMax"] = {0x4FF4ULL, "f32", 98};
+        camMeta.fields["PhotoModeMaxDistance"] = {0x4F38ULL, "f32", 98};
+        camMeta.fields["PhotoModeMoveSpeed"] = {0x4F48ULL, "f32", 98};
+        camMeta.fields["ShipShakeDamper"] = {0x5014ULL, "f32", 98};
+        camMeta.fields["IndoorCamShakeDamper"] = {0x4E64ULL, "f32", 98};
+        camMeta.fields["RunningFoVAdjust"] = {0x4F6CULL, "f32", 98};
+        camMeta.fields["CharCamMaxDistance"] = {0x4D44ULL, "f32", 98};
+        singletons_["camera"] = std::move(camMeta);
+
+        // Seed fallback GcVehicleGlobals offsets for @orion/v2 VehicleService
+        GlobalSingletonMeta vehMeta;
+        vehMeta.alias = "vehicle";
+        vehMeta.class_name = "GcVehicleGlobals";
+        vehMeta.rva = 0x52CBE40ULL;
+        vehMeta.confidence = 98;
+        vehMeta.fields["VehicleBoostSpeedMultiplierPercent"] = {0xE48ULL, "f32", 98};
+        vehMeta.fields["VehicleBoostFuelRate"] = {0xE40ULL, "f32", 98};
+        vehMeta.fields["VehicleJumpCooldown"] = {0xE68ULL, "f32", 98};
+        vehMeta.fields["MechJetpackMaxSpeed"] = {0xCD0ULL, "f32", 98};
+        vehMeta.fields["MechPlayerGroundTurnSpeed"] = {0xD00ULL, "f32", 98};
+        vehMeta.fields["MiningLaserDamage"] = {0xD4CULL, "i32", 98};
+        vehMeta.fields["MiningLaserRadius"] = {0xD58ULL, "f32", 98};
+        singletons_["vehicle"] = std::move(vehMeta);
+
+        // Seed fallback GcBuildingGlobals offsets for @orion/v2 BuildingService
+        GlobalSingletonMeta bldMeta;
+        bldMeta.alias = "building";
+        bldMeta.class_name = "GcBuildingGlobals";
+        bldMeta.rva = 0x5361750ULL;
+        bldMeta.confidence = 98;
+        bldMeta.fields["MaxRadiusForPlanetBases"] = {0xC64ULL, "f32", 98};
+        bldMeta.fields["MaxRadiusForSpaceBases"] = {0xC68ULL, "f32", 98};
+        bldMeta.fields["MinRadiusForBases"] = {0xC94ULL, "f32", 98};
+        bldMeta.fields["MaximumComplexityDensity"] = {0xC58ULL, "f32", 98};
+        bldMeta.fields["PowerlineSnapDistance"] = {0xCC0ULL, "f32", 98};
+        singletons_["building"] = std::move(bldMeta);
+
+        // Seed fallback GcGameplayGlobals / GcEnvironmentGlobals / GcGraphicsGlobals / GcGravityGunGlobals
+        GlobalSingletonMeta gpMeta;
+        gpMeta.alias = "gameplay";
+        gpMeta.class_name = "GcGameplayGlobals";
+        gpMeta.rva = 0x53417F0ULL;
+        gpMeta.confidence = 98;
+        gpMeta.fields["BinocScanTime"] = {0x14B8ULL, "f32", 98};
+        gpMeta.fields["BinocCreatureScanTime"] = {0x14B0ULL, "f32", 98};
+        gpMeta.fields["TerrainResourceScanRange"] = {0x1B6CULL, "f32", 98};
+        gpMeta.fields["AsteroidScanRange"] = {0x1470ULL, "f32", 98};
+        gpMeta.fields["SpacePoiScanRange"] = {0x1AA4ULL, "f32", 98};
+        gpMeta.fields["TorchStrength"] = {0x1BC8ULL, "f32", 98};
+        gpMeta.fields["TorchFoV"] = {0x1B90ULL, "f32", 98};
+        gpMeta.fields["TorchDisabledInTheDay"] = {0x1CB8ULL, "bool", 98};
+        gpMeta.fields["DeadPlanetGravityFactor"] = {0x158CULL, "f32", 98};
+        gpMeta.fields["GasGiantGravityFactor"] = {0x15F0ULL, "f32", 98};
+        gpMeta.fields["AggressiveSentinelProbability"] = {0x1440ULL, "f32", 98};
+        gpMeta.fields["ShipMiningMul"] = {0x1A50ULL, "f32", 98};
+        singletons_["gameplay"] = std::move(gpMeta);
+
+        GlobalSingletonMeta envMeta;
+        envMeta.alias = "environment";
+        envMeta.class_name = "GcEnvironmentGlobals";
+        envMeta.rva = 0x53434B0ULL;
+        envMeta.confidence = 98;
+        envMeta.fields["EnableWind"] = {0x740ULL, "bool", 98};
+        envMeta.fields["HeightFogHeightMin"] = {0x5ECULL, "f32", 98};
+        singletons_["environment"] = std::move(envMeta);
+
+        GlobalSingletonMeta gfxMeta;
+        gfxMeta.alias = "graphics";
+        gfxMeta.class_name = "GcGraphicsGlobals";
+        gfxMeta.rva = 0x532F290ULL;
+        gfxMeta.confidence = 98;
+        gfxMeta.fields["HDRExposure"] = {0x100CULL, "f32", 98};
+        gfxMeta.fields["HDRGamma"] = {0x1014ULL, "f32", 98};
+        gfxMeta.fields["Saturation"] = {0x1194ULL, "f32", 98};
+        gfxMeta.fields["Contrast"] = {0x20ULL, "f32", 98};
+        gfxMeta.fields["MotionBlurShutterAngle"] = {0x10C4ULL, "f32", 98};
+        gfxMeta.fields["SunRayExposure"] = {0x1244ULL, "f32", 98};
+        singletons_["graphics"] = std::move(gfxMeta);
+
+        GlobalSingletonMeta ggMeta;
+        ggMeta.alias = "gravitygun";
+        ggMeta.class_name = "GcGravityGunGlobals";
+        ggMeta.rva = 0x5316DF0ULL;
+        ggMeta.confidence = 98;
+        ggMeta.fields["PushPower"] = {0x110ULL, "f32", 98};
+        ggMeta.fields["PushPowerSentinel"] = {0x11CULL, "f32", 98};
+        ggMeta.fields["GrabMaxLinearSpeed"] = {0xB8ULL, "f32", 98};
+        ggMeta.fields["GrabMaxAngularSpeed"] = {0xB4ULL, "f32", 98};
+        ggMeta.fields["InitialGrabSpeed"] = {0x104ULL, "f32", 98};
+        singletons_["gravitygun"] = std::move(ggMeta);
     }
 
     // Loads 34 singletons & 5,241+ field offsets from orion_globals_cache.json

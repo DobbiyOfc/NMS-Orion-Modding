@@ -26,7 +26,7 @@
 --!strict
 local orion = require("@orion/v1")
 
-orion.events.onFrame(function(_dt: number)
+orion.scheduler.onFrame(function(_dt: number, _tick: number)
     local p = orion.player.get()
     local env = orion.environment.get()
     local biome = orion.environment.getBiome()

@@ -1,4 +1,4 @@
--- Orion NLM SDK — Versioned API Contract v1.5 Complete Type Definitions (21 Namespaces + Opt-in Unsafe)
+-- NMS Orion SDK — Versioned API Contract v1.5 Complete Type Definitions (38 Namespaces + Opt-in Unsafe)
 -- Drop into `.orion/orion.v1.d.luau` for full autocomplete & strict typechecking with Luau LSP.
 
 export type CapabilityStatus = { available: boolean, reason: string }
@@ -207,6 +207,8 @@ export type OrionV1 = {
         playNativeSFX: (eventName: string, gameObjId: number?) -> number,
         muteVanillaMusic: (mute: boolean) -> boolean,
         setMuffle: (amount: number) -> boolean,
+        getMusicVolume: () -> number,
+        getAudioSettings: () -> { valid: boolean, musicVolume: number, sfxVolume: number, voiceVolume: number },
     },
     game: {
         getPlayer: () -> PlayerSnapshot,

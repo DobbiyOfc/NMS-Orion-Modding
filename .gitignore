@@ -15,6 +15,17 @@ obj/
 *.dmp
 *.bak
 *.tmp
+*.db
+*.sqlite
+*.sqlite3
+toolchain/audio/wav2wem.exe
+runtime/OrionCore.dll
+runtime/winmm.dll
+runtime/OrionInjector.exe
+runtime/tests/orion_luau_tests.exe
+runtime/tests/orion_test_ext.dll
+sdk/compiler/orion_luauc.exe
+sdk/compiler/OrionModInstaller.exe
 
 # IDEs & OS
 .vs/

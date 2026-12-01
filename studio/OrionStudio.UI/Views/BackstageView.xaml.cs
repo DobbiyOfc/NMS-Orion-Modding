@@ -20,13 +20,12 @@ public partial class BackstageView : UserControl
     private async void OnOpenExistingClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BackstageViewModel vm) return;
-        var dlg = new OpenFileDialog
+        var dlg = new OpenFolderDialog
         {
-            Filter = "Orion Project|project.orionproj;orion_mod.json|All Files|*.*",
-            Title = "Open Orion Mod Project"
+            Title = "Open Any Mod Folder (Orion / EXML / MBIN / AMUMSS / NMS.py)"
         };
         if (dlg.ShowDialog() == true)
-            await vm.OpenProjectPathAsync(dlg.FileName);
+            await vm.OpenProjectPathAsync(dlg.FolderName);
     }
 
     private async void OnImportModFolderClick(object sender, RoutedEventArgs e)
@@ -99,5 +98,27 @@ public partial class BackstageView : UserControl
         vm.McpStatusMessage = OrionStudio.UI.Services.SafeClipboard.TrySetText(vm.McpGeneratedJson)
             ? "Copied MCP JSON config to clipboard!"
             : "Clipboard busy — please try again.";
+    }
+
+    private void OnBrowseNmsDirClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BackstageViewModel vm) return;
+        var dlg = new OpenFolderDialog
+        {
+            Title = "Select No Man's Sky Installation Folder"
+        };
+        if (dlg.ShowDialog() == true)
+            vm.NmsGameDir = dlg.FolderName;
+    }
+
+    private void OnBrowseSdkDirClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BackstageViewModel vm) return;
+        var dlg = new OpenFolderDialog
+        {
+            Title = "Select Orion SDK Folder (Optional)"
+        };
+        if (dlg.ShowDialog() == true)
+            vm.OrionSdkRoot = dlg.FolderName;
     }
 }

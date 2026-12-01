@@ -38,6 +38,22 @@ public:
         UnloadAll();
     }
 
+    static bool CallInitGuarded(OrionExt_Init_t fn, const OrionExtHostAPI_v1* api, bool* out_ok) noexcept {
+        __try {
+            *out_ok = fn(api);
+            return true;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            *out_ok = false;
+            return false;
+        }
+    }
+
+    static void CallShutdownGuarded(OrionExt_Shutdown_t fn) noexcept {
+        __try {
+            fn();
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+
     bool LoadForMod(
         const std::string& mod_id,
         const std::string& dll_path,
@@ -46,6 +62,10 @@ public:
     {
         if (host_api.abi_version != ORION_EXT_ABI_VERSION) {
             out_error = "Unsupported extension ABI version: " + std::to_string(host_api.abi_version);
+            return false;
+        }
+        if (!host_api.log_fn || !host_api.register_luau_fn) {
+            out_error = "Host API callbacks log_fn/register_luau_fn must be populated";
             return false;
         }
         int wlen = MultiByteToWideChar(CP_UTF8, 0, dll_path.c_str(), -1, nullptr, 0);
@@ -64,6 +84,13 @@ public:
             out_error = "LoadLibraryExW failed for extension: " + dll_path;
             return false;
         }
+        using OrionExt_AbiVersion_t = uint32_t(*)();
+        auto abi_fn = reinterpret_cast<OrionExt_AbiVersion_t>(GetProcAddress(mod, "OrionExt_AbiVersion"));
+        if (abi_fn && abi_fn() != ORION_EXT_ABI_VERSION) {
+            FreeLibrary(mod);
+            out_error = "Extension reported incompatible ABI version in: " + dll_path;
+            return false;
+        }
         auto init_fn = reinterpret_cast<OrionExt_Init_t>(GetProcAddress(mod, "OrionExt_Init"));
         auto shut_fn = reinterpret_cast<OrionExt_Shutdown_t>(GetProcAddress(mod, "OrionExt_Shutdown"));
         if (!init_fn) {
@@ -71,9 +98,10 @@ public:
             out_error = "Missing OrionExt_Init export in: " + dll_path;
             return false;
         }
-        if (!init_fn(&host_api)) {
+        bool init_ok = false;
+        if (!CallInitGuarded(init_fn, &host_api, &init_ok) || !init_ok) {
             FreeLibrary(mod);
-            out_error = "OrionExt_Init returned false for: " + dll_path;
+            out_error = "OrionExt_Init failed or faulted for: " + dll_path;
             return false;
         }
         loaded_.push_back(LoadedExtension{mod_id, dll_path, mod, shut_fn});
@@ -84,7 +112,7 @@ public:
         auto it = loaded_.begin();
         while (it != loaded_.end()) {
             if (it->mod_id == mod_id) {
-                if (it->shutdown_fn) it->shutdown_fn();
+                if (it->shutdown_fn) CallShutdownGuarded(it->shutdown_fn);
                 if (it->handle) FreeLibrary(it->handle);
                 it = loaded_.erase(it);
             } else {
