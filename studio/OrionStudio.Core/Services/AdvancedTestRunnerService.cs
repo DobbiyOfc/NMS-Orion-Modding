@@ -105,8 +105,16 @@ public sealed class AdvancedTestRunnerService
             return new(ok, dynCheck.DisplayName, ok ? 1 : 0, ok ? 0 : 1, sw.Elapsed, ok ? "Check OK" : "Check failed");
         }
 
-        // Orion Luau
+        // Orion Luau / Hybrid
         var modDir = FindOrionModDir(activeFilePath ?? rootDir);
+        var hasLuauFiles = Directory.Exists(modDir) && Directory.EnumerateFiles(modDir, "*.luau", SearchOption.AllDirectories)
+            .Any(f => !f.Contains(".orion", StringComparison.OrdinalIgnoreCase));
+        if (!hasLuauFiles)
+        {
+            sw.Stop();
+            Emit(emit, "PASS", "✓ No Luau scripts (Standard NMS / Asset mode) — syntax check passed.", "#4ADE80");
+            return new(true, "Standard NMS / Hybrid", 1, 0, sw.Elapsed, "No Luau scripts");
+        }
         Emit(emit, "STEP", $"Running Orion --!strict typecheck on {modDir}...", "#38BDF8");
         var checkRes = await _luau.CheckProjectAsync(modDir, (sev, msg) => EmitFromSeverity(emit, "LUAU", sev, msg), ct);
         sw.Stop();
@@ -669,7 +677,12 @@ public sealed class AdvancedTestRunnerService
                     Emit(emit, "WARN", "orion_mod.json is missing 'id' / 'mod_id'.", "#FBBF24");
                     warnings++;
                 }
-                if (root.TryGetProperty("entry", out var entryEl))
+                var profile = root.TryGetProperty("profile", out var pEl) ? pEl.GetString()?.ToLowerInvariant() : null;
+                bool hasLuauFiles = Directory.EnumerateFiles(rootDir, "*.luau", SearchOption.AllDirectories)
+                    .Any(f => !f.Contains($"{Path.DirectorySeparatorChar}.", StringComparison.Ordinal)
+                           && !f.Contains($"{Path.DirectorySeparatorChar}dist{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
+                           && !f.Contains($"{Path.DirectorySeparatorChar}build{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase));
+                if ((profile == "luau" || hasLuauFiles) && root.TryGetProperty("entry", out var entryEl))
                 {
                     var entry = entryEl.GetString();
                     if (!string.IsNullOrWhiteSpace(entry))

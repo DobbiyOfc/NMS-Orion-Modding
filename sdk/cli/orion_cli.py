@@ -133,15 +133,17 @@ _ALLOWED_PERMISSIONS = {"unsafe.memory", "unsafe.hooks", "native.extension"}
 def _validate_manifest_schema(data: dict, mpath: Path, cmd_name: str) -> bool:
     import re
 
-    for req in ("id", "version", "api_version", "entry"):
+    profile = str(data.get("profile", "hybrid")).strip().lower()
+    req_fields = ("id", "version", "api_version", "entry") if profile == "luau" else ("id", "version", "api_version")
+    for req in req_fields:
         if req not in data or not isinstance(data[req], str) or not data[req].strip():
             print(f"[orion {cmd_name}] Manifest missing or invalid '{req}': {mpath}", file=sys.stderr)
             return False
     if not re.match(r"^[a-z0-9_]+$", data["id"]):
         print(f"[orion {cmd_name}] Manifest 'id' must match ^[a-z0-9_]+$: {data['id']}", file=sys.stderr)
         return False
-    if data["api_version"] != "1.0":
-        print(f"[orion {cmd_name}] Unsupported api_version '{data['api_version']}' (expected '1.0')", file=sys.stderr)
+    if data["api_version"] not in ("1.0", "2.0"):
+        print(f"[orion {cmd_name}] Unsupported api_version '{data['api_version']}' (expected '1.0' or '2.0')", file=sys.stderr)
         return False
     if "max_frame_budget_ms" in data:
         v = data["max_frame_budget_ms"]

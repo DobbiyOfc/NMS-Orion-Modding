@@ -381,11 +381,30 @@ public sealed partial class WorkspaceViewModel
         var modsDir = Path.Combine(gameRoot, "GAMEDATA", "MODS");
         Directory.CreateDirectory(modsDir);
 
-        // Auto-compile any .MXML files in the project to .MBIN before deploying so XML edits work immediately in NMS
+        // If project uses Mod Workspace (assets_manifest.json), run `orion asset build --mode loose --install`
+        // so workspace .MXML files are compiled to .MBIN and placed at their exact NMS vpath (e.g. LANGUAGE/...)
+        var workspaceManifestPath = Path.Combine(ActiveProject.RootDirectory, "assets_manifest.json");
+        if (File.Exists(workspaceManifestPath))
+        {
+            AppendLog(LogSeverity.Important, $"Building & installing Mod Workspace assets for '{ActiveProject.Name}'...");
+            var buildArgs = new List<string>
+            {
+                "asset", "build", ActiveProject.RootDirectory,
+                "--mode", "loose",
+                "--install",
+                "--game-dir", gameRoot
+            };
+            var wsRes = await _cli.RunOrionAsync(buildArgs.ToArray(), AppendLog);
+            if (wsRes.ExitCode != 0)
+                AppendLog(LogSeverity.Warning, $"Workspace asset build warning: {wsRes.StdErr.Trim()}");
+        }
+
+        // Auto-compile any loose .MXML files outside assets/workspace to .MBIN before deploying
         var mxmlFiles = Directory.EnumerateFiles(ActiveProject.RootDirectory, "*.MXML", SearchOption.AllDirectories)
             .Where(f => !Path.GetFileName(f).Equals("LocTable.MXML", StringComparison.OrdinalIgnoreCase) &&
                         !f.Contains("_mxml_tmp", StringComparison.OrdinalIgnoreCase) &&
-                        !f.Contains(".orion_trash", StringComparison.OrdinalIgnoreCase))
+                        !f.Contains(".orion_trash", StringComparison.OrdinalIgnoreCase) &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}assets{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (mxmlFiles.Count > 0)
         {
@@ -453,7 +472,7 @@ public sealed partial class WorkspaceViewModel
            || string.Equals(proj.Profile, "patch", StringComparison.OrdinalIgnoreCase)
            || string.Equals(proj.Profile, "asset", StringComparison.OrdinalIgnoreCase);
 
-    private static void InstallLooseModFolder(string srcDir, string dstDir)
+    private static void InstallLooseModFolder(string srcDir, string dstDir, bool isRoot = true)
     {
         Directory.CreateDirectory(dstDir);
         foreach (var file in Directory.GetFiles(srcDir))
@@ -461,7 +480,9 @@ public sealed partial class WorkspaceViewModel
             var name = Path.GetFileName(file);
             if (name.Equals("orion_mod.json", StringComparison.OrdinalIgnoreCase) ||
                 name.Equals("project.orionproj", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals(".luaurc", StringComparison.OrdinalIgnoreCase))
+                name.Equals("assets_manifest.json", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals(".luaurc", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("README.md", StringComparison.OrdinalIgnoreCase))
                 continue;
             File.Copy(file, Path.Combine(dstDir, name), overwrite: true);
         }
@@ -469,7 +490,13 @@ public sealed partial class WorkspaceViewModel
         {
             var dname = Path.GetFileName(sub);
             if (dname.StartsWith('.')) continue;
-            InstallLooseModFolder(sub, Path.Combine(dstDir, dname));
+            if (isRoot && (dname.Equals("assets", StringComparison.OrdinalIgnoreCase) ||
+                           dname.Equals("build", StringComparison.OrdinalIgnoreCase) ||
+                           dname.Equals("dist", StringComparison.OrdinalIgnoreCase) ||
+                           dname.Equals("source", StringComparison.OrdinalIgnoreCase) ||
+                           dname.Equals("src", StringComparison.OrdinalIgnoreCase)))
+                continue;
+            InstallLooseModFolder(sub, Path.Combine(dstDir, dname), isRoot: false);
         }
     }
 
