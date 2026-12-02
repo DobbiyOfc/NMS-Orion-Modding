@@ -120,6 +120,16 @@ set_target_properties(orion_luauc PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/sdk/compiler"
 )
 
+# Orion Audio Toolchain: wav2wem.exe — Open-Source (MIT) WAV to Wwise .WEM Encoder
+add_executable(wav2wem
+    toolchain/audio/wav2wem.cpp
+)
+orion_configure_target(wav2wem)
+set_target_properties(wav2wem PROPERTIES
+    OUTPUT_NAME "wav2wem"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/audio"
+)
+
 # Orion Core Helper: OrionInjector.exe
 add_executable(OrionInjector
     runtime/native/bootstrap/OrionInjector.cpp

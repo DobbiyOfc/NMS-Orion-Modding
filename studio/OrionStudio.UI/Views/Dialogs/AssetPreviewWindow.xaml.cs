@@ -43,6 +43,7 @@ public partial class AssetPreviewWindow : Window
     public event EventHandler<string>? ExportOrganizedRequested;
     public event EventHandler<string>? RefreshUiPreviewRequested;
     public event EventHandler<int>? RegenerateProceduralAudioRequested;
+    public event EventHandler? ReplaceRequested;
 
     public AssetPreviewWindow(AssetPreviewViewModel vm, AssetInspectorService? inspector = null)
     {
@@ -984,6 +985,8 @@ public partial class AssetPreviewWindow : Window
         if (!string.IsNullOrWhiteSpace(_vm.PakArchivePath))
             ExportOrganizedRequested?.Invoke(this, _vm.PakArchivePath);
     }
+
+    private void OnReplaceAssetClick(object sender, RoutedEventArgs e) => ReplaceRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnCopyElementId(object sender, MouseButtonEventArgs e)
     {

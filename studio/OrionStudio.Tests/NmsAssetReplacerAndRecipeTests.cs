@@ -64,4 +64,51 @@ public sealed class NmsAssetReplacerAndRecipeTests
             try { tempDir.Delete(recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    public async Task AudioConversion_BuiltInOpenSourceWemEncoderProducesValidRiffWem()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("orion_wav2wem_test_");
+        try
+        {
+            var wavPath = Path.Combine(tempDir.FullName, "tone.wav");
+            var wemPath = Path.Combine(tempDir.FullName, "tone.wem");
+
+            // Write a minimal valid 48kHz stereo 16-bit PCM WAV (4 frames = 16 bytes)
+            using (var fs = new FileStream(wavPath, FileMode.Create, FileAccess.Write))
+            using (var bw = new BinaryWriter(fs))
+            {
+                bw.Write("RIFF"u8);
+                bw.Write(36 + 16);
+                bw.Write("WAVE"u8);
+                bw.Write("fmt "u8);
+                bw.Write(16);
+                bw.Write((ushort)1);
+                bw.Write((ushort)2);
+                bw.Write(48000u);
+                bw.Write(192000u);
+                bw.Write((ushort)4);
+                bw.Write((ushort)16);
+                bw.Write("data"u8);
+                bw.Write(16);
+                bw.Write(new byte[16]);
+            }
+
+            var svc = new AudioConversionService(customWav2Wem: Path.Combine(tempDir.FullName, "nonexistent_wav2wem.exe"));
+            Assert.True(svc.CanEncodeWem);
+
+            var res = await svc.ConvertAudioToWemAsync(wavPath, wemPath);
+            Assert.True(res.Success, res.Message);
+            Assert.True(File.Exists(wemPath));
+
+            var bytes = await File.ReadAllBytesAsync(wemPath);
+            Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+            Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(bytes, 8, 4));
+            Assert.Equal(60, bytes.Length);
+        }
+        finally
+        {
+            try { tempDir.Delete(recursive: true); } catch { }
+        }
+    }
 }

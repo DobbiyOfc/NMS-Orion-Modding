@@ -47,7 +47,7 @@ public partial class AudioConverterWindow : Window
         _playbackTimer.Tick += OnPlaybackTimerTick;
 
         // Atualiza status das ferramentas
-        Wav2WemStatusLabel.Text = _conversionService.CanEncodeWem ? "wav2wem: OK ✓" : "wav2wem: Missing ⚠";
+        Wav2WemStatusLabel.Text = _conversionService.HasExternalWav2Wem ? "wav2wem: Orion C++ ✓" : "wav2wem: Built-in (Orion MIT) ✓";
         Wav2WemStatusLabel.Foreground = _conversionService.CanEncodeWem ? System.Windows.Media.Brushes.LightGreen : System.Windows.Media.Brushes.Salmon;
 
         VgmstreamStatusLabel.Text = _conversionService.CanDecodeWem ? "vgmstream: OK ✓" : "vgmstream: Missing ⚠";

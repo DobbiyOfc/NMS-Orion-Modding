@@ -506,6 +506,7 @@ public partial class MainWindow : Window
 
             vm.LoadFromLocalFile(localPath);
             var localWin = new AssetPreviewWindow(vm, _inspector) { Owner = this };
+            localWin.ReplaceRequested += async (_, _) => await HandleInlineReplaceAsync(vm, localWin, localPath, isLocalFile: true);
             if (IsLocal3DSourceFile(localPath) && _cli.IsSdkAvailable)
             {
                 _ = LoadLocal3DAndRefreshAsync(vm, localWin, localPath);
@@ -546,6 +547,7 @@ public partial class MainWindow : Window
                 vm.AddToProjectStatus = ok ? $"✓ {msg}" : $"⚠ {msg}";
             };
             win.ExportOrganizedRequested += async (_, vpath) => await HandleExportOrganizedAsync(vm, win, vpath);
+            win.ReplaceRequested += async (_, _) => await HandleInlineReplaceAsync(vm, win, req.PakEntry.ArchivePath, isLocalFile: false);
             win.SwitchAnimClipRequested += (_, animVpath) => _ = LoadPakAndRefreshAsync(vm, win, req.PakEntry, animVpath);
             win.RefreshUiPreviewRequested += (_, hiddenPaths) => _ = LoadPakAndRefreshAsync(vm, win, req.PakEntry, null, hiddenPaths);
             win.RegenerateProceduralAudioRequested += (_, seed) => _ = LoadPakAndRefreshAsync(vm, win, req.PakEntry, null, null, seed);
@@ -553,6 +555,74 @@ public partial class MainWindow : Window
             win.ShowDialog();
             return;
         }
+    }
+
+    private async Task HandleInlineReplaceAsync(AssetPreviewViewModel vm, AssetPreviewWindow win, string targetPathOrVPath, bool isLocalFile)
+    {
+        if (Application.Current is not App app) return;
+        var replacer = app.Services.GetService(typeof(NmsAssetReplacerService)) as NmsAssetReplacerService;
+        if (replacer is null) return;
+
+        var ext = Path.GetExtension(targetPathOrVPath).ToLowerInvariant();
+        var filter = ext switch
+        {
+            ".wem" or ".bnk" or ".wav" or ".mp3" or ".ogg" or ".flac" => "Audio Files|*.mp3;*.wav;*.ogg;*.flac;*.wem|All Files|*.*",
+            ".dds" or ".png" or ".jpg" or ".jpeg" or ".tga" => "Image / DDS Files|*.png;*.jpg;*.jpeg;*.tga;*.dds|All Files|*.*",
+            _ when targetPathOrVPath.EndsWith(".scene.mbin", StringComparison.OrdinalIgnoreCase) || ext is ".glb" or ".fbx" or ".obj" or ".stl"
+                => "3D Models|*.glb;*.fbx;*.obj;*.stl;*.scene.mbin|All Files|*.*",
+            _ => "All Supported|*.mp3;*.wav;*.ogg;*.flac;*.wem;*.png;*.jpg;*.jpeg;*.tga;*.dds;*.glb;*.fbx;*.obj;*.stl;*.mbin;*.exml;*.mxml|All Files|*.*"
+        };
+
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"Replace {Path.GetFileName(targetPathOrVPath)}",
+            Filter = filter
+        };
+        if (dlg.ShowDialog(win) != true) return;
+
+        var projRoot = _vm.Workspace.ActiveProject?.RootDirectory;
+        if (string.IsNullOrWhiteSpace(projRoot) || !Directory.Exists(projRoot))
+        {
+            MessageBox.Show(win, "Open or create a mod project first.", "Replace Asset", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string targetVPath;
+        if (isLocalFile)
+        {
+            var fullTarget = Path.GetFullPath(targetPathOrVPath);
+            var fullRoot = Path.GetFullPath(projRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            targetVPath = fullTarget.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)
+                ? Path.GetRelativePath(projRoot, fullTarget).Replace('\\', '/')
+                : NmsAssetReplacerService.NormalizeVPath(targetPathOrVPath);
+        }
+        else
+        {
+            targetVPath = NmsAssetReplacerService.NormalizeVPath(targetPathOrVPath);
+        }
+
+        vm.AddToProjectStatus = "Converting & replacing...";
+        var res = await replacer.ReplaceAssetAsync(projRoot, targetVPath, dlg.FileName, 1024, (sev, msg) => _vm.Workspace.AppendLog(sev, msg));
+        if (!res.Success)
+        {
+            vm.AddToProjectStatus = $"⚠ {res.Message}";
+            MessageBox.Show(win, res.Message, "Replace Failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        vm.AddToProjectStatus = "✓ Replaced! Refreshing...";
+        _vm.Workspace.RefreshProjectTree();
+
+        var refreshPath = isLocalFile ? targetPathOrVPath : res.OutputPath;
+        if (File.Exists(refreshPath))
+        {
+            vm.LoadFromLocalFile(refreshPath);
+            if (IsLocal3DSourceFile(refreshPath) && _cli.IsSdkAvailable)
+                await LoadLocal3DAndRefreshAsync(vm, win, refreshPath);
+            else
+                win.RefreshAfterAsyncLoad();
+        }
+        vm.AddToProjectStatus = "✓ Replaced & updated!";
     }
 
     private async Task LoadPakAndRefreshAsync(

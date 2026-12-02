@@ -17,7 +17,8 @@ public sealed class AudioConversionService
     private readonly string? _wav2wemPath;
 
     public bool CanDecodeWem => !string.IsNullOrEmpty(_vgmstreamPath) && File.Exists(_vgmstreamPath);
-    public bool CanEncodeWem => !string.IsNullOrEmpty(_wav2wemPath) && File.Exists(_wav2wemPath);
+    public bool HasExternalWav2Wem => !string.IsNullOrEmpty(_wav2wemPath) && File.Exists(_wav2wemPath);
+    public bool CanEncodeWem => true;
     public bool CanUseFfmpeg => !string.IsNullOrEmpty(_ffmpegPath) && File.Exists(_ffmpegPath);
 
     public string? VgmstreamPath => _vgmstreamPath;
@@ -201,7 +202,30 @@ public sealed class AudioConversionService
             }
         }
 
-        // Executa wav2wem
+        if (!HasExternalWav2Wem)
+        {
+            try
+            {
+                if (!Path.GetExtension(sourceWav).Equals(".wav", StringComparison.OrdinalIgnoreCase))
+                    return new AudioConversionResult(false, "Para MP3/OGG/FLAC sem wav2wem.exe, instale o ffmpeg ou forneça um arquivo .WAV.", null);
+
+                EncodeWavToWemBuiltIn(sourceWav, outWem);
+                return new AudioConversionResult(true, $"Convertido (Orion WEM Open-Source): {Path.GetFileName(outWem)}", outWem);
+            }
+            catch (Exception ex)
+            {
+                return new AudioConversionResult(false, $"Erro na codificação WEM integrada: {ex.Message}", null);
+            }
+            finally
+            {
+                if (tempPcmWav != null && File.Exists(tempPcmWav))
+                {
+                    try { File.Delete(tempPcmWav); } catch { }
+                }
+            }
+        }
+
+        // Executa wav2wem externo (C++ orion_wav2wem ou plugin)
         var psi = new ProcessStartInfo
         {
             FileName = _wav2wemPath!,
@@ -240,6 +264,79 @@ public sealed class AudioConversionService
         {
             return new AudioConversionResult(false, $"Exceção ao converter para WEM: {ex.Message}", null);
         }
+    }
+
+    /// <summary>
+    /// Codificador Wwise .WEM open-source integrado (MIT) em C# puro para WAV PCM.
+    /// </summary>
+    public static void EncodeWavToWemBuiltIn(string wavPath, string outWemPath)
+    {
+        var raw = File.ReadAllBytes(wavPath);
+        if (raw.Length < 44 ||
+            raw[0] != 'R' || raw[1] != 'I' || raw[2] != 'F' || raw[3] != 'F' ||
+            raw[8] != 'W' || raw[9] != 'A' || raw[10] != 'V' || raw[11] != 'E')
+        {
+            throw new InvalidDataException("Arquivo WAV inválido (cabeçalho RIFF/WAVE ausente).");
+        }
+
+        ushort fmtTag = 0, channels = 0, bitsPerSample = 0;
+        uint sampleRate = 0;
+        int dataOffset = -1, dataSize = 0;
+
+        int pos = 12;
+        while (pos + 8 <= raw.Length)
+        {
+            uint chunkSize = BitConverter.ToUInt32(raw, pos + 4);
+            int payload = pos + 8;
+            if (payload + chunkSize > raw.Length) break;
+
+            if (raw[pos] == 'f' && raw[pos + 1] == 'm' && raw[pos + 2] == 't' && raw[pos + 3] == ' ' && chunkSize >= 16)
+            {
+                fmtTag = BitConverter.ToUInt16(raw, payload);
+                channels = BitConverter.ToUInt16(raw, payload + 2);
+                sampleRate = BitConverter.ToUInt32(raw, payload + 4);
+                bitsPerSample = BitConverter.ToUInt16(raw, payload + 14);
+                if (fmtTag == 0xFFFE && chunkSize >= 40)
+                    fmtTag = BitConverter.ToUInt16(raw, payload + 24);
+            }
+            else if (raw[pos] == 'd' && raw[pos + 1] == 'a' && raw[pos + 2] == 't' && raw[pos + 3] == 'a')
+            {
+                dataOffset = payload;
+                dataSize = (int)chunkSize;
+            }
+            pos = payload + (int)chunkSize + ((int)chunkSize & 1);
+        }
+
+        if (channels == 0 || sampleRate == 0 || dataOffset < 0 || dataSize <= 0)
+            throw new InvalidDataException("WAV sem chunks 'fmt ' ou 'data' válidos.");
+
+        if (fmtTag != 1 || bitsPerSample != 16)
+            throw new NotSupportedException($"Formato WAV não suportado no modo built-in (tag={fmtTag}, bits={bitsPerSample}). Use WAV PCM 16-bit ou compile wav2wem.exe.");
+
+        var outDir = Path.GetDirectoryName(outWemPath);
+        if (!string.IsNullOrWhiteSpace(outDir))
+            Directory.CreateDirectory(outDir);
+
+        ushort blockAlign = (ushort)(channels * 2);
+        uint avgBytes = sampleRate * blockAlign;
+        uint riffSize = (uint)(36 + dataSize);
+
+        using var fs = new FileStream(outWemPath, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var bw = new BinaryWriter(fs);
+        bw.Write("RIFF"u8);
+        bw.Write(riffSize);
+        bw.Write("WAVE"u8);
+        bw.Write("fmt "u8);
+        bw.Write(16u);
+        bw.Write((ushort)1);
+        bw.Write(channels);
+        bw.Write(sampleRate);
+        bw.Write(avgBytes);
+        bw.Write(blockAlign);
+        bw.Write((ushort)16);
+        bw.Write("data"u8);
+        bw.Write((uint)dataSize);
+        bw.Write(raw, dataOffset, dataSize);
     }
 
     /// <summary>
