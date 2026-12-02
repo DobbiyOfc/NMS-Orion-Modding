@@ -529,9 +529,17 @@ public sealed class CommunityPluginInstallerService
 
     public static string FindBlenderExecutable()
     {
-        var baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation");
-        if (Directory.Exists(baseDir))
+        var searchDirs = new[]
         {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Blender Foundation"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Blender Foundation"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Blender Foundation"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam", "steamapps", "common", "Blender"),
+        };
+
+        foreach (var baseDir in searchDirs)
+        {
+            if (!Directory.Exists(baseDir)) continue;
             var found = Directory.GetFiles(baseDir, "blender.exe", SearchOption.AllDirectories)
                 .OrderByDescending(x => x)
                 .FirstOrDefault();
@@ -645,20 +653,43 @@ public sealed class CommunityPluginInstallerService
 
     private static string FindStandardNonStorePython()
     {
-        var localPrograms = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python");
-        var candidates = new[]
+        var roots = new[]
         {
-            Path.Combine(localPrograms, "Python312", "python.exe"),
-            Path.Combine(localPrograms, "Python311", "python.exe"),
-            Path.Combine(localPrograms, "Python313", "python.exe"),
-            @"C:\Python312\python.exe",
-            @"C:\Python311\python.exe",
-            @"C:\Python313\python.exe"
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Python"),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\"
         };
-        foreach (var c in candidates)
+
+        foreach (var root in roots)
         {
-            if (File.Exists(c)) return c;
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
+            try
+            {
+                foreach (var dir in Directory.GetDirectories(root, "Python3*").OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase))
+                {
+                    var exe = Path.Combine(dir, "python.exe");
+                    if (File.Exists(exe) && CommandExists(exe, "--version", out _)) return exe;
+                }
+            }
+            catch { }
         }
+
+        if (CommandExists("python", "-c \"import sys; print(sys.executable)\"", out var pyPath) &&
+            !string.IsNullOrWhiteSpace(pyPath) &&
+            !pyPath.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(pyPath))
+        {
+            return pyPath;
+        }
+
+        if (CommandExists("py", "-3 -c \"import sys; print(sys.executable)\"", out var pyLauncherPath) &&
+            !string.IsNullOrWhiteSpace(pyLauncherPath) &&
+            !pyLauncherPath.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase) &&
+            File.Exists(pyLauncherPath))
+        {
+            return pyLauncherPath;
+        }
+
         return string.Empty;
     }
 

@@ -134,12 +134,22 @@ public sealed class McpService
         return new McpProjectConfig
         {
             ServerName = "orion-studio",
-            TargetProjectDir = !string.IsNullOrWhiteSpace(projectDir) ? projectDir : Path.Combine(_cli.RepoRoot, "sdk", "projects", "ActiveProbeMod"),
+            TargetProjectDir = !string.IsNullOrWhiteSpace(projectDir) ? projectDir : ResolveDefaultProjectDir(),
             NmsGameDir = defaultGameDir,
             ReadOnly = false,
             AllowLiveIpc = false,
             EnabledTools = CreateDefaultTools().Where(t => t.IsEnabled).Select(t => t.Id).ToList()
         };
+    }
+
+    private string ResolveDefaultProjectDir()
+    {
+        if (string.IsNullOrWhiteSpace(_cli.SdkRoot)) return string.Empty;
+        var projectsDir = Path.Combine(_cli.SdkRoot, "projects");
+        if (!Directory.Exists(projectsDir)) return string.Empty;
+        var preferred = Path.Combine(projectsDir, "ActiveProbeMod");
+        if (Directory.Exists(preferred)) return preferred;
+        return Directory.EnumerateDirectories(projectsDir).FirstOrDefault() ?? string.Empty;
     }
 
     public string SaveConfig(McpProjectConfig config)

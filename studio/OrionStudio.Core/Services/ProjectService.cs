@@ -178,7 +178,7 @@ public sealed partial class ProjectService
         {
             Name = name,
             ModId = modId,
-            RootDirectory = rootDir,
+            RootDirectory = ".",
             Template = template,
             Profile = profile,
             SourceRoot = sourceRoot,
@@ -187,6 +187,7 @@ public sealed partial class ProjectService
             LastOpenedUtc = DateTime.UtcNow
         };
         await File.WriteAllTextAsync(Path.Combine(rootDir, "project.orionproj"), JsonSerializer.Serialize(proj, JsonOpts), ct);
+        proj.RootDirectory = rootDir;
         RegisterRecent(proj);
         return proj;
     }

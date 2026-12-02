@@ -103,11 +103,20 @@ public sealed class StudioSettingsService
 
     public static string DetectNmsGameDir()
     {
-        var env = Environment.GetEnvironmentVariable("NMS_GAME_DIR");
-        if (!string.IsNullOrWhiteSpace(env) && File.Exists(Path.Combine(env, "Binaries", "NMS.exe")))
-            return env;
+        foreach (var path in EnumerateCandidateGameDirs())
+        {
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "Binaries", "NMS.exe")))
+                return path;
+        }
+        return string.Empty;
+    }
 
+    public static IEnumerable<string> EnumerateCandidateGameDirs()
+    {
         var candidates = new List<string>();
+        var env = Environment.GetEnvironmentVariable("NMS_GAME_DIR");
+        if (!string.IsNullOrWhiteSpace(env))
+            candidates.Add(env.Trim());
 
         // 1. Windows Registry (Steam App 275850, SteamPath, InstallPath, GOG Galaxy)
         if (OperatingSystem.IsWindows())
@@ -140,7 +149,9 @@ public sealed class StudioSettingsService
             @"Steam\steamapps\common\No Man's Sky",
             @"Games\SteamLibrary\steamapps\common\No Man's Sky",
             @"XboxGames\No Man's Sky\Content",
-            @"GOG Games\No Man's Sky"
+            @"XboxGames\HelloGames.NoMansSky\Content",
+            @"GOG Games\No Man's Sky",
+            @"Program Files (x86)\GOG Galaxy\Games\No Man's Sky"
         ];
         foreach (var drive in DriveInfo.GetDrives())
         {
@@ -149,12 +160,7 @@ public sealed class StudioSettingsService
                 candidates.Add(Path.Combine(drive.RootDirectory.FullName, rel));
         }
 
-        foreach (var path in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(Path.Combine(path, "Binaries", "NMS.exe")))
-                return path;
-        }
-        return @"C:\Program Files (x86)\Steam\steamapps\common\No Man's Sky";
+        return candidates.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
     private static void TryAddRegistryPath(

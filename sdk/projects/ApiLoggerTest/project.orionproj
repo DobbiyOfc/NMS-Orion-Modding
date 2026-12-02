@@ -1,7 +1,7 @@
 {
   "Name": "ApiLoggerTest",
   "ModId": "apiloggertest",
-  "RootDirectory": "D:\\NMS Modding\\NMS Modding Luau\\sdk\\projects\\ApiLoggerTest",
+  "RootDirectory": ".",
   "SourceRoot": "src",
   "BackendPluginId": "orion-luau"
 }

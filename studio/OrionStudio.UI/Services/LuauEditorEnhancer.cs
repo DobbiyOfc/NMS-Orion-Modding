@@ -481,10 +481,23 @@ public static partial class LuauEditorEnhancer
     public static void EnsureNmsDataLoaded(string? sdkRoot)
     {
         if (string.IsNullOrWhiteSpace(sdkRoot)) return;
+        var resolvedSdk = Path.Combine(sdkRoot, "luau", "types", "orion.v1.d.luau");
+        string dLuau;
+        string repoRoot;
+        if (File.Exists(resolvedSdk))
+        {
+            dLuau = resolvedSdk;
+            repoRoot = Directory.GetParent(sdkRoot)?.FullName ?? sdkRoot;
+        }
+        else
+        {
+            dLuau = Path.Combine(sdkRoot, "sdk", "luau", "types", "orion.v1.d.luau");
+            repoRoot = sdkRoot;
+        }
+
         if (!_sdkLoaded)
         {
             _sdkLoaded = true;
-            var dLuau = Path.Combine(sdkRoot, "sdk", "luau", "types", "orion.v1.d.luau");
             if (File.Exists(dLuau))
             {
                 try
@@ -551,7 +564,7 @@ public static partial class LuauEditorEnhancer
         if (!_nmsGlobalsLoaded)
         {
             _nmsGlobalsLoaded = true;
-            var webDoc = Path.Combine(sdkRoot, "docs", "WebDocApi", "index.html");
+            var webDoc = Path.Combine(repoRoot, "docs", "WebDocApi", "index.html");
             if (File.Exists(webDoc))
             {
                 _ = Task.Run(() =>

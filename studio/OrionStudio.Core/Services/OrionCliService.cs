@@ -73,6 +73,19 @@ public sealed class OrionCliService
 
     public static string? TryDetectSdkRoot()
     {
+        foreach (var envName in new[] { "ORION_SDK_ROOT", "ORION_REPO_ROOT" })
+        {
+            var envVal = Environment.GetEnvironmentVariable(envName);
+            if (!string.IsNullOrWhiteSpace(envVal) && Directory.Exists(envVal))
+            {
+                var envSdk = Path.Combine(envVal, "sdk");
+                if (File.Exists(Path.Combine(envSdk, "cli", "orion_cli.py")))
+                    return envSdk;
+                if (File.Exists(Path.Combine(envVal, "cli", "orion_cli.py")))
+                    return envVal;
+            }
+        }
+
         string[] candidates =
         [
             AppContext.BaseDirectory,

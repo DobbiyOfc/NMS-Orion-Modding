@@ -43,7 +43,7 @@ public sealed partial class BackstageViewModel : ObservableObject
 
     [ObservableProperty] private BackstagePage _selectedPage = BackstagePage.Welcome;
     [ObservableProperty] private PluginEntry? _selectedPlugin;
-    [ObservableProperty] private string _nmsGameDir = @"C:\Program Files (x86)\Steam\steamapps\common\No Man's Sky";
+    [ObservableProperty] private string _nmsGameDir = string.Empty;
     [ObservableProperty] private string _orionSdkRoot = string.Empty;
     [ObservableProperty] private bool _useSdkIntegration = true;
     [ObservableProperty] private string _editorTheme = "Orion Dark";

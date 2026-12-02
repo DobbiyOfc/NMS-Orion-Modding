@@ -845,7 +845,7 @@ class OrionMcpServer:
         proj_meta = {
             "Name": mod_name,
             "ModId": mod_id,
-            "RootDirectory": str(proj_dir),
+            "RootDirectory": ".",
             "SourceRoot": "src" if backend == "orion-luau" else ("ModScript" if backend == "amumss-lua" else "source"),
             "BackendPluginId": backend,
         }

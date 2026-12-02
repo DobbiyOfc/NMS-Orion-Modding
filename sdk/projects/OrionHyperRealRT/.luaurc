@@ -1,7 +1,7 @@
 {
   "languageMode": "strict",
   "aliases": {
-    "orion": "../../../luau/types/orion.v1.d.luau",
-    "orion/screen": "../../../luau/types/orion.screen.d.luau"
+    "orion": "../../luau/types/orion.v1.d.luau",
+    "orion/screen": "../../luau/types/orion.screen.d.luau"
   }
 }

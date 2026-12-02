@@ -18,7 +18,7 @@ public sealed class ModManifestEditorTests
               "id": "star_wars_music",
               "name": "Star Wars Dynamic Music",
               "version": "2.0.0",
-              "author": "Nonoy",
+              "author": "DevAuthor",
               "api_version": "1.0",
               "entry": "main",
               "max_frame_budget_ms": 0.5,

@@ -47,50 +47,13 @@ public sealed class MultiPlatformHealthService
             }
         }
 
-        // 1. Steam (standard paths + libraryfolders.vdf parsing)
-        var steamRoots = new[]
+        foreach (var dir in StudioSettingsService.EnumerateCandidateGameDirs())
         {
-            @"C:\Program Files (x86)\Steam",
-            @"C:\Program Files\Steam",
-            @"D:\Steam",
-            @"D:\SteamLibrary",
-            @"E:\SteamLibrary"
-        };
-        foreach (var sr in steamRoots)
-        {
-            TryAdd("Steam", Path.Combine(sr, "steamapps", "common", "No Man's Sky"));
-            var vdf = Path.Combine(sr, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdf))
-            {
-                try
-                {
-                    var txt = File.ReadAllText(vdf);
-                    foreach (Match m in Regex.Matches(txt, @"""path""\s+""([^""]+)"""))
-                    {
-                        var lib = m.Groups[1].Value.Replace(@"\\", @"\");
-                        TryAdd("Steam", Path.Combine(lib, "steamapps", "common", "No Man's Sky"));
-                    }
-                }
-                catch { }
-            }
-        }
-
-        // 2. GOG Galaxy (standard paths)
-        foreach (var gog in new[]
-        {
-            @"C:\GOG Games\No Man's Sky",
-            @"D:\GOG Games\No Man's Sky",
-            @"C:\Program Files (x86)\GOG Galaxy\Games\No Man's Sky"
-        })
-        {
-            TryAdd("GOG", gog);
-        }
-
-        // 3. Xbox Game Pass / Microsoft Store
-        foreach (var drive in new[] { "C:", "D:", "E:" })
-        {
-            TryAdd("Game Pass", Path.Combine(drive + @"\", "XboxGames", "No Man's Sky", "Content"));
-            TryAdd("Game Pass", Path.Combine(drive + @"\", "XboxGames", "HelloGames.NoMansSky", "Content"));
+            var platform = "Custom";
+            if (dir.Contains("steamapps", StringComparison.OrdinalIgnoreCase)) platform = "Steam";
+            else if (dir.Contains("GOG", StringComparison.OrdinalIgnoreCase)) platform = "GOG";
+            else if (dir.Contains("XboxGames", StringComparison.OrdinalIgnoreCase)) platform = "Game Pass";
+            TryAdd(platform, dir);
         }
 
         return results;
