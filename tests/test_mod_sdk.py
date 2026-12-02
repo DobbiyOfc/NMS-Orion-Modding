@@ -18,6 +18,11 @@ from toolchain.platform.mod_sdk import (
 )
 from toolchain.platform.procedural_3d import ProceduralModel
 from toolchain.mbin import SchemaRegistry, read_mbin
+from toolchain.ui_tokens.config import detect_nms_game_dir
+
+NMS_DIR = detect_nms_game_dir()
+PCBANKS = (NMS_DIR / "GAMEDATA" / "PCBANKS") if NMS_DIR else None
+_SKIP_NO_PCBANKS = unittest.skipIf(PCBANKS is None or not PCBANKS.exists(), "NMS PCBANKS not installed")
 
 
 def _write_mini_glb(path: Path) -> Path:
@@ -64,6 +69,7 @@ class TestOrionModSDK(unittest.TestCase):
     def tearDownClass(cls) -> None:
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
+    @_SKIP_NO_PCBANKS
     def test_01_python_builder_item_tech_and_3d_model(self) -> None:
         pm = ProceduralModel("SDK_CUBE")
         pm.part("BODY", (0.2, 0.7, 0.95, 1.0)).add_box((0.0, 0.5, 0.0), (0.8, 1.0, 0.8))
@@ -103,6 +109,7 @@ class TestOrionModSDK(unittest.TestCase):
         has_phys = any(ch["Name"] == "PhysicsRoot" for ch in sc["Children"])
         self.assertTrue(has_phys, "Missing PhysicsRoot / COLLISION node")
 
+    @_SKIP_NO_PCBANKS
     def test_02_declarative_json_manifest_with_glb(self) -> None:
         glb = _write_mini_glb(self.tmp / "sample.glb")
         manifest = self.tmp / "orion_mod.json"
@@ -123,6 +130,7 @@ class TestOrionModSDK(unittest.TestCase):
         self.assertEqual(rep["models"][0]["triangles"], 1)
         self.assertTrue((self.tmp / "json_mod/MODELS/ORION/TESTJSONMOD/JSON_GLB/JSON_GLB.GEOMETRY.MBIN.PC").exists())
 
+    @_SKIP_NO_PCBANKS
     def test_03_anim_builder_joints_and_declarative_json_animations(self) -> None:
         from toolchain.platform.anim_compiler import (
             AnimBuilder,
@@ -195,6 +203,7 @@ class TestOrionModSDK(unittest.TestCase):
         with Image.open(out_dds) as im:
             self.assertEqual(im.size, (256, 256))
 
+    @_SKIP_NO_PCBANKS
     def test_05_turret_role_automation_bone_map_and_anim_specs(self) -> None:
         from toolchain.platform.model_converter import convert_to_nms_mod
         from toolchain.platform.nms_previewer import inspect_nms_scene
@@ -264,6 +273,7 @@ class TestOrionModSDK(unittest.TestCase):
         self.assertTrue(prev_png.exists())
         self.assertIn("SPIN_JNT", res["bones"])
 
+    @_SKIP_NO_PCBANKS
     def test_06_generic_custom_skeleton_and_multi_bone_animations(self) -> None:
         from toolchain.platform.anim_compiler import AnimBuilder
         from toolchain.platform.nms_previewer import evaluate_anim_pose, inspect_nms_scene
@@ -311,6 +321,7 @@ class TestOrionModSDK(unittest.TestCase):
         p30 = evaluate_anim_pose(insp, "IDLE", 30)
         self.assertNotAlmostEqual(p0["RING_JNT"][1][1], p30["RING_JNT"][1][1], places=2)
 
+    @_SKIP_NO_PCBANKS
     def test_07_real_fbx_keyframe_animation_extraction_and_multiclip_anim_types(self) -> None:
         from toolchain.platform.model_converter import convert_to_nms_mod, extract_fbx_animations
         from toolchain.platform.nms_previewer import evaluate_anim_pose, inspect_nms_scene
@@ -423,6 +434,7 @@ Connections:  {
         self.assertEqual(anim_comp["Anims"][0]["AnimType"], "OneShot")
         self.assertAlmostEqual(anim_comp["Anims"][0]["Speed"], 1.5, places=2)
 
+    @_SKIP_NO_PCBANKS
     def test_08_post_convert_scene_editor_and_luau_integration(self) -> None:
         from toolchain.platform.nms_scene_editor import NmsSceneEditor
 
