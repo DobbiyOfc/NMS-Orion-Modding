@@ -935,7 +935,7 @@
 
                                                                 <DockPanel Margin="0,0,0,4">
                                                                     <Button DockPanel.Dock="Right" Content="+ Add Material" Command="{Binding AddBuildRequirementCommand}"
-                                                                            Style="{StaticResource OrionGhostButton}" Padding="6,2" FontSize="9.5" />
+                                                                            Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="9.5" />
                                                                     <TextBlock Text="Build Materials (Recipe — pick or type any NMS ID)" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center" />
                                                                 </DockPanel>
                                                                 <ItemsControl ItemsSource="{Binding BuildRequirements}" Margin="0,0,0,8">
@@ -962,7 +962,7 @@
                                                                                 <Button Grid.Column="6" Content="×"
                                                                                         Command="{Binding DataContext.RemoveBuildRequirementCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                                         CommandParameter="{Binding}"
-                                                                                        Style="{StaticResource OrionGhostButton}" Padding="0" FontSize="11" ToolTip="Remove material" />
+                                                                                        Style="{StaticResource OrionFlatButton}" Padding="0" FontSize="11" ToolTip="Remove material" />
                                                                             </Grid>
                                                                         </DataTemplate>
                                                                     </ItemsControl.ItemTemplate>

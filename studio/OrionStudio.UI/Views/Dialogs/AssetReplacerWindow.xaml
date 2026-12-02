@@ -64,7 +64,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="PakSearchBox" Grid.Column="0" Style="{StaticResource OrionInput}"
                                      TextChanged="OnSearchChanged" ToolTip="Search PCBANKS by filename or path (e.g. music, decal, ship, suit)" />
-                            <Button Grid.Column="2" Content="Refresh Index" Click="OnRefreshPakClick" Style="{StaticResource OrionGhostButton}" Padding="8,4" FontSize="11" />
+                            <Button Grid.Column="2" Content="Refresh Index" Click="OnRefreshPakClick" Style="{StaticResource OrionFlatButton}" Padding="8,4" FontSize="11" />
                         </Grid>
                     </StackPanel>
 
@@ -94,7 +94,7 @@
                             <TextBox x:Name="TargetVPathBox" Grid.Column="0" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}"
                                      FontSize="11" TextChanged="OnInputsChanged" />
                             <Button x:Name="PreviewOriginalButton" Grid.Column="2" Content="👁 Preview Original" Click="OnPreviewOriginalClick"
-                                    Style="{StaticResource OrionGhostButton}" Padding="8,4" FontSize="11"
+                                    Style="{StaticResource OrionFlatButton}" Padding="8,4" FontSize="11"
                                     ToolTip="Preview or listen to the original NMS asset before replacing it" />
                         </Grid>
 
@@ -110,7 +110,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="SourceFileBox" Grid.Column="0" Style="{StaticResource OrionInput}" FontSize="11"
                                      AllowDrop="True" PreviewDragOver="OnSourceDragOver" Drop="OnSourceDrop" TextChanged="OnInputsChanged" />
-                            <Button Grid.Column="2" Content="Browse..." Click="OnBrowseSourceClick" Style="{StaticResource OrionGhostButton}" Padding="10,4" />
+                            <Button Grid.Column="2" Content="Browse..." Click="OnBrowseSourceClick" Style="{StaticResource OrionFlatButton}" Padding="10,4" />
                             <ComboBox x:Name="TextureSizeBox" Grid.Column="4" ToolTip="Target DDS texture resolution (px)" SelectedIndex="1">
                                 <ComboBoxItem Content="512" />
                                 <ComboBoxItem Content="1024" />
@@ -125,7 +125,7 @@
                                 <Image x:Name="SourceImagePreview" DockPanel.Dock="Left" Width="44" Height="44" Margin="0,0,10,0"
                                        Stretch="Uniform" Visibility="Collapsed" />
                                 <Button x:Name="PlaySourceAudioButton" DockPanel.Dock="Right" Content="▶ Play Audio" Click="OnPlaySourceAudioClick"
-                                        Style="{StaticResource OrionGhostButton}" Padding="10,4" FontSize="11" Visibility="Collapsed" />
+                                        Style="{StaticResource OrionFlatButton}" Padding="10,4" FontSize="11" Visibility="Collapsed" />
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock x:Name="SourcePreviewTitle" Text="Replacement File Preview" FontSize="11" FontWeight="SemiBold" Foreground="#F1F5F9" />
                                     <TextBlock x:Name="SourcePreviewMeta" Text="—" FontSize="10" Foreground="#94A3B8" />
@@ -139,7 +139,7 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <Button x:Name="ReplaceButton" Content="Convert &amp; Replace"
-                                        Click="OnReplaceClick" Style="{StaticResource OrionAccentButton}" Padding="10,6" FontWeight="SemiBold" Margin="0,0,6,0" />
+                                        Click="OnReplaceClick" Style="{StaticResource OrionPrimaryButton}" Padding="10,6" FontWeight="SemiBold" Margin="0,0,6,0" />
                                 <Button x:Name="ReplaceAndDeployButton" Content="⚡ Replace &amp; Test in Game"
                                         Click="OnReplaceAndDeployClick" Style="{StaticResource OrionPrimaryButton}" Padding="10,6" FontWeight="SemiBold"
                                         ToolTip="Convert, replace in mod, and immediately deploy/test in No Man's Sky" />
@@ -163,7 +163,7 @@
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,8">
                         <Button DockPanel.Dock="Right" Content="Open Folder" Click="OnOpenProjectFolderClick"
-                                Style="{StaticResource OrionGhostButton}" Padding="8,3" FontSize="10.5" VerticalAlignment="Top" />
+                                Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="10.5" VerticalAlignment="Top" />
                         <StackPanel>
                             <TextBlock Text="Active NMS Replacements in Mod" FontSize="12" FontWeight="Bold" Foreground="#F8FAFC" />
                             <TextBlock Text="Automatically deployed to GAMEDATA\MODS on Test / Install."
@@ -176,7 +176,7 @@
                             <DataTemplate>
                                 <DockPanel Margin="4,4">
                                     <Button DockPanel.Dock="Right" Content="Revert" Tag="{Binding TargetVPath}"
-                                            Click="OnRevertClick" Style="{StaticResource OrionGhostButton}" Padding="8,2" FontSize="10.5" Margin="8,0,0,0" />
+                                            Click="OnRevertClick" Style="{StaticResource OrionFlatButton}" Padding="8,2" FontSize="10.5" Margin="8,0,0,0" />
                                     <StackPanel>
                                         <TextBlock Text="{Binding TargetVPath}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399" TextTrimming="CharacterEllipsis" />
                                         <TextBlock FontSize="10" Foreground="#94A3B8">
@@ -195,7 +195,7 @@
 
         <!-- Footer Status -->
         <DockPanel Grid.Row="4">
-            <Button DockPanel.Dock="Right" Content="Close" Click="OnCloseClick" Style="{StaticResource OrionGhostButton}" Padding="14,5" />
+            <Button DockPanel.Dock="Right" Content="Close" Click="OnCloseClick" Style="{StaticResource OrionFlatButton}" Padding="14,5" />
             <TextBlock x:Name="StatusText" Text="Ready." Foreground="#94A3B8" FontSize="11.5" VerticalAlignment="Center" />
         </DockPanel>
     </Grid>
