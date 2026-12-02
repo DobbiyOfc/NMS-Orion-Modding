@@ -18,6 +18,10 @@ if(MSVC AND NOT ORION_ENABLE_ASAN)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+if(MSVC AND ORION_ENABLE_ASAN)
+    add_compile_options("$<$<OR:$<COMPILE_LANGUAGE:C>,$<COMPILE_LANGUAGE:CXX>>:/fsanitize=address>")
+endif()
+
 function(orion_configure_target target_name)
     if(MSVC)
         target_compile_definitions(${target_name} PRIVATE _CRT_SECURE_NO_WARNINGS)

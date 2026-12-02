@@ -63,7 +63,9 @@ jobs:
       - name: Build & Run Native Tests with AddressSanitizer
         run: |
           cmake -S . -B .build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DORION_ENABLE_ASAN=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build .build-asan --target orion_luau_tests orion_test_ext --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\runtime\tests\orion_luau_tests.exe
 
   studio:
