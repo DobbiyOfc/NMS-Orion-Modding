@@ -36,7 +36,7 @@ Thank you for your interest in contributing to **NMS Orion Modding** (`Orion Cor
 
 NMS Orion Modding uses a split license ([`LICENSE`](LICENSE)):
 - **`sdk/`, `runtime/`, `orion_core/`, `language/`, `toolchain/`** are licensed under **MIT** ([`sdk/LICENSE`](sdk/LICENSE)).
-- **`studio/`** (NMS Orion Studio) is source-available under **PolyForm Noncommercial 1.0.0** ([`studio/LICENSE`](studio/LICENSE)).
+- **`studio/`** (NMS Orion Studio) is source-available under **PolyForm Shield 1.0.0** ([`studio/LICENSE`](studio/LICENSE)).
 
 To keep these license boundaries clean:
 - **Never copy third-party mod-tool code** (especially GPL-licensed code) into `runtime/`, `sdk/`, `toolchain/`, or `studio/`.

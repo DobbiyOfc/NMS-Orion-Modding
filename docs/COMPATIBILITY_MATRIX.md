@@ -1,15 +1,17 @@
 # Orion Runtime & Platform Compatibility Matrix
 
-This matrix separates **automated CI/headless verification** from **live in-game No Man's Sky validation** (K1). Entries marked *Pending Manual* have not yet been executed inside a live session for that store/environment.
+> Single source of truth: [`version.json`](../version.json) (Orion `5.0.1`, API `@orion/v1` `1.0.0`, target `NMS 7.x` / `build_6B06F3B5`, validated `2026-12-01`).
+
+This matrix separates **automated CI/headless verification** from **live in-game No Man's Sky validation**. Entries marked *Pending Manual* have not yet been executed inside a live session for that store/environment.
 
 ## 1. Platform & Store Validation
 
-| Store / Environment | NMS Build ID | Runtime Version | DLL Init | Luau Init | Memory Read | UI Hooks | Vulkan Hooks | Mod Load | Mod Unload | Post-Update | Status |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Windows x64 / Steam** | `build_6B06F3B5` | `5.5.0` | Verified (Local Env) | Verified (Headless + Local Env) | Verified (Reflect + SEH) | Verified (Headless) | Verified (Hook Smoke) | Verified (Headless) | Verified (Headless) | Verified (`OrionReflect`) | **Primary Supported** |
-| **Windows x64 / GOG** | — | `5.5.0` | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Needs Live Validation** |
-| **Windows x64 / Xbox Game Pass** | — | `5.5.0` | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Needs Live Validation** |
-| **Linux / SteamOS (Proton)** | — | `5.5.0` | Simulated (`--platform proton` installer) | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Experimental / Needs Live** |
+| Store / Environment | NMS Target / Build ID | Orion Version | DLL Init | Luau Init | Memory Read | UI / Overlay | Vulkan Hooks | Mod Load / Unload | Post-Update | Status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Windows x64 / Steam** | `7.x` (`build_6B06F3B5`) | `5.0.1` | Verified (Live) | Verified (Live + Headless) | Verified (Live + Reflect + SEH) | Verified (Live + Headless) | Verified (Live + Smoke) | Verified (Live + Headless) | Verified (`OrionReflect` + RTTI/VTable) | **Primary Supported** |
+| **Windows x64 / GOG** | `7.x` (—) | `5.0.1` | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Needs Live Validation** |
+| **Windows x64 / Xbox Game Pass** | `7.x` (—) | `5.0.1` | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Needs Live Validation** |
+| **Linux / SteamOS (Proton)** | `7.x` (—) | `5.0.1` | Simulated (`--platform proton`) | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | Pending Manual | **Experimental / Needs Live** |
 
 ## 2. Mod Categories (K2)
 

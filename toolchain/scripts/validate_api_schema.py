@@ -53,9 +53,9 @@ NAMESPACE_TIERS: dict[str, dict[str, Any]] = {
     "actors": {"tier": "experimental", "permission": None},
     "globals": {"tier": "experimental", "permission": None},
     "domains": {"tier": "stable", "permission": None},
-    "rtti": {"tier": "experimental", "permission": "unsafe.hooks (for hookVTable/intercept)"},
+    "rtti": {"tier": "experimental", "permission": "unsafe.memory / unsafe.hooks"},
     "prober": {"tier": "unsafe", "permission": "unsafe.hooks"},
-    "delta": {"tier": "experimental", "permission": None},
+    "delta": {"tier": "experimental", "permission": "unsafe.memory (for appendLiveArray/restoreLiveArrays)"},
     "math": {"tier": "stable", "permission": None},
     "inspect": {"tier": "stable", "permission": None},
     "events": {"tier": "stable", "permission": None},
@@ -86,6 +86,17 @@ V1_SERVICES_META: dict[str, dict[str, str]] = {
     "CollectionService": {"tier": "stable", "permission": "none", "test_level": "Headless", "compat": "All"},
     "Debris": {"tier": "stable", "permission": "none", "test_level": "Headless", "compat": "All"},
     "GameGlobals": {"tier": "experimental", "permission": "none (rollback on unload)", "test_level": "Headless + Reflect", "compat": "NMS 7.x"},
+}
+
+METHOD_PERMISSION_OVERRIDES: dict[str, dict[str, str]] = {
+    "delta": {
+        "appendLiveArray": "unsafe.memory",
+        "restoreLiveArrays": "unsafe.memory",
+    },
+    "rtti": {
+        "invokeVTable": "unsafe.memory",
+        "hookVTable": "unsafe.hooks",
+    },
 }
 
 
@@ -145,11 +156,15 @@ def build_schema() -> dict[str, Any]:
     ns_entries = {}
     for ns, methods in sorted(cpp_ns.items()):
         meta = NAMESPACE_TIERS.get(ns, {"tier": "experimental", "permission": None})
-        ns_entries[ns] = {
+        entry: dict[str, Any] = {
             "tier": meta["tier"],
             "permission": meta["permission"],
             "methods": methods,
         }
+        overrides = {m: p for m, p in METHOD_PERMISSION_OVERRIDES.get(ns, {}).items() if m in methods}
+        if overrides:
+            entry["method_permissions"] = overrides
+        ns_entries[ns] = entry
 
     svc_entries = {}
     for svc in doc_services:

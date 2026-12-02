@@ -1,18 +1,18 @@
 ﻿Copyright (c) 2026 Orion Ernesto
 Project: https://github.com/DobbiyOfc/NMS-Orion-Modding
 
-NMS Orion Modding uses a **split license** so that the SDK, `@orion/v1` API, and native runtime remain permissively open-source while **NMS Orion Studio** stays source-available for non-commercial use only:
+NMS Orion Modding uses a **split license** so that the SDK, `@orion/v1` API, and native runtime remain permissively open-source while **NMS Orion Studio** stays source-available under **PolyForm Shield 1.0.0**:
 
 1. **Orion SDK, `@orion/v1` Luau API, Native Runtime (`OrionCore`), and CLI/Toolchain**
    (`sdk/`, `runtime/`, `orion_core/`, `toolchain/`, `tests/`, `docs/`)
    -> Licensed under the **MIT License**. See [`sdk/LICENSE`](sdk/LICENSE).
 
 2. **NMS Orion Studio** (`studio/`)
-   -> Source-available under the **PolyForm Noncommercial License 1.0.0** (<https://polyformproject.org/licenses/noncommercial/1.0.0>).
+   -> Source-available under the **PolyForm Shield License 1.0.0** (<https://polyformproject.org/licenses/shield/1.0.0>).
    See [`studio/LICENSE`](studio/LICENSE).
-   - Non-commercial use (personal, educational, hobby modding) is permitted.
-   - Commercial use or paid redistribution of Orion Studio itself requires separate written permission from the copyright holder.
-   - **Mod Author Ownership:** Mods, scripts, shaders, and assets *created by you* using NMS Orion Studio belong solely to you and are **not** restricted by PolyForm Noncommercial 1.0.0 — you are free to publish them, accept voluntary donations (such as Nexus Mods Donation Points, Ko-fi, or Patreon), or license your own mods as you choose.
+   - Personal, educational, and commercial internal use (including companies and creators using Orion Studio to build free or paid mods) is permitted.
+   - Selling, redistributing commercially, or offering Orion Studio (or modified versions of it) as a competing tool or service to third parties is prohibited permanently (does not convert to MIT).
+   - **Mod Author Ownership:** Mods, scripts, shaders, and assets *created by you* using NMS Orion Studio belong solely to you and are **not** restricted by PolyForm Shield 1.0.0 — you are free to publish them, sell paid mods/commissions, accept voluntary donations (such as Nexus Mods Donation Points, Ko-fi, or Patreon), or license your own mods as you choose.
    - Required Notice: Copyright (c) 2026 Orion Ernesto (https://github.com/DobbiyOfc/NMS-Orion-Modding)
 
 3. **Third-Party Components**

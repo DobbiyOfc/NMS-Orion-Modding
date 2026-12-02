@@ -36,13 +36,19 @@ jobs:
 
       - name: Run Python Toolchain, CLI & Installer Tests
         run: |
+          $ErrorActionPreference = 'Stop'
           .\.venv\Scripts\python.exe toolchain\scripts\validate_api_schema.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe toolchain\scripts\generate_reflection_report.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
-          for /d %%D in (sdk\examples\*) do (
-            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py check "%%D"
-            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py build "%%D"
-          )
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Directory sdk\examples | ForEach-Object {
+            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            .\.venv\Scripts\python.exe sdk\cli\orion_cli.py build $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Package OrionCore SDK Release Archive
         run: |

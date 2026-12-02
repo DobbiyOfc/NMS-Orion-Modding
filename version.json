@@ -1,0 +1,30 @@
+{
+  "orion_version": "5.0.1",
+  "api_version": "1.0.0",
+  "nms_target_version": "7.x",
+  "nms_build_id": "build_6B06F3B5",
+  "reflect_cache_schema": "5.0.0",
+  "last_validated": "2026-12-01",
+  "platforms": [
+    {
+      "store": "Windows x64 / Steam",
+      "status": "Verified (Live In-Game + CI)",
+      "notes": "OrionCore.dll, Luau VM, Vulkan hooks, live Camera/Player/Environment/UniverseService/GameGlobals/SoundService verified in-game."
+    },
+    {
+      "store": "Windows x64 / GOG",
+      "status": "Needs Live Validation",
+      "notes": "Pending manual in-game verification."
+    },
+    {
+      "store": "Windows x64 / Xbox Game Pass",
+      "status": "Needs Live Validation",
+      "notes": "Pending manual in-game verification."
+    },
+    {
+      "store": "Linux / SteamOS (Proton)",
+      "status": "Experimental / Needs Live",
+      "notes": "Installer --platform proton simulated; live Proton injection pending."
+    }
+  ]
+}

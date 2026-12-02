@@ -137,6 +137,7 @@ set_target_properties(OrionModInstaller PROPERTIES
 # Headless Luau Runtime Verification Suite
 add_executable(orion_luau_tests
     runtime/tests/test_luau_runtime.cpp
+    runtime/native/core/InlineDetour.cpp
     ${ORION_LUAU_HOST_SOURCES}
     runtime/native/luau/OrionLuauInspector.cpp
     runtime/native/luau/OrionLuauJson.cpp

@@ -2,7 +2,7 @@
 
 **NMS Orion Modding** uses a split license ([`LICENSE`](LICENSE)):
 - **Orion SDK, `@orion/v1` API, `Orion Core` Runtime, and Toolchain** (`sdk/`, `runtime/`, `orion_core/`, `toolchain/`) are open-source under the **MIT License** ([`sdk/LICENSE`](sdk/LICENSE)).
-- **NMS Orion Studio** (`studio/`) is source-available under the **PolyForm Noncommercial License 1.0.0** ([`studio/LICENSE`](studio/LICENSE)).
+- **NMS Orion Studio** (`studio/`) is source-available under the **PolyForm Shield License 1.0.0** ([`studio/LICENSE`](studio/LICENSE)).
 
 Full third-party license texts for redistributed binaries and libraries are included in [`third_party_licenses/`](third_party_licenses/README.md).
 

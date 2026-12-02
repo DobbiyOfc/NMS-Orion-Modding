@@ -34,16 +34,23 @@ def check_binaries() -> list[str]:
     return errors
 
 
-def check_caches() -> list[str]:
+def check_caches(allow_partial: bool = False) -> list[str]:
     errors: list[str] = []
     cache_dir = ROOT / "toolchain" / "reflect" / "cache"
     for fname in ("orion_reflect_cache.json", "orion_globals_cache.json"):
-        p = cache_dir / fname
-        if p.exists():
-            try:
-                json.loads(p.read_text(encoding="utf-8"))
-            except Exception as exc:
-                errors.append(f"Invalid JSON in {p}: {exc}")
+        candidates = [cache_dir / fname, cache_dir / "current" / fname]
+        found = next((c for c in candidates if c.exists()), None)
+        if found is None:
+            msg = f"Missing reflection cache: {cache_dir / fname}"
+            if allow_partial:
+                print(f"[validate] PARTIAL (skipped missing cache): {msg}")
+            else:
+                errors.append(msg)
+            continue
+        try:
+            json.loads(found.read_text(encoding="utf-8"))
+        except Exception as exc:
+            errors.append(f"Invalid JSON in {found}: {exc}")
     return errors
 
 
@@ -74,12 +81,17 @@ def run_python_toolchain_tests() -> int:
 
 
 def main() -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="Orion NLM Validation Suite")
+    parser.add_argument("--allow-partial-caches", action="store_true", help="Warn instead of failing when reflection caches are absent")
+    args = parser.parse_args()
+
     print("=== Orion NLM Validation Suite ===")
     bin_errs = check_binaries()
     for e in bin_errs:
         print(f"[validate] FAIL: {e}")
 
-    cache_errs = check_caches()
+    cache_errs = check_caches(allow_partial=args.allow_partial_caches)
     for e in cache_errs:
         print(f"[validate] FAIL: {e}")
 

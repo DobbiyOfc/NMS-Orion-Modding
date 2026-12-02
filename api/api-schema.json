@@ -19,6 +19,21 @@
     "PlayerService",
     "RunService",
     "HudService",
+    "ExocraftService",
+    "WorldService",
+    "EnvironmentService",
+    "InputService",
+    "SoundService",
+    "TweenService",
+    "SaveService",
+    "ShaderService",
+    "BuildingService",
+    "UniverseService",
+    "InventoryService",
+    "CollectionService",
+    "DebrisService",
+    "GameGlobalsService",
+    "RuntimeModule",
     "OrionRuntime"
   ],
   "namespaces": {
@@ -108,11 +123,15 @@
     },
     "delta": {
       "tier": "experimental",
-      "permission": null,
+      "permission": "unsafe.memory (for appendLiveArray/restoreLiveArrays)",
       "methods": [
         "appendLiveArray",
         "restoreLiveArrays"
-      ]
+      ],
+      "method_permissions": {
+        "appendLiveArray": "unsafe.memory",
+        "restoreLiveArrays": "unsafe.memory"
+      }
     },
     "domains": {
       "tier": "stable",
@@ -283,6 +302,7 @@
         "awardUnits",
         "get",
         "getCombat",
+        "getSnapshot",
         "getSpeed",
         "resetSpeed",
         "setHealth",
@@ -312,7 +332,7 @@
     },
     "rtti": {
       "tier": "experimental",
-      "permission": "unsafe.hooks (for hookVTable/intercept)",
+      "permission": "unsafe.memory / unsafe.hooks",
       "methods": [
         "classes",
         "getMethodRva",
@@ -324,7 +344,11 @@
         "search",
         "summary",
         "unintercept"
-      ]
+      ],
+      "method_permissions": {
+        "invokeVTable": "unsafe.memory",
+        "hookVTable": "unsafe.hooks"
+      }
     },
     "runtime": {
       "tier": "stable",
@@ -425,7 +449,8 @@
       "tier": "experimental",
       "permission": null,
       "methods": [
-        "get"
+        "get",
+        "getSnapshot"
       ]
     },
     "unsafe": {

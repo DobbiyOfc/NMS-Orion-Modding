@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "OrionTestAssert.h"
+#include "native/core/InlineDetour.h"
 #include "Luau/Compiler.h"
 #include "native/api_contract/MockOrionApiV1.h"
 #include "native/bootstrap/InjectorValidation.h"
@@ -1512,6 +1513,45 @@ int main(int argc, char** argv) {
         }
         ORION_TEST_ASSERT(saw_runtime_log && "@orion/v1 must expose orion.runtime.log");
         ORION_TEST_ASSERT(saw_print && "global print() must route to host logger");
+    }
+
+    std::cout << "[TEST 22] InlineDetour x64 RIP-relative instruction relocation...\n";
+    {
+        uint8_t* fn_mem = reinterpret_cast<uint8_t*>(
+            VirtualAlloc(nullptr, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        ORION_TEST_ASSERT(fn_mem != nullptr);
+        // Function at fn_mem:
+        //   0x00: 48 8D 05 29 00 00 00   lea rax, [rip + 0x29] -> points to fn_mem + 0x30
+        //   0x07: 90 90 90 90 90 90 90   7x nop (total 14 bytes)
+        //   0x0E: C3                     ret
+        static const uint8_t kOrigCode[] = {
+            0x48, 0x8D, 0x05, 0x29, 0x00, 0x00, 0x00,
+            0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90,
+            0xC3
+        };
+        std::memcpy(fn_mem, kOrigCode, sizeof(kOrigCode));
+        uintptr_t expected_ptr = reinterpret_cast<uintptr_t>(fn_mem + 0x30);
+
+        // Detour stub at fn_mem + 0x60: simply returns 0x1234 (B8 34 12 00 00 C3)
+        uint8_t* detour_mem = fn_mem + 0x60;
+        static const uint8_t kDetourCode[] = { 0xB8, 0x34, 0x12, 0x00, 0x00, 0xC3 };
+        std::memcpy(detour_mem, kDetourCode, sizeof(kDetourCode));
+
+        orion::core::HookEntry entry{};
+        void* tramp_ptr = nullptr;
+        ORION_TEST_ASSERT(orion::core::InstallDetour(
+            reinterpret_cast<uintptr_t>(fn_mem), detour_mem, 14, entry, &tramp_ptr, nullptr));
+        ORION_TEST_ASSERT(tramp_ptr != nullptr);
+
+        using FnType = uintptr_t(*)();
+        auto fn_detoured = reinterpret_cast<FnType>(fn_mem);
+        auto fn_tramp = reinterpret_cast<FnType>(tramp_ptr);
+        ORION_TEST_ASSERT(fn_detoured() == 0x1234);
+        ORION_TEST_ASSERT(fn_tramp() == expected_ptr && "Trampoline must relocate RIP-relative LEA");
+
+        orion::core::RemoveDetour(entry, nullptr);
+        ORION_TEST_ASSERT(fn_detoured() == expected_ptr);
+        VirtualFree(fn_mem, 0, MEM_RELEASE);
     }
 
     fs::remove_all(tmp_root);

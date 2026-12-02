@@ -322,12 +322,55 @@ inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::st
 
 // Package resource limits (mitigate excessive memory allocation before VM boot)
 constexpr size_t MAX_ORIONMOD_FILE_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_RAM_BUDGET_BYTES = 256ULL * 1024ULL * 1024ULL; // Global in-RAM budget per package
 constexpr size_t MAX_ORIONMOD_ENTRIES = 32768;
-constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 512ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 128ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_TOTAL_UNCOMPRESSED_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_ASSETS_COUNT = 16384;
-constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 256ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_NATIVE_EXT_COUNT = 8;
+
+inline std::string ComputeStreamSha256Hex(std::ifstream& f) {
+    f.clear();
+    f.seekg(0, std::ios::beg);
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_HASH_HANDLE hHash = nullptr;
+    DWORD hashObjSize = 0, cbData = 0, hashLen = 0;
+    if (!BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) return "";
+    if (!BCRYPT_SUCCESS(BCryptGetProperty(hAlg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&hashObjSize), sizeof(DWORD), &cbData, 0)) ||
+        !BCRYPT_SUCCESS(BCryptGetProperty(hAlg, BCRYPT_HASH_LENGTH, reinterpret_cast<PUCHAR>(&hashLen), sizeof(DWORD), &cbData, 0)) ||
+        hashObjSize == 0 || hashLen == 0) {
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+        return "";
+    }
+    std::vector<UCHAR> hashObj(hashObjSize);
+    std::vector<UCHAR> hash(hashLen);
+    std::string hex;
+    if (BCRYPT_SUCCESS(BCryptCreateHash(hAlg, &hHash, hashObj.data(), hashObjSize, nullptr, 0, 0))) {
+        std::vector<char> chunk(65536);
+        bool ok = true;
+        while (f.read(chunk.data(), static_cast<std::streamsize>(chunk.size())) || f.gcount() > 0) {
+            auto got = static_cast<ULONG>(f.gcount());
+            if (got > 0 && !BCRYPT_SUCCESS(BCryptHashData(hHash, reinterpret_cast<PUCHAR>(chunk.data()), got, 0))) {
+                ok = false;
+                break;
+            }
+            if (f.eof()) break;
+        }
+        if (ok && BCRYPT_SUCCESS(BCryptFinishHash(hHash, hash.data(), hashLen, 0))) {
+            static const char* kHex = "0123456789abcdef";
+            hex.reserve(hashLen * 2);
+            for (UCHAR b : hash) {
+                hex.push_back(kHex[(b >> 4) & 0xF]);
+                hex.push_back(kHex[b & 0xF]);
+            }
+        }
+        BCryptDestroyHash(hHash);
+    }
+    BCryptCloseAlgorithmProvider(hAlg, 0);
+    f.clear();
+    return hex;
+}
 
 inline uint32_t ComputeCrc32(const uint8_t* data, size_t len) noexcept {
     uint32_t crc = 0xFFFFFFFFU;
@@ -340,7 +383,7 @@ inline uint32_t ComputeCrc32(const uint8_t* data, size_t len) noexcept {
     return ~crc;
 }
 
-// Reads a standard ZIP (ZIP_STORED method 0) .orionmod container directly into memory.
+// Reads a standard ZIP (ZIP_STORED method 0) .orionmod container incrementally without full-file double buffering.
 inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage& out, std::string& err) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
     if (!f.is_open()) {
@@ -357,33 +400,43 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
         err = "Package exceeds maximum allowed size: " + path.string();
         return false;
     }
-    f.seekg(0, std::ios::beg);
-    std::vector<uint8_t> buf(size);
-    if (size > 0 && !f.read(reinterpret_cast<char*>(buf.data()), size)) {
-        err = "Failed reading .orionmod file";
+
+    const std::string pkg_sha256 = ComputeStreamSha256Hex(f);
+    if (pkg_sha256.empty()) {
+        err = "Failed hashing .orionmod package: " + path.string();
         return false;
     }
 
     // Parse Local File Headers sequentially (standard PK\x03\x04 ZIP_STORED entries)
+    f.seekg(0, std::ios::beg);
     std::unordered_map<std::string, std::vector<uint8_t>> entries;
     size_t pos = 0;
     size_t total_uncomp = 0;
+    size_t total_ram_bytes = 0;
     while (pos + 30 <= size) {
+        uint8_t lfh[30]{};
+        if (!f.read(reinterpret_cast<char*>(lfh), sizeof(lfh))) {
+            err = "Failed reading .orionmod ZIP local header";
+            return false;
+        }
         uint32_t sig = 0;
-        std::memcpy(&sig, buf.data() + pos, 4);
-        if (sig != 0x04034B50U) break; // reached central directory or end
+        std::memcpy(&sig, lfh, 4);
+        if (sig != 0x04034B50U) {
+            f.seekg(static_cast<std::streamoff>(pos), std::ios::beg);
+            break; // reached central directory or end
+        }
         if (entries.size() >= MAX_ORIONMOD_ENTRIES) {
             err = "Package exceeds maximum ZIP entry count";
             return false;
         }
         uint16_t method = 0, name_len = 0, extra_len = 0;
         uint32_t expected_crc = 0, comp_size = 0, uncomp_size = 0;
-        std::memcpy(&method, buf.data() + pos + 8, 2);
-        std::memcpy(&expected_crc, buf.data() + pos + 14, 4);
-        std::memcpy(&comp_size, buf.data() + pos + 18, 4);
-        std::memcpy(&uncomp_size, buf.data() + pos + 22, 4);
-        std::memcpy(&name_len, buf.data() + pos + 26, 2);
-        std::memcpy(&extra_len, buf.data() + pos + 28, 2);
+        std::memcpy(&method, lfh + 8, 2);
+        std::memcpy(&expected_crc, lfh + 14, 4);
+        std::memcpy(&comp_size, lfh + 18, 4);
+        std::memcpy(&uncomp_size, lfh + 22, 4);
+        std::memcpy(&name_len, lfh + 26, 2);
+        std::memcpy(&extra_len, lfh + 28, 2);
         if (method != 0) {
             err = "Unsupported ZIP compression method (use ZIP_STORED / orion_luauc)";
             return false;
@@ -402,7 +455,18 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
             err = "Truncated .orionmod ZIP entry";
             return false;
         }
-        std::string name(reinterpret_cast<const char*>(buf.data() + pos + 30), name_len);
+        if (total_ram_bytes + comp_size > MAX_ORIONMOD_RAM_BUDGET_BYTES) {
+            err = "Package exceeds in-memory RAM budget (" + std::to_string(MAX_ORIONMOD_RAM_BUDGET_BYTES / (1024 * 1024)) + " MB)";
+            return false;
+        }
+        std::string name(name_len, '\0');
+        if (name_len > 0 && !f.read(name.data(), name_len)) {
+            err = "Failed reading .orionmod ZIP entry name";
+            return false;
+        }
+        if (extra_len > 0) {
+            f.seekg(static_cast<std::streamoff>(extra_len), std::ios::cur);
+        }
         if (name.empty() || name[0] == '/' || name[0] == '\\' || name.find("..") != std::string::npos) {
             err = "Unsafe .orionmod ZIP entry path: " + name;
             return false;
@@ -411,11 +475,16 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
             err = "Duplicate .orionmod ZIP entry: " + name;
             return false;
         }
-        if (expected_crc != 0 && ComputeCrc32(buf.data() + data_off, comp_size) != expected_crc) {
+        std::vector<uint8_t> payload(comp_size);
+        if (comp_size > 0 && !f.read(reinterpret_cast<char*>(payload.data()), comp_size)) {
+            err = "Failed reading .orionmod ZIP entry payload: " + name;
+            return false;
+        }
+        if (expected_crc != 0 && ComputeCrc32(payload.data(), payload.size()) != expected_crc) {
             err = "CRC32 mismatch in .orionmod ZIP entry: " + name;
             return false;
         }
-        std::vector<uint8_t> payload(buf.data() + data_off, buf.data() + data_off + comp_size);
+        total_ram_bytes += comp_size;
         entries.emplace(std::move(name), std::move(payload));
         pos = data_off + comp_size;
     }
@@ -423,18 +492,33 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
     // Validate Central Directory headers (PK\x01\x02) & EOCD (PK\x05\x06) when present
     size_t cd_count = 0;
     while (pos + 46 <= size) {
+        uint8_t cdh[46]{};
+        if (!f.read(reinterpret_cast<char*>(cdh), sizeof(cdh))) {
+            err = "Failed reading .orionmod ZIP Central Directory";
+            return false;
+        }
         uint32_t sig = 0;
-        std::memcpy(&sig, buf.data() + pos, 4);
-        if (sig != 0x02014B50U) break;
+        std::memcpy(&sig, cdh, 4);
+        if (sig != 0x02014B50U) {
+            f.seekg(static_cast<std::streamoff>(pos), std::ios::beg);
+            break;
+        }
         uint16_t name_len = 0, extra_len = 0, comment_len = 0;
-        std::memcpy(&name_len, buf.data() + pos + 28, 2);
-        std::memcpy(&extra_len, buf.data() + pos + 30, 2);
-        std::memcpy(&comment_len, buf.data() + pos + 32, 2);
+        std::memcpy(&name_len, cdh + 28, 2);
+        std::memcpy(&extra_len, cdh + 30, 2);
+        std::memcpy(&comment_len, cdh + 32, 2);
         if (pos + 46 + name_len + extra_len + comment_len > size) {
             err = "Truncated .orionmod ZIP Central Directory entry";
             return false;
         }
-        std::string cd_name(reinterpret_cast<const char*>(buf.data() + pos + 46), name_len);
+        std::string cd_name(name_len, '\0');
+        if (name_len > 0 && !f.read(cd_name.data(), name_len)) {
+            err = "Failed reading .orionmod ZIP Central Directory name";
+            return false;
+        }
+        if (extra_len + comment_len > 0) {
+            f.seekg(static_cast<std::streamoff>(extra_len + comment_len), std::ios::cur);
+        }
         if (entries.count(cd_name) == 0) {
             err = "Central Directory mismatch for entry: " + cd_name;
             return false;
@@ -448,8 +532,7 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
             return false;
         }
         uint32_t eocd_sig = 0;
-        std::memcpy(&eocd_sig, buf.data() + pos, 4);
-        if (eocd_sig != 0x06054B50U) {
+        if (!f.read(reinterpret_cast<char*>(&eocd_sig), 4) || eocd_sig != 0x06054B50U) {
             err = "Missing .orionmod ZIP End of Central Directory signature";
             return false;
         }
@@ -463,7 +546,7 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
     std::string manifest_str(mit->second.begin(), mit->second.end());
     if (!ParseManifestJson(manifest_str, out.manifest, err)) return false;
     out.manifest.is_closed_package = true;
-    out.manifest.package_sha256 = ComputeSha256Hex(buf.data(), buf.size());
+    out.manifest.package_sha256 = pkg_sha256;
     out.source_path = path;
 
     // Verify SHA-256 integrity for every declared file
