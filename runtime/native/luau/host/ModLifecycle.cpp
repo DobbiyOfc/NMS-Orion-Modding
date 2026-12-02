@@ -67,8 +67,13 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
 
     scheduler_.RegisterModBudget(mod_id, inst->package.manifest.max_frame_budget_ms);
 
-    // Load entrypoint module under boot budget (50 ms)
-    inst->deadline_sec = NowSeconds() + 0.050;
+    // Load entrypoint module under boot budget (50 ms, relaxed under AddressSanitizer)
+#if defined(__SANITIZE_ADDRESS__)
+    constexpr double kBootBudgetSec = 0.500;
+#else
+    constexpr double kBootBudgetSec = 0.050;
+#endif
+    inst->deadline_sec = NowSeconds() + kBootBudgetSec;
     lua_pushcfunction(L, l_require, "require");
     lua_pushstring(L, inst->package.manifest.entry.c_str());
     int status = lua_pcall(L, 1, 1, 0);
