@@ -23,7 +23,21 @@ NMS Orion is split into **three independent layers** so you only use what you ne
    Native C++17 runtime (`OrionCore.dll` + `winmm.dll` auto-loader) with an embedded **Luau VM** (per-mod memory/CPU budgets, `luaL_sandbox`, and opt-in `orion.unsafe` — see [Threat Model](docs/THREAT_MODEL.md)), SEH-guarded memory access, AOB reflection, Vulkan shader hooks, a `miniaudio` audio mixer, and the `@orion/v1` Luau API.
 
 3. **NMS Orion Studio (`studio/`) — *Optional*** *(PolyForm Shield 1.0.0)*  
-   A native Windows desktop IDE (`OrionStudio.exe`, .NET 8 / WPF) built on top of the SDK and runtime. Includes a Luau/MXML editor, PCBANKS asset browser, live 3D mesh & animation viewport, `.dds` texture/font/audio/VFX previews, and optional **unofficial community bridges** for other NMS modding workflows.
+   A native Windows desktop IDE (`OrionStudio.exe`, .NET 8 / WPF) built on top of the SDK and runtime. Includes a Luau/MXML editor, PCBANKS asset browser, live 3D mesh & animation viewport, `.dds` texture/font/audio/VFX previews, 1-click **NMS Asset Replacer**, built-in open-source **`wav2wem`** audio encoder, and optional **unofficial community bridges** for other NMS modding workflows.
+
+---
+
+## Orion Studio Gallery
+
+| Workspace & Luau IDE | 3D Importer & Dynamic Build Recipe |
+|---|---|
+| ![Workspace & Luau Editor](docs/images/studio/wpf_04_workspace_luau.png) | ![3D Importer & Build Materials](docs/images/studio/wpf_06_3d_nms_converter.png) |
+| **NMS Asset Replacer (3-Step Swap)** | **Audio Player & Open-Source `wav2wem`** |
+| ![NMS Asset Replacer](docs/images/studio/wpf_18_asset_replacer.png) | ![Audio Player & WEM Converter](docs/images/studio/wpf_19_audio_converter.png) |
+| **3D / DDS / Audio / MBIN Asset Preview** | **API Browser & Live Runtime Telemetry** |
+| ![3D & DDS Inspector](docs/images/studio/wpf_12_3d_dds_inspector.png) | ![API Browser & Live Runtime](docs/images/studio/wpf_13_api_browser_and_live_runtime.png) |
+| **Shader Lab (GLSL → Vulkan SPIR-V)** | **MBIN Delta Editor** |
+| ![Shader Lab](docs/images/studio/wpf_11_shader_lab.png) | ![MBIN Delta Editor](docs/images/studio/wpf_10_mbin_delta_editor.png) |
 
 ---
 

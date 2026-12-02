@@ -150,6 +150,28 @@ public static class UiVerificationRunner
         await CapturePreviewAsync(win, Path.Combine(outputDir, "wpf_17_preview_mbin.png"), pv =>
             pv.LoadFromPakEntry(new PakFileEntry { Name = "NMS_REALITY_GCPRODUCTTABLE.MBIN", ArchivePath = "METADATA/REALITY/TABLES/NMS_REALITY_GCPRODUCTTABLE.MBIN", FolderPath = "METADATA/REALITY/TABLES", Category = "MBIN", PakArchiveName = "NMSARC.MetadataEtc.pak" }));
 
+        // 17. NMS Asset Replacer & Audio WEM Converter
+        if (System.Windows.Application.Current is App app)
+        {
+            var replacer = app.Services.GetService(typeof(NmsAssetReplacerService)) as NmsAssetReplacerService;
+            var pakBrowser = app.Services.GetService(typeof(PakBrowserService)) as PakBrowserService;
+            var audio = app.Services.GetService(typeof(AudioConversionService)) as AudioConversionService;
+            if (replacer is not null && pakBrowser is not null && audio is not null)
+            {
+                var repWin = new AssetReplacerWindow(replacer, pakBrowser, audio, vm.Workspace, "AUDIO/WINDOWS/1030112.WEM") { Owner = win };
+                repWin.Show();
+                await WaitRenderAsync();
+                CaptureWindow(repWin, Path.Combine(outputDir, "wpf_18_asset_replacer.png"));
+                repWin.Close();
+            }
+        }
+
+        var audioWin = new AudioConverterWindow { Owner = win };
+        audioWin.Show();
+        await WaitRenderAsync();
+        CaptureWindow(audioWin, Path.Combine(outputDir, "wpf_19_audio_converter.png"));
+        audioWin.Close();
+
         var localSceneMarker = Path.Combine(outputDir, "test_scene_preview.txt");
         if (File.Exists(localSceneMarker))
         {
