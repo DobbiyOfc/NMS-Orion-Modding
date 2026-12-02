@@ -463,6 +463,24 @@ public sealed class ModelConverterService
                 args.Add(animFile);
             }
         }
+        if (job.MakeBuildable)
+        {
+            args.Add("--build-group");
+            args.Add(string.IsNullOrWhiteSpace(job.BuildGroup) ? "PLANET_TECH" : job.BuildGroup);
+            if (!string.IsNullOrWhiteSpace(job.BuildSubtitle))
+            {
+                args.Add("--build-subtitle");
+                args.Add(job.BuildSubtitle);
+            }
+            args.Add("--build-cost-id");
+            args.Add(string.IsNullOrWhiteSpace(job.BuildCostId) ? "FUEL1" : job.BuildCostId);
+            args.Add("--build-cost-amount");
+            args.Add(Math.Max(1, job.BuildCostAmount).ToString());
+            if (!job.BuildableOnPlanet) args.Add("--no-build-planet");
+            if (!job.BuildableOnBase) args.Add("--no-build-base");
+            if (!job.BuildableOnFreighter) args.Add("--no-build-freighter");
+            if (!job.CanPickUp) args.Add("--no-pickup");
+        }
         if (!string.IsNullOrWhiteSpace(job.PreviewImagePath))
         {
             args.Add("--preview");
@@ -501,6 +519,16 @@ public sealed class ModelConverterService
 
     public Task<CliExecutionResult> InspectNmsSceneAsync(string scenePath, Action<LogSeverity, string>? onLog, CancellationToken ct = default)
         => _cli.RunOrionAsync(["scene-inspect", scenePath], onLog, ct);
+
+    public Task<CliExecutionResult> InspectNmsSceneAsync(string scenePath, IEnumerable<string> extraArgs, Action<LogSeverity, string>? onLog, CancellationToken ct = default)
+    {
+        var args = new List<string> { "scene-inspect", scenePath };
+        args.AddRange(extraArgs);
+        return _cli.RunOrionAsync(args.ToArray(), onLog, ct);
+    }
+
+    public Task<CliExecutionResult> InspectSourceModelAsync(string modelPath, Action<LogSeverity, string>? onLog, CancellationToken ct = default)
+        => _cli.RunOrionAsync(["inspect-model", modelPath], onLog, ct);
 
     public Task<CliExecutionResult> EditNmsSceneAsync(string scenePath, IEnumerable<string> editArgs, Action<LogSeverity, string>? onLog, CancellationToken ct = default)
     {

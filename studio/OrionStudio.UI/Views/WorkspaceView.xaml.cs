@@ -25,19 +25,92 @@ public partial class WorkspaceView : UserControl
         PreviewKeyDown += OnWorkspacePreviewKeyDown;
     }
 
+    private static ICSharpCode.AvalonEdit.TextEditor? FindFocusedTextEditor()
+    {
+        var cur = Keyboard.FocusedElement as DependencyObject;
+        while (cur is not null)
+        {
+            if (cur is ICSharpCode.AvalonEdit.TextEditor te) return te;
+            cur = System.Windows.Media.VisualTreeHelper.GetParent(cur) ?? LogicalTreeHelper.GetParent(cur);
+        }
+        return null;
+    }
+
     private void OnWorkspacePreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.D &&
-            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift) &&
-            DataContext is WorkspaceViewModel vm)
+        var mods = Keyboard.Modifiers;
+        bool ctrl = (mods & ModifierKeys.Control) != 0;
+        bool shift = (mods & ModifierKeys.Shift) != 0;
+
+        if (e.Key == Key.D && ctrl && shift && DataContext is WorkspaceViewModel devVm)
         {
-            vm.ToggleDeveloperModeCommand.Execute(null);
-            if (vm.IsDeveloperMode)
+            devVm.ToggleDeveloperModeCommand.Execute(null);
+            if (devVm.IsDeveloperMode)
             {
-                vm.IsBottomPanelVisible = true;
-                vm.ActiveOutputTabIndex = 4;
+                devVm.IsBottomPanelVisible = true;
+                devVm.ActiveOutputTabIndex = 4;
             }
             e.Handled = true;
+            return;
+        }
+
+        if (DataContext is not WorkspaceViewModel vm) return;
+
+        // Animation Editor global shortcuts (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+S, Delete)
+        if (vm.ActiveDocument is AnimationEditorViewModel animVm)
+        {
+            bool inTextBox = Keyboard.FocusedElement is TextBox;
+            if (ctrl && e.Key == Key.Z && !shift)
+            {
+                animVm.UndoCommand.Execute(null);
+                ApplyAnimEditorFrame(animVm.CurrentFrame);
+                e.Handled = true;
+                return;
+            }
+            if (ctrl && (e.Key == Key.Y || (e.Key == Key.Z && shift)))
+            {
+                animVm.RedoCommand.Execute(null);
+                ApplyAnimEditorFrame(animVm.CurrentFrame);
+                e.Handled = true;
+                return;
+            }
+            if (ctrl && e.Key == Key.S)
+            {
+                animVm.CompileAndSaveAnimationsCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+            if (!inTextBox && e.Key == Key.Delete)
+            {
+                animVm.DeleteKeyframeAtCurrentFrameCommand.Execute(null);
+                ApplyAnimEditorFrame(animVm.CurrentFrame);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        // Code Editor shortcuts (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+S)
+        var focusedEditor = FindFocusedTextEditor() ?? (vm.ActiveDocument is LuauDocumentViewModel ? _activeLuauEditor : null);
+        if (focusedEditor is not null && ctrl)
+        {
+            if (e.Key == Key.Z && !shift)
+            {
+                if (focusedEditor.CanUndo) focusedEditor.Undo();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Y || (e.Key == Key.Z && shift))
+            {
+                if (focusedEditor.CanRedo) focusedEditor.Redo();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.S)
+            {
+                vm.SaveAllCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
         }
     }
 
@@ -1232,18 +1305,35 @@ public partial class WorkspaceView : UserControl
 
     private HelixViewport3D? _animEditorViewport;
     private AnimationEditorViewModel? _animEditorVm;
-    private readonly List<(MeshGeometry3D Mesh, int VertexCount)> _animEditorSubmeshes = [];
+    private ModelVisual3D? _animMeshVisual;
+    private ModelVisual3D? _animOutlineVisual;
+    private ModelVisual3D? _animSkeletonVisual;
+    private ModelVisual3D? _animGizmoVisual;
+    private readonly List<(MeshGeometry3D Mesh, int VertexCount, string ParentBone, Point3D[] RestPositions)> _animEditorSubmeshes = [];
     private List<float[]> _animEditorFrames = [];
+    private List<List<(string Name, string Parent, Point3D WorldPos)>> _animEditorJointFrames = [];
+    private List<int> _animEditorSampledIndices = [];
+    private readonly List<(string Name, string Parent, Point3D WorldPos)> _animEditorRestJointPositions = [];
+    private double _animEditorFps = 30.0;
     private System.Windows.Threading.DispatcherTimer? _animEditorTimer;
+    private CancellationTokenSource? _animPreviewCts;
     private bool _suppressAnimSliderUpdate;
+
+    // 3D Gizmo interaction state
+    private char _activeGizmoAxis = '\0'; // 'X', 'Y', 'Z', or '\0'
+    private bool _isDraggingGizmo;
+    private Point _gizmoLastMousePos;
+    private double _animEditorModelRadius = 1.5;
+    private readonly List<(char Axis, MeshGeometry3D Mesh)> _animGizmoAxes = [];
+    private readonly List<(char Axis, List<Point3D> Points)> _animGizmoSamplePoints = [];
 
     private async void OnAnimEditorOpenSceneClick(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement fe || fe.DataContext is not AnimationEditorViewModel animVm) return;
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Open Compiled NMS .SCENE.MBIN",
-            Filter = "NMS Scene (*.SCENE.MBIN)|*.SCENE.MBIN|All MBIN Files (*.MBIN)|*.MBIN"
+            Title = "Open Compiled .SCENE.MBIN or 3D Model (.GLB/.FBX/.OBJ/.STL)",
+            Filter = "All Supported Models (*.SCENE.MBIN;*.glb;*.gltf;*.fbx;*.obj;*.stl)|*.SCENE.MBIN;*.glb;*.gltf;*.fbx;*.obj;*.stl|NMS Scene (*.SCENE.MBIN)|*.SCENE.MBIN|3D Models (*.glb;*.gltf;*.fbx;*.obj;*.stl)|*.glb;*.gltf;*.fbx;*.obj;*.stl|All Files (*.*)|*.*"
         };
         if (dlg.ShowDialog() == true)
             await animVm.LoadSceneAsync(dlg.FileName);
@@ -1266,13 +1356,42 @@ public partial class WorkspaceView : UserControl
         if (sender is not HelixViewport3D vp || vp.DataContext is not AnimationEditorViewModel animVm) return;
         _animEditorViewport = vp;
         _animEditorVm = animVm;
+        if (_animMeshVisual is null || !vp.Children.Contains(_animMeshVisual))
+        {
+            _animMeshVisual = new ModelVisual3D();
+            _animOutlineVisual = new ModelVisual3D();
+            _animSkeletonVisual = new ModelVisual3D();
+            _animGizmoVisual = new ModelVisual3D();
+            vp.Children.Add(_animMeshVisual);
+            vp.Children.Add(_animOutlineVisual);
+            vp.Children.Add(_animSkeletonVisual);
+            vp.Children.Add(_animGizmoVisual);
+        }
         animVm.ScenePreviewRequested += (_, scPath) => Dispatcher.Invoke(() => _ = RenderAnimEditorSceneAsync(vp, animVm, scPath, animVm.SelectedClip?.Name));
         animVm.ClipPreviewRequested += (_, clipName) =>
         {
             if (animVm.HasSceneLoaded)
                 Dispatcher.Invoke(() => _ = RenderAnimEditorSceneAsync(vp, animVm, animVm.ScenePath, clipName));
         };
-        animVm.SkeletonOverlayChanged += (_, _) => Dispatcher.Invoke(() => RenderAnimEditorSkeletonOverlay(vp, animVm));
+        animVm.DraftPreviewRequested += (_, draftPath) =>
+        {
+            if (animVm.HasSceneLoaded)
+                Dispatcher.Invoke(() => _ = RenderAnimEditorSceneAsync(vp, animVm, animVm.ScenePath, null, draftPath));
+        };
+        animVm.SkeletonOverlayChanged += (_, _) => Dispatcher.Invoke(() =>
+        {
+            RenderAnimEditorSkeletonOverlay(vp, animVm);
+            RenderAnimEditorGizmo(vp, animVm);
+        });
+        animVm.GizmoModeChanged += (_, _) => Dispatcher.Invoke(() => RenderAnimEditorGizmo(vp, animVm));
+        animVm.InteractivePoseChanged += (_, _) => Dispatcher.Invoke(() => ApplyInteractiveBonePose(vp, animVm));
+        animVm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AnimationEditorViewModel.PlaybackSpeed) && _animEditorTimer is not null)
+            {
+                _animEditorTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000.0 / (_animEditorFps * Math.Max(0.1, animVm.PlaybackSpeed))));
+            }
+        };
         if (animVm.HasSceneLoaded)
             _ = RenderAnimEditorSceneAsync(vp, animVm, animVm.ScenePath, animVm.SelectedClip?.Name);
     }
@@ -1281,9 +1400,8 @@ public partial class WorkspaceView : UserControl
 
     private void RenderAnimEditorSkeletonOverlay(HelixViewport3D vp, AnimationEditorViewModel animVm)
     {
-        var visuals = vp.Children.OfType<ModelVisual3D>().ToList();
-        if (visuals.Count < 2) return;
-        var skelVisual = visuals.Last();
+        if (_animSkeletonVisual is null) return;
+        var skelVisual = _animSkeletonVisual;
         if (!animVm.ShowSkeletonOverlay || _animEditorJointPositions.Count == 0)
         {
             skelVisual.Content = null;
@@ -1315,105 +1433,217 @@ public partial class WorkspaceView : UserControl
         skelVisual.Content = skelGroup;
     }
 
-    private async Task RenderAnimEditorSceneAsync(HelixViewport3D vp, AnimationEditorViewModel animVm, string scenePath, string? clipName)
+    private async Task RenderAnimEditorSceneAsync(HelixViewport3D vp, AnimationEditorViewModel animVm, string scenePath, string? clipName, string? draftSpecsPath = null)
     {
-        var hostVisual = vp.Children.OfType<ModelVisual3D>().FirstOrDefault();
+        var hostVisual = _animMeshVisual;
         if (hostVisual is null || string.IsNullOrWhiteSpace(scenePath) || !System.IO.File.Exists(scenePath)) return;
         var cli = (Application.Current as App)?.Services.GetService(typeof(OrionCliService)) as OrionCliService;
         if (cli is null || !cli.IsSdkAvailable) return;
 
-        var outDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OrionStudioAnimEditorPreview",
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"{scenePath}|{clipName}|{System.IO.File.GetLastWriteTimeUtc(scenePath).Ticks}")))[..12]);
-        System.IO.Directory.CreateDirectory(outDir);
+        _animPreviewCts?.Cancel();
+        _animPreviewCts = new CancellationTokenSource();
+        var ct = _animPreviewCts.Token;
 
-        var args = new List<string> { "preview-nms-local", scenePath, "--out-dir", outDir };
-        if (!string.IsNullOrWhiteSpace(clipName))
+        animVm.IsViewportLoading = true;
+        animVm.LoadingMessage = string.IsNullOrWhiteSpace(clipName)
+            ? $"2/2 Decoding {System.IO.Path.GetFileName(scenePath)}..."
+            : $"2/2 Decoding {System.IO.Path.GetFileName(scenePath)} & baking '{clipName}'...";
+        try
         {
-            args.Add("--anim");
-            args.Add(clipName);
-        }
+            var draftStamp = !string.IsNullOrWhiteSpace(draftSpecsPath) ? DateTime.UtcNow.Ticks.ToString() : "";
+            var outDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OrionStudioAnimEditorPreview",
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes($"{scenePath}|{clipName}|{draftStamp}|{System.IO.File.GetLastWriteTimeUtc(scenePath).Ticks}")))[..12]);
+            System.IO.Directory.CreateDirectory(outDir);
 
-        var res = await cli.RunOrionAsync(args.ToArray(), null);
-        if (res.ExitCode != 0) return;
-
-        var meshJsonPath = System.IO.Path.Combine(outDir, "mesh.json");
-        if (!System.IO.File.Exists(meshJsonPath)) return;
-
-        using var doc = System.Text.Json.JsonDocument.Parse(await System.IO.File.ReadAllTextAsync(meshJsonPath));
-        var root = doc.RootElement;
-
-        _animEditorSubmeshes.Clear();
-        _animEditorFrames.Clear();
-        var group = new Model3DGroup();
-
-        if (root.TryGetProperty("submeshes", out var smArr) && smArr.ValueKind == System.Text.Json.JsonValueKind.Array)
-        {
-            foreach (var sm in smArr.EnumerateArray())
+            var args = new List<string> { "preview-nms-local", scenePath, "--out-dir", outDir, "--max-frames", "48" };
+            if (!string.IsNullOrWhiteSpace(clipName))
             {
-                if (!sm.TryGetProperty("positions", out var posEl) || !sm.TryGetProperty("indices", out var idxEl)) continue;
-                var posList = posEl.EnumerateArray().Select(x => x.GetDouble()).ToArray();
-                var idxList = idxEl.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-                var uvsList = sm.TryGetProperty("uvs", out var uvEl) ? uvEl.EnumerateArray().Select(x => x.GetDouble()).ToArray() : [];
+                args.Add("--anim");
+                args.Add(clipName);
+            }
+            if (!string.IsNullOrWhiteSpace(draftSpecsPath) && System.IO.File.Exists(draftSpecsPath))
+            {
+                args.Add("--draft-specs");
+                args.Add(draftSpecsPath);
+            }
 
-                var mesh = new MeshGeometry3D();
-                for (int i = 0; i + 2 < posList.Length; i += 3)
-                    mesh.Positions.Add(new Point3D(posList[i], posList[i + 1], posList[i + 2]));
-                foreach (var ix in idxList)
-                    mesh.TriangleIndices.Add(ix);
-                for (int i = 0; i + 1 < uvsList.Length; i += 2)
-                    mesh.TextureCoordinates.Add(new Point(uvsList[i], uvsList[i + 1]));
+            var res = await cli.RunOrionAsync(args.ToArray(), null, ct);
+            if (ct.IsCancellationRequested) return;
+            if (res.ExitCode != 0)
+            {
+                animVm.StatusSummary = $"✗ Preview failed: {res.StdErr.Trim()}";
+                return;
+            }
 
-                Material mat = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(185, 200, 220)));
-                if (sm.TryGetProperty("diffuse_png", out var pngEl) && pngEl.GetString() is string pngPath && System.IO.File.Exists(pngPath))
+            animVm.LoadingMessage = "3/3 Building 3D mesh & textures...";
+            var meshJsonPath = System.IO.Path.Combine(outDir, "mesh.json");
+            if (!System.IO.File.Exists(meshJsonPath)) return;
+
+            using var doc = System.Text.Json.JsonDocument.Parse(await System.IO.File.ReadAllTextAsync(meshJsonPath, ct));
+            var root = doc.RootElement;
+
+            _animEditorSubmeshes.Clear();
+            _animEditorFrames.Clear();
+            _animEditorJointFrames.Clear();
+            _animEditorSampledIndices.Clear();
+            var group = new Model3DGroup();
+
+            if (root.TryGetProperty("skinning_mode", out var skEl) && skEl.GetString() is string skMode && !string.IsNullOrWhiteSpace(skMode))
+                animVm.SkinningModeBadge = skMode;
+
+            _animEditorFps = root.TryGetProperty("fps", out var fpsEl) ? Math.Max(1.0, fpsEl.GetDouble()) : 30.0;
+            int totalFrameCount = root.TryGetProperty("frame_count", out var fcEl) ? fcEl.GetInt32() : 0;
+
+            if (root.TryGetProperty("submeshes", out var smArr) && smArr.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var sm in smArr.EnumerateArray())
                 {
-                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
-                    bmp.BeginInit();
-                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                    bmp.UriSource = new Uri(pngPath);
-                    bmp.EndInit();
-                    bmp.Freeze();
-                    mat = new DiffuseMaterial(new ImageBrush(bmp) { ViewportUnits = BrushMappingMode.Absolute });
-                }
+                    if (!sm.TryGetProperty("positions", out var posEl) || !sm.TryGetProperty("indices", out var idxEl)) continue;
+                    var posList = posEl.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                    var idxList = idxEl.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                    var uvsList = sm.TryGetProperty("uvs", out var uvEl) ? uvEl.EnumerateArray().Select(x => x.GetDouble()).ToArray() : [];
 
-                group.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
-                _animEditorSubmeshes.Add((mesh, posList.Length / 3));
+                    var mesh = new MeshGeometry3D();
+                    for (int i = 0; i + 2 < posList.Length; i += 3)
+                        mesh.Positions.Add(new Point3D(posList[i], posList[i + 1], posList[i + 2]));
+                    foreach (var ix in idxList)
+                        mesh.TriangleIndices.Add(ix);
+                    for (int i = 0; i + 1 < uvsList.Length; i += 2)
+                        mesh.TextureCoordinates.Add(new Point(uvsList[i], uvsList[i + 1]));
+
+                    Material mat = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(185, 200, 220)));
+                    if (sm.TryGetProperty("base_rgba", out var rgbaEl) && rgbaEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        var c = rgbaEl.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                        if (c.Length >= 3)
+                        {
+                            byte r = (byte)Math.Clamp(c[0] * 255.0, 20, 255);
+                            byte g = (byte)Math.Clamp(c[1] * 255.0, 20, 255);
+                            byte b = (byte)Math.Clamp(c[2] * 255.0, 20, 255);
+                            mat = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(r, g, b)));
+                        }
+                    }
+                    if (sm.TryGetProperty("diffuse_png", out var pngEl) && pngEl.GetString() is string pngPath && System.IO.File.Exists(pngPath))
+                    {
+                        var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                        bmp.BeginInit();
+                        bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bmp.UriSource = new Uri(pngPath);
+                        bmp.EndInit();
+                        bmp.Freeze();
+
+                        var brush = new ImageBrush(bmp)
+                        {
+                            Viewport = new Rect(0, 0, 1, 1),
+                            ViewportUnits = BrushMappingMode.Absolute,
+                            Viewbox = new Rect(0, 0, 1, 1),
+                            ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
+                            TileMode = TileMode.Tile
+                        };
+                        var mg = new MaterialGroup();
+                        mg.Children.Add(new DiffuseMaterial(brush));
+                        mg.Children.Add(new SpecularMaterial(Brushes.White, 24));
+                        mat = mg;
+                    }
+
+                    var pbone = sm.TryGetProperty("parent_bone", out var pbEl) ? pbEl.GetString() ?? "" : "";
+                    var restPts = new Point3D[mesh.Positions.Count];
+                    mesh.Positions.CopyTo(restPts, 0);
+                    group.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
+                    _animEditorSubmeshes.Add((mesh, posList.Length / 3, pbone, restPts));
+                }
+            }
+
+            if (root.TryGetProperty("frames", out var framesEl) && framesEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var f in framesEl.EnumerateArray())
+                    _animEditorFrames.Add(f.EnumerateArray().Select(x => (float)x.GetDouble()).ToArray());
+            }
+
+            if (root.TryGetProperty("sampled_frame_indices", out var sfiEl) && sfiEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var idx in sfiEl.EnumerateArray())
+                    _animEditorSampledIndices.Add(idx.GetInt32());
+            }
+
+            if (root.TryGetProperty("joint_frames", out var jfEl) && jfEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var frameArr in jfEl.EnumerateArray())
+                {
+                    var jlist = new List<(string Name, string Parent, Point3D WorldPos)>();
+                    foreach (var j in frameArr.EnumerateArray())
+                    {
+                        var jname = j.TryGetProperty("name", out var jn) ? jn.GetString() ?? "" : "";
+                        var jparent = j.TryGetProperty("parent", out var jp) ? jp.GetString() ?? "" : "";
+                        if (j.TryGetProperty("pos", out var posArr) && posArr.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            var coords = posArr.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                            if (coords.Length >= 3)
+                                jlist.Add((jname, jparent, new Point3D(coords[0], coords[1], coords[2])));
+                        }
+                    }
+                    _animEditorJointFrames.Add(jlist);
+                }
+            }
+
+            _animEditorJointPositions.Clear();
+            if (root.TryGetProperty("joints", out var jointsEl) && jointsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var j in jointsEl.EnumerateArray())
+                {
+                    var jname = j.TryGetProperty("name", out var jn) ? jn.GetString() ?? "" : "";
+                    var jparent = j.TryGetProperty("parent", out var jp) ? jp.GetString() ?? "" : "";
+                    if (j.TryGetProperty("pos", out var posArr) && posArr.ValueKind == System.Text.Json.JsonValueKind.Array)
+                    {
+                        var coords = posArr.EnumerateArray().Select(x => x.GetDouble()).ToArray();
+                        if (coords.Length >= 3)
+                            _animEditorJointPositions.Add((jname, jparent, new Point3D(coords[0], coords[1], coords[2])));
+                    }
+                }
+            }
+
+            _animEditorRestJointPositions.Clear();
+            _animEditorRestJointPositions.AddRange(_animEditorJointPositions);
+
+            var bounds = group.Bounds;
+            double diag = bounds.IsEmpty ? 2.0 : Math.Sqrt(bounds.SizeX * bounds.SizeX + bounds.SizeY * bounds.SizeY + bounds.SizeZ * bounds.SizeZ);
+            _animEditorModelRadius = Math.Clamp(diag * 0.5, 0.5, 10.0);
+
+            hostVisual.Content = group;
+            RenderAnimEditorSkeletonOverlay(vp, animVm);
+            RenderAnimEditorGizmo(vp, animVm);
+            vp.ZoomExtents(160);
+
+            if (_animEditorFrames.Count > 1)
+            {
+                _suppressAnimSliderUpdate = true;
+                animVm.TimelineMaxFrames = totalFrameCount > 1 ? totalFrameCount - 1 : (_animEditorFrames.Count - 1);
+                animVm.CurrentFrame = 0;
+                _suppressAnimSliderUpdate = false;
+                StartAnimEditorTimer(animVm);
+            }
+            else
+            {
+                _animEditorTimer?.Stop();
+                animVm.IsPlaying = false;
             }
         }
-
-        if (root.TryGetProperty("frames", out var framesEl) && framesEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+        catch (OperationCanceledException)
         {
-            foreach (var f in framesEl.EnumerateArray())
-                _animEditorFrames.Add(f.EnumerateArray().Select(x => (float)x.GetDouble()).ToArray());
+            // Superseded by newer clip/model selection
         }
-
-        _animEditorJointPositions.Clear();
-        if (root.TryGetProperty("joints", out var jointsEl) && jointsEl.ValueKind == System.Text.Json.JsonValueKind.Array)
+        catch (Exception ex)
         {
-            foreach (var j in jointsEl.EnumerateArray())
+            animVm.StatusSummary = $"✗ 3D Viewport error: {ex.Message}";
+        }
+        finally
+        {
+            animVm.IsViewportLoading = false;
+            if (!string.IsNullOrWhiteSpace(draftSpecsPath) && System.IO.File.Exists(draftSpecsPath))
             {
-                var jname = j.TryGetProperty("name", out var jn) ? jn.GetString() ?? "" : "";
-                var jparent = j.TryGetProperty("parent", out var jp) ? jp.GetString() ?? "" : "";
-                if (j.TryGetProperty("pos", out var posArr) && posArr.ValueKind == System.Text.Json.JsonValueKind.Array)
-                {
-                    var coords = posArr.EnumerateArray().Select(x => x.GetDouble()).ToArray();
-                    if (coords.Length >= 3)
-                        _animEditorJointPositions.Add((jname, jparent, new Point3D(coords[0], coords[1], coords[2])));
-                }
+                try { System.IO.File.Delete(draftSpecsPath); } catch { /* ignore */ }
             }
-        }
-
-        hostVisual.Content = group;
-        RenderAnimEditorSkeletonOverlay(vp, animVm);
-        vp.ZoomExtents(160);
-
-        if (_animEditorFrames.Count > 1)
-        {
-            _suppressAnimSliderUpdate = true;
-            animVm.TimelineMaxFrames = _animEditorFrames.Count - 1;
-            animVm.CurrentFrame = 0;
-            _suppressAnimSliderUpdate = false;
-            StartAnimEditorTimer(animVm);
         }
     }
 
@@ -1422,12 +1652,22 @@ public partial class WorkspaceView : UserControl
         _animEditorTimer?.Stop();
         _animEditorTimer = new System.Windows.Threading.DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(45)
+            Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000.0 / (_animEditorFps * Math.Max(0.1, animVm.PlaybackSpeed))))
         };
         _animEditorTimer.Tick += (_, _) =>
         {
             if (!animVm.IsPlaying || _animEditorFrames.Count == 0) return;
-            var next = (animVm.CurrentFrame + 1) % _animEditorFrames.Count;
+            int maxF = Math.Max(1, animVm.TimelineMaxFrames);
+            int next = animVm.CurrentFrame + 1;
+            if (next > maxF)
+            {
+                if (!animVm.LoopPlayback)
+                {
+                    animVm.IsPlaying = false;
+                    return;
+                }
+                next = 0;
+            }
             _suppressAnimSliderUpdate = true;
             animVm.CurrentFrame = next;
             _suppressAnimSliderUpdate = false;
@@ -1437,12 +1677,37 @@ public partial class WorkspaceView : UserControl
         _animEditorTimer.Start();
     }
 
-    private void ApplyAnimEditorFrame(int frameIndex)
+    private int ResolveSampledFrameIndex(int realFrame)
     {
-        if (frameIndex < 0 || frameIndex >= _animEditorFrames.Count || _animEditorSubmeshes.Count == 0) return;
-        var pos = _animEditorFrames[frameIndex];
+        if (_animEditorFrames.Count == 0) return -1;
+        if (_animEditorSampledIndices.Count != _animEditorFrames.Count)
+            return Math.Clamp(realFrame, 0, _animEditorFrames.Count - 1);
+        int bestIdx = 0;
+        int bestDist = int.MaxValue;
+        for (int i = 0; i < _animEditorSampledIndices.Count; i++)
+        {
+            int d = Math.Abs(_animEditorSampledIndices[i] - realFrame);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
+    }
+
+    private void ApplyAnimEditorFrame(int realFrameIndex)
+    {
+        if (_animEditorVm is not null && _animEditorVm.HasUnbakedEdits && _animEditorViewport is not null)
+        {
+            ApplyInterpolatedTracksAtFrame(_animEditorViewport, _animEditorVm, realFrameIndex);
+            return;
+        }
+        int sampleIdx = ResolveSampledFrameIndex(realFrameIndex);
+        if (sampleIdx < 0 || sampleIdx >= _animEditorFrames.Count || _animEditorSubmeshes.Count == 0) return;
+        var pos = _animEditorFrames[sampleIdx];
         int offset = 0;
-        foreach (var (smMesh, vcount) in _animEditorSubmeshes)
+        foreach (var (smMesh, vcount, _, _) in _animEditorSubmeshes)
         {
             int needed = vcount * 3;
             if (offset + needed > pos.Length) break;
@@ -1452,6 +1717,294 @@ public partial class WorkspaceView : UserControl
             smMesh.Positions = col;
             offset += needed;
         }
+        if (sampleIdx < _animEditorJointFrames.Count && _animEditorViewport is not null && _animEditorVm is not null)
+        {
+            _animEditorJointPositions.Clear();
+            _animEditorJointPositions.AddRange(_animEditorJointFrames[sampleIdx]);
+            RenderAnimEditorSkeletonOverlay(_animEditorViewport, _animEditorVm);
+            RenderAnimEditorGizmo(_animEditorViewport, _animEditorVm);
+        }
+    }
+
+    private void ApplyInterpolatedTracksAtFrame(HelixViewport3D vp, AnimationEditorViewModel animVm, int frame)
+    {
+        if (_animEditorSubmeshes.Count == 0) return;
+
+        // Compute per-joint transform (and compose parent -> child FK when AffectChildBones is enabled)
+        var jointWorldTransforms = new Dictionary<string, Transform3D>(StringComparer.OrdinalIgnoreCase);
+        foreach (var j in animVm.Joints)
+        {
+            Transform3D localTf = Transform3D.Identity;
+            if (animVm.TryEvaluateBoneTransformAtFrame(j.Name, frame, out var rx, out var ry, out var rz, out var px, out var py, out var pz, out var sx, out var sy, out var sz))
+            {
+                var restJoint = _animEditorRestJointPositions.FirstOrDefault(rj => string.Equals(rj.Name, j.Name, StringComparison.OrdinalIgnoreCase));
+                var pivot = !string.IsNullOrEmpty(restJoint.Name) ? restJoint.WorldPos : new Point3D(j.PosX, j.PosY, j.PosZ);
+                var deltaTrans = new Vector3D(px - j.PosX, py - j.PosY, pz - j.PosZ);
+
+                var tg = new Transform3DGroup();
+                tg.Children.Add(new ScaleTransform3D(sx, sy, sz, pivot.X, pivot.Y, pivot.Z));
+                tg.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), rx), pivot));
+                tg.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), ry), pivot));
+                tg.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), rz), pivot));
+                tg.Children.Add(new TranslateTransform3D(deltaTrans));
+                localTf = tg;
+            }
+
+            if (animVm.AffectChildBones &&
+                !string.IsNullOrEmpty(j.Parent) &&
+                jointWorldTransforms.TryGetValue(j.Parent, out var parentTf) &&
+                !ReferenceEquals(parentTf, Transform3D.Identity))
+            {
+                var composed = new Transform3DGroup();
+                composed.Children.Add(localTf);
+                composed.Children.Add(parentTf);
+                jointWorldTransforms[j.Name] = composed;
+            }
+            else
+            {
+                jointWorldTransforms[j.Name] = localTf;
+            }
+        }
+
+        for (int i = 0; i < _animEditorJointPositions.Count; i++)
+        {
+            var cur = _animEditorJointPositions[i];
+            var rest = _animEditorRestJointPositions.FirstOrDefault(rj => string.Equals(rj.Name, cur.Name, StringComparison.OrdinalIgnoreCase));
+            var basePos = !string.IsNullOrEmpty(rest.Name) ? rest.WorldPos : cur.WorldPos;
+            if (jointWorldTransforms.TryGetValue(cur.Name, out var jtf) && !ReferenceEquals(jtf, Transform3D.Identity))
+                _animEditorJointPositions[i] = (cur.Name, cur.Parent, jtf.Transform(basePos));
+            else
+                _animEditorJointPositions[i] = (cur.Name, cur.Parent, basePos);
+        }
+
+        var rootFallbackBone = animVm.Tracks.FirstOrDefault(t => t.BoneName.Contains("ROOT", StringComparison.OrdinalIgnoreCase) && t.AnimMode == "keyframes")?.BoneName;
+
+        foreach (var (smMesh, _, pbone, restPts) in _animEditorSubmeshes)
+        {
+            string targetBone = !string.IsNullOrEmpty(pbone) ? pbone : (animVm.SelectedBone?.Name ?? "");
+            Transform3D? tf = null;
+            if (!string.IsNullOrEmpty(targetBone) && jointWorldTransforms.TryGetValue(targetBone, out var foundTf))
+                tf = foundTf;
+            else if (!string.IsNullOrEmpty(rootFallbackBone) && jointWorldTransforms.TryGetValue(rootFallbackBone, out var rootTf))
+                tf = rootTf;
+
+            if (tf is null || ReferenceEquals(tf, Transform3D.Identity))
+            {
+                smMesh.Positions = new Point3DCollection(restPts);
+                continue;
+            }
+
+            var col = new Point3DCollection(restPts.Length);
+            for (int i = 0; i < restPts.Length; i++)
+                col.Add(tf.Transform(restPts[i]));
+            smMesh.Positions = col;
+        }
+        RenderAnimEditorSkeletonOverlay(vp, animVm);
+        RenderAnimEditorGizmo(vp, animVm);
+    }
+
+    private void RenderAnimEditorOutline(AnimationEditorViewModel animVm)
+    {
+        if (_animOutlineVisual is null) return;
+        if (animVm.SelectedBone is null || _animEditorSubmeshes.Count == 0)
+        {
+            _animOutlineVisual.Content = null;
+            return;
+        }
+
+        string boneName = animVm.SelectedBone.Name;
+        var affectedBones = animVm.GetAffectedBoneNames(boneName);
+        bool isRoot = animVm.AffectChildBones && boneName.Contains("ROOT", StringComparison.OrdinalIgnoreCase);
+        double thickness = Math.Clamp(_animEditorModelRadius * 0.015, 0.008, 0.045);
+
+        var outlineBrush = new SolidColorBrush(Color.FromRgb(255, 200, 40));
+        var outlineMat = new MaterialGroup();
+        outlineMat.Children.Add(new DiffuseMaterial(outlineBrush));
+        outlineMat.Children.Add(new EmissiveMaterial(outlineBrush));
+
+        var group = new Model3DGroup();
+        foreach (var (smMesh, _, pbone, _) in _animEditorSubmeshes)
+        {
+            bool match = isRoot || affectedBones.Contains(pbone) || (animVm.AffectChildBones && string.IsNullOrEmpty(pbone));
+            if (!match) continue;
+
+            var positions = smMesh.Positions;
+            var indices = smMesh.TriangleIndices;
+            int count = positions.Count;
+            if (count == 0 || indices.Count < 3) continue;
+
+            var norms = new Vector3D[count];
+            for (int i = 0; i + 2 < indices.Count; i += 3)
+            {
+                int i0 = indices[i], i1 = indices[i + 1], i2 = indices[i + 2];
+                if ((uint)i0 >= (uint)count || (uint)i1 >= (uint)count || (uint)i2 >= (uint)count) continue;
+                var fn = Vector3D.CrossProduct(positions[i1] - positions[i0], positions[i2] - positions[i0]);
+                norms[i0] += fn;
+                norms[i1] += fn;
+                norms[i2] += fn;
+            }
+
+            var inflated = new Point3DCollection(count);
+            for (int i = 0; i < count; i++)
+            {
+                var n = norms[i];
+                if (n.LengthSquared > 1e-12)
+                    n.Normalize();
+                else
+                    n = new Vector3D(0, 1, 0);
+                inflated.Add(positions[i] + n * thickness);
+            }
+
+            var outlineMesh = new MeshGeometry3D
+            {
+                Positions = inflated,
+                TriangleIndices = indices
+            };
+            group.Children.Add(new GeometryModel3D(outlineMesh, null) { BackMaterial = outlineMat });
+        }
+
+        _animOutlineVisual.Content = group.Children.Count > 0 ? group : null;
+    }
+
+    private void RenderAnimEditorGizmo(HelixViewport3D vp, AnimationEditorViewModel animVm)
+    {
+        RenderAnimEditorOutline(animVm);
+        if (_animGizmoVisual is null) return;
+        var gizmoVisual = _animGizmoVisual;
+        _animGizmoAxes.Clear();
+        _animGizmoSamplePoints.Clear();
+
+        if (animVm.SelectedBone is null || animVm.ActiveTool == "Select")
+        {
+            gizmoVisual.Content = null;
+            return;
+        }
+
+        var center = new Point3D(animVm.DetailLocX, animVm.DetailLocY, animVm.DetailLocZ);
+        var found = _animEditorJointPositions.FirstOrDefault(j => string.Equals(j.Name, animVm.SelectedBone.Name, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrEmpty(found.Name))
+            center = found.WorldPos;
+
+        var group = new Model3DGroup();
+        double gizmoScale = Math.Clamp(_animEditorModelRadius * 0.65, 0.55, 3.2);
+        double rad = gizmoScale * 0.032;
+
+        Material MakeAxisMat(char axis)
+        {
+            bool hot = _activeGizmoAxis == axis;
+            var col = axis switch
+            {
+                'X' => hot ? Color.FromRgb(255, 160, 160) : Color.FromRgb(248, 68, 68),
+                'Y' => hot ? Color.FromRgb(160, 255, 185) : Color.FromRgb(34, 211, 94),
+                _ => hot ? Color.FromRgb(165, 210, 255) : Color.FromRgb(59, 150, 255),
+            };
+            var mg = new MaterialGroup();
+            mg.Children.Add(new DiffuseMaterial(new SolidColorBrush(col)));
+            mg.Children.Add(new EmissiveMaterial(new SolidColorBrush(col)));
+            return mg;
+        }
+
+        if (animVm.ActiveTool == "Move")
+        {
+            void AddArrow(char axis, Vector3D dir)
+            {
+                var mb = new MeshBuilder(false, false);
+                var tip = center + dir * gizmoScale;
+                mb.AddArrow(center, tip, rad * 2.4, 3.2, 12);
+                mb.AddSphere(tip, rad * 2.4, 10, 10);
+                var m = mb.ToMesh();
+                _animGizmoAxes.Add((axis, m));
+                var pts = new List<Point3D>();
+                for (int i = 1; i <= 10; i++)
+                    pts.Add(center + dir * (gizmoScale * i / 10.0));
+                _animGizmoSamplePoints.Add((axis, pts));
+                group.Children.Add(new GeometryModel3D(m, MakeAxisMat(axis)));
+            }
+            AddArrow('X', new Vector3D(1, 0, 0));
+            AddArrow('Y', new Vector3D(0, 1, 0));
+            AddArrow('Z', new Vector3D(0, 0, 1));
+        }
+        else if (animVm.ActiveTool == "Rotate")
+        {
+            void AddRing(char axis, Vector3D u, Vector3D v)
+            {
+                var mb = new MeshBuilder(false, false);
+                int segs = 36;
+                double r = gizmoScale * 0.92;
+                var pts = new List<Point3D>(segs + 1);
+                for (int i = 0; i <= segs; i++)
+                {
+                    double a = 2.0 * Math.PI * i / segs;
+                    pts.Add(center + u * (r * Math.Cos(a)) + v * (r * Math.Sin(a)));
+                }
+                mb.AddTube(pts, rad * 1.4, 10, false);
+                // Add visible grabber handle spheres at 0° and 90° on the ring
+                mb.AddSphere(pts[0], rad * 2.2, 10, 10);
+                mb.AddSphere(pts[segs / 4], rad * 2.2, 10, 10);
+                var m = mb.ToMesh();
+                _animGizmoAxes.Add((axis, m));
+                _animGizmoSamplePoints.Add((axis, pts));
+                group.Children.Add(new GeometryModel3D(m, MakeAxisMat(axis)));
+            }
+            AddRing('X', new Vector3D(0, 1, 0), new Vector3D(0, 0, 1));
+            AddRing('Y', new Vector3D(1, 0, 0), new Vector3D(0, 0, 1));
+            AddRing('Z', new Vector3D(1, 0, 0), new Vector3D(0, 1, 0));
+        }
+
+        gizmoVisual.Content = group;
+    }
+
+    private void ApplyInteractiveBonePose(HelixViewport3D vp, AnimationEditorViewModel animVm)
+    {
+        if (animVm.SelectedBone is null || _animEditorSubmeshes.Count == 0) return;
+        animVm.IsPlaying = false;
+
+        var boneName = animVm.SelectedBone.Name;
+        var restJoint = _animEditorRestJointPositions.FirstOrDefault(j => string.Equals(j.Name, boneName, StringComparison.OrdinalIgnoreCase));
+        var pivot = !string.IsNullOrEmpty(restJoint.Name)
+            ? restJoint.WorldPos
+            : new Point3D(animVm.SelectedBone.PosX, animVm.SelectedBone.PosY, animVm.SelectedBone.PosZ);
+
+        var deltaTrans = new Vector3D(
+            animVm.DetailLocX - animVm.SelectedBone.PosX,
+            animVm.DetailLocY - animVm.SelectedBone.PosY,
+            animVm.DetailLocZ - animVm.SelectedBone.PosZ);
+
+        var rotGroup = new Transform3DGroup();
+        rotGroup.Children.Add(new ScaleTransform3D(animVm.DetailScaleX, animVm.DetailScaleY, animVm.DetailScaleZ, pivot.X, pivot.Y, pivot.Z));
+        rotGroup.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), animVm.KeyframeRotX), pivot));
+        rotGroup.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), animVm.KeyframeRotY), pivot));
+        rotGroup.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), animVm.KeyframeRotZ), pivot));
+        rotGroup.Children.Add(new TranslateTransform3D(deltaTrans));
+
+        var affectedBones = animVm.GetAffectedBoneNames(boneName);
+        bool isRoot = animVm.AffectChildBones && boneName.Contains("ROOT", StringComparison.OrdinalIgnoreCase);
+        foreach (var (smMesh, _, pbone, restPts) in _animEditorSubmeshes)
+        {
+            bool match = isRoot || affectedBones.Contains(pbone) || (animVm.AffectChildBones && string.IsNullOrEmpty(pbone));
+            if (!match)
+            {
+                smMesh.Positions = new Point3DCollection(restPts);
+                continue;
+            }
+            var col = new Point3DCollection(restPts.Length);
+            for (int i = 0; i < restPts.Length; i++)
+                col.Add(rotGroup.Transform(restPts[i]));
+            smMesh.Positions = col;
+        }
+
+        // Update selected bone (and child bone) marker positions
+        for (int i = 0; i < _animEditorJointPositions.Count; i++)
+        {
+            var cur = _animEditorJointPositions[i];
+            var rj = _animEditorRestJointPositions.FirstOrDefault(j => string.Equals(j.Name, cur.Name, StringComparison.OrdinalIgnoreCase));
+            var basePos = !string.IsNullOrEmpty(rj.Name) ? rj.WorldPos : cur.WorldPos;
+            _animEditorJointPositions[i] = affectedBones.Contains(cur.Name)
+                ? (cur.Name, cur.Parent, rotGroup.Transform(basePos))
+                : (cur.Name, cur.Parent, basePos);
+        }
+        RenderAnimEditorSkeletonOverlay(vp, animVm);
+        RenderAnimEditorGizmo(vp, animVm);
     }
 
     private void OnAnimEditorPlayPauseClick(object sender, RoutedEventArgs e)
@@ -1476,6 +2029,313 @@ public partial class WorkspaceView : UserControl
     {
         if (_suppressAnimSliderUpdate) return;
         ApplyAnimEditorFrame((int)Math.Round(e.NewValue));
+    }
+
+    private bool _isScrubbingRuler;
+
+    private void ScrubDopeSheetAtPoint(FrameworkElement ruler, Point pt)
+    {
+        if (_animEditorVm is null || ruler.ActualWidth <= 1) return;
+        _animEditorVm.IsPlaying = false;
+        double frac = Math.Clamp(pt.X / ruler.ActualWidth, 0.0, 1.0);
+        int frame = (int)Math.Round(frac * Math.Max(1, _animEditorVm.TimelineMaxFrames));
+        _animEditorVm.CurrentFrame = frame;
+        ApplyAnimEditorFrame(frame);
+    }
+
+    private void OnDopeSheetRulerMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || e.ChangedButton != System.Windows.Input.MouseButton.Left) return;
+        _isScrubbingRuler = true;
+        fe.CaptureMouse();
+        ScrubDopeSheetAtPoint(fe, e.GetPosition(fe));
+    }
+
+    private void OnDopeSheetRulerMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isScrubbingRuler || sender is not FrameworkElement fe) return;
+        ScrubDopeSheetAtPoint(fe, e.GetPosition(fe));
+    }
+
+    private void OnDopeSheetRulerMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_isScrubbingRuler || sender is not FrameworkElement fe) return;
+        _isScrubbingRuler = false;
+        fe.ReleaseMouseCapture();
+    }
+
+    private Grid? _dopeSheetRulerGrid;
+    private bool _isDraggingKeyframe;
+    private int _dragKeyframeCurrentFrame;
+    private string _dragKeyframeBoneName = string.Empty;
+    private bool _dragKeyframeUndoPushed;
+
+    private void OnDopeSheetRulerGridLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Grid g)
+            _dopeSheetRulerGrid = g;
+    }
+
+    private void OnDopeSheetKeyframeClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_animEditorVm is null || sender is not FrameworkElement fe || fe.DataContext is not DopeSheetKeyframe kf) return;
+        _animEditorVm.IsPlaying = false;
+        if (!string.IsNullOrEmpty(kf.BoneName))
+            _animEditorVm.SelectBoneByName(kf.BoneName);
+        _animEditorVm.CurrentFrame = kf.Frame;
+        ApplyAnimEditorFrame(kf.Frame);
+
+        if (_dopeSheetRulerGrid is not null)
+        {
+            _isDraggingKeyframe = true;
+            _dragKeyframeCurrentFrame = kf.Frame;
+            _dragKeyframeBoneName = kf.BoneName;
+            _dragKeyframeUndoPushed = false;
+            _dopeSheetRulerGrid.CaptureMouse();
+        }
+        e.Handled = true;
+    }
+
+    private void OnDopeSheetRulerGridMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isDraggingKeyframe || _animEditorVm is null || _dopeSheetRulerGrid is null || _dopeSheetRulerGrid.ActualWidth <= 1) return;
+        var pt = e.GetPosition(_dopeSheetRulerGrid);
+        double frac = Math.Clamp(pt.X / _dopeSheetRulerGrid.ActualWidth, 0.0, 1.0);
+        int targetFrame = (int)Math.Round(frac * Math.Max(1, _animEditorVm.TimelineMaxFrames));
+        if (targetFrame != _dragKeyframeCurrentFrame)
+        {
+            _dragKeyframeCurrentFrame = _animEditorVm.MoveKeyframe(
+                _dragKeyframeBoneName,
+                _dragKeyframeCurrentFrame,
+                targetFrame,
+                recordUndo: !_dragKeyframeUndoPushed);
+            _dragKeyframeUndoPushed = true;
+            ApplyAnimEditorFrame(_dragKeyframeCurrentFrame);
+        }
+        e.Handled = true;
+    }
+
+    private void OnDopeSheetRulerGridMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_isDraggingKeyframe) return;
+        _isDraggingKeyframe = false;
+        _dopeSheetRulerGrid?.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    private void OnDopeSheetBoneRowClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_animEditorVm is null || sender is not FrameworkElement fe || fe.DataContext is not DopeSheetRow row) return;
+        _animEditorVm.SelectBoneByName(row.BoneName);
+        if (_animEditorViewport is not null)
+        {
+            RenderAnimEditorSkeletonOverlay(_animEditorViewport, _animEditorVm);
+            RenderAnimEditorGizmo(_animEditorViewport, _animEditorVm);
+        }
+    }
+
+    private void OnAnimEditorViewportMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not HelixViewport3D vp || _animEditorVm is null) return;
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left) return;
+        var pt = e.GetPosition(vp);
+        if (!vp.Viewport.Point2DtoPoint3D(pt, out var pointNear, out var pointFar)) return;
+
+        var origin = pointNear;
+        var dir = pointFar - pointNear;
+        if (dir.LengthSquared < 1e-12) return;
+        dir.Normalize();
+
+        // 1. Check 3D Gizmo ray proximity first (works even if mesh occludes part of the gizmo!)
+        if (_animGizmoSamplePoints.Count > 0 && _animEditorVm.ActiveTool is "Move" or "Rotate")
+        {
+            char bestAxis = '\0';
+            double bestAxisDist = Math.Clamp(_animEditorModelRadius * 0.14, 0.08, 0.45);
+            foreach (var (axis, pts) in _animGizmoSamplePoints)
+            {
+                foreach (var gp in pts)
+                {
+                    var v = gp - origin;
+                    double proj = Vector3D.DotProduct(v, dir);
+                    if (proj < 0) continue;
+                    double d = (gp - (origin + dir * proj)).Length;
+                    if (d < bestAxisDist)
+                    {
+                        bestAxisDist = d;
+                        bestAxis = axis;
+                    }
+                }
+            }
+            if (bestAxis != '\0')
+            {
+                _activeGizmoAxis = bestAxis;
+                _isDraggingGizmo = true;
+                _gizmoLastMousePos = pt;
+                _animEditorVm.BeginGizmoDrag();
+                vp.IsRotationEnabled = false;
+                vp.CaptureMouse();
+                RenderAnimEditorGizmo(vp, _animEditorVm);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (_animEditorJointPositions.Count == 0) return;
+
+        // 2. Otherwise pick closest joint to click ray
+        string? bestName = null;
+        double bestDist = Math.Clamp(_animEditorModelRadius * 0.2, 0.18, 0.5);
+        foreach (var (name, _, pos) in _animEditorJointPositions)
+        {
+            var v = pos - origin;
+            double proj = Vector3D.DotProduct(v, dir);
+            if (proj < 0) continue;
+            var closest = origin + dir * proj;
+            double d = (pos - closest).Length;
+            if (d < bestDist)
+            {
+                bestDist = d;
+                bestName = name;
+            }
+        }
+        if (!string.IsNullOrEmpty(bestName))
+        {
+            _animEditorVm.SelectBoneByName(bestName);
+            RenderAnimEditorSkeletonOverlay(vp, _animEditorVm);
+            RenderAnimEditorGizmo(vp, _animEditorVm);
+        }
+    }
+
+    private void OnAnimEditorViewportMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isDraggingGizmo || _animEditorVm is null || sender is not HelixViewport3D vp) return;
+        var pt = e.GetPosition(vp);
+        double dx = pt.X - _gizmoLastMousePos.X;
+        double dy = pt.Y - _gizmoLastMousePos.Y;
+        _gizmoLastMousePos = pt;
+
+        double delta = (dx - dy * 0.7);
+        if (_animEditorVm.ActiveTool == "Move")
+        {
+            var center = new Point3D(_animEditorVm.DetailLocX, _animEditorVm.DetailLocY, _animEditorVm.DetailLocZ);
+            if (_animEditorVm.SelectedBone is not null)
+            {
+                var found = _animEditorJointPositions.FirstOrDefault(j => string.Equals(j.Name, _animEditorVm.SelectedBone.Name, StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(found.Name))
+                    center = found.WorldPos;
+            }
+            var axisDir = _activeGizmoAxis switch
+            {
+                'X' => new Vector3D(1, 0, 0),
+                'Y' => new Vector3D(0, 1, 0),
+                _ => new Vector3D(0, 0, 1)
+            };
+            var p0 = vp.Viewport.Point3DtoPoint2D(center);
+            var p1 = vp.Viewport.Point3DtoPoint2D(center + axisDir);
+            var screenAxis = p1 - p0;
+            double step = screenAxis.LengthSquared > 4.0
+                ? Math.Clamp((dx * screenAxis.X + dy * screenAxis.Y) / screenAxis.LengthSquared, -5.0, 5.0)
+                : (dx - dy) * 0.005;
+
+            _animEditorVm.ApplyInteractiveDelta(
+                _activeGizmoAxis == 'X' ? step : 0,
+                _activeGizmoAxis == 'Y' ? step : 0,
+                _activeGizmoAxis == 'Z' ? step : 0,
+                0, 0, 0);
+        }
+        else if (_animEditorVm.ActiveTool == "Rotate")
+        {
+            double deg = delta * 0.65;
+            _animEditorVm.ApplyInteractiveDelta(
+                0, 0, 0,
+                _activeGizmoAxis == 'X' ? deg : 0,
+                _activeGizmoAxis == 'Y' ? deg : 0,
+                _activeGizmoAxis == 'Z' ? deg : 0);
+        }
+        e.Handled = true;
+    }
+
+    private void OnAnimEditorViewportMouseUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_isDraggingGizmo || sender is not HelixViewport3D vp) return;
+        _isDraggingGizmo = false;
+        _activeGizmoAxis = '\0';
+        vp.ReleaseMouseCapture();
+        vp.IsRotationEnabled = true;
+        if (_animEditorVm is not null)
+        {
+            _animEditorVm.EndGizmoDrag();
+            RenderAnimEditorGizmo(vp, _animEditorVm);
+        }
+    }
+
+    private void OnAnimEditorDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+            e.Effects = DragDropEffects.Copy;
+        else
+            e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void OnAnimEditorDrop(object sender, DragEventArgs e)
+    {
+        if (_animEditorVm is null || !e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+        var path = files[0];
+        var upper = path.ToUpperInvariant();
+        if (upper.EndsWith(".ANIM.MBIN") && _animEditorVm.CanCompileScene)
+        {
+            await _animEditorVm.AttachExternalAnimAsync(path);
+        }
+        else if (upper.EndsWith(".SCENE.MBIN") || upper.EndsWith(".GLB") || upper.EndsWith(".GLTF") || upper.EndsWith(".FBX") || upper.EndsWith(".OBJ") || upper.EndsWith(".STL"))
+        {
+            await _animEditorVm.LoadSceneAsync(path);
+        }
+    }
+
+    private void OnAnimEditorKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_animEditorVm is null) return;
+        if (System.Windows.Input.Keyboard.FocusedElement is TextBox) return;
+        bool shift = System.Windows.Input.Keyboard.Modifiers.HasFlag(System.Windows.Input.ModifierKeys.Shift);
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Q:
+                _animEditorVm.SetActiveToolCommand.Execute("Select");
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.W:
+                _animEditorVm.SetActiveToolCommand.Execute("Move");
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.E:
+                _animEditorVm.SetActiveToolCommand.Execute("Rotate");
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.Space:
+                OnAnimEditorPlayPauseClick(sender, e);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.Left:
+                _animEditorVm.StepFrameCommand.Execute(shift ? "-5" : "-1");
+                ApplyAnimEditorFrame(_animEditorVm.CurrentFrame);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.Right:
+                _animEditorVm.StepFrameCommand.Execute(shift ? "5" : "1");
+                ApplyAnimEditorFrame(_animEditorVm.CurrentFrame);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.K:
+                _animEditorVm.AddKeyframeAtCurrentFrameCommand.Execute(null);
+                e.Handled = true;
+                break;
+            case System.Windows.Input.Key.F:
+                _animEditorViewport?.ZoomExtents(160);
+                e.Handled = true;
+                break;
+        }
     }
 
     // === Log Copy & Click-to-Jump Debugging Helpers ===

@@ -106,6 +106,14 @@ public sealed class ModelConversionJob
     public string AnimationMode { get; set; } = "auto";
     public string CollisionMode { get; set; } = "box";
     public bool MakeBuildable { get; set; } = true;
+    public string BuildGroup { get; set; } = "PLANET_TECH";
+    public string BuildSubtitle { get; set; } = "Custom Orion Structure";
+    public string BuildCostId { get; set; } = "FUEL1";
+    public int BuildCostAmount { get; set; } = 25;
+    public bool BuildableOnPlanet { get; set; } = true;
+    public bool BuildableOnBase { get; set; } = true;
+    public bool BuildableOnFreighter { get; set; } = true;
+    public bool CanPickUp { get; set; } = true;
     public string ProceduralFallback { get; set; } = "None";
     public List<string> SelectedAnimClips { get; set; } = ["IDLE"];
     public string BoneMapJson { get; set; } = string.Empty;

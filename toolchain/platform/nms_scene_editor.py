@@ -98,10 +98,20 @@ class NmsSceneEditor:
                 _walk(ch)
 
         _walk(self.scene_doc.data)
+        existing: list[Path] = []
         for vpath in found:
             cand = self.mod_root / vpath.replace("\\", "/")
             if cand.exists():
-                return cand
+                existing.append(cand)
+        for cand in existing:
+            try:
+                doc = read_mbin(cand, self.reg)
+                if any(isinstance(c, dict) and c.get("__template__") == "cTkAnimationComponentData" for c in doc.data.get("Components", [])):
+                    return cand
+            except Exception:
+                pass
+        if existing:
+            return existing[0]
         default_ent = self.scene_path.parent / "ENTITIES" / f"{self.slug}_PHYSICS.ENTITY.MBIN"
         return default_ent
 
@@ -173,6 +183,23 @@ class NmsSceneEditor:
 
         _walk(self.scene_doc.data)
         return bones
+
+    def get_bone_rotations(self) -> dict[str, Vec3]:
+        rots: dict[str, Vec3] = {}
+
+        def _walk(node: dict[str, Any]) -> None:
+            if node.get("Type") in ("JOINT", "MESH", "LOCATOR"):
+                t = node.get("Transform", {})
+                rots[node["Name"]] = (
+                    float(t.get("RotX", 0.0)),
+                    float(t.get("RotY", 0.0)),
+                    float(t.get("RotZ", 0.0)),
+                )
+            for ch in node.get("Children", []):
+                _walk(ch)
+
+        _walk(self.scene_doc.data)
+        return rots
 
     def update_node_transform(
         self,
@@ -367,22 +394,162 @@ class NmsSceneEditor:
 
         from toolchain.platform.model_converter import extract_fbx_animations, extract_gltf_animations
         clips = extract_gltf_animations(src) if suf in (".glb", ".gltf") else (extract_fbx_animations(src) if suf == ".fbx" else [])
+        scene_bones = list(self.get_bone_positions().keys()) or self._get_animatable_node_positions().keys()
         for idx, clip in enumerate(clips):
             if anim_name and idx == 0:
                 clip.name = anim_name.upper()
             clip.anim_type = anim_type
             clip.speed = float(speed)
+            self._retarget_clip_bones(clip, list(scene_bones))
             out_paths.append(self.attach_animation_clip(clip))
         return out_paths
+
+    @staticmethod
+    def _normalize_bone_key(name: str) -> str:
+        s = name.strip()
+        for sep in (":", "|", "/"):
+            if sep in s:
+                s = s.split(sep)[-1]
+        low = s.lower()
+        for suf in ("_jnt", "_bone", "jnt", "bone"):
+            if low.endswith(suf) and len(low) > len(suf):
+                low = low[: -len(suf)]
+                break
+        return "".join(ch for ch in low if ch.isalnum())
+
+    def _retarget_clip_bones(self, clip: AnimClip, target_bones: list[str]) -> int:
+        if not target_bones:
+            return 0
+        exact = {b: b for b in target_bones}
+        lower = {b.lower(): b for b in target_bones}
+        norm = {self._normalize_bone_key(b): b for b in target_bones}
+        mapped = 0
+        for tr in getattr(clip, "tracks", []):
+            bn = getattr(tr, "node_name", "")
+            if bn in exact:
+                mapped += 1
+                continue
+            cand = lower.get(bn.lower()) or norm.get(self._normalize_bone_key(bn))
+            if cand:
+                tr.node_name = cand
+                mapped += 1
+        return mapped
+
+    def _get_animatable_node_positions(self) -> dict[str, Vec3]:
+        nodes: dict[str, Vec3] = {}
+
+        def _walk(node: dict[str, Any]) -> None:
+            ntype = str(node.get("Type", ""))
+            name = str(node.get("Name", ""))
+            if name and ntype in ("JOINT", "MESH", "LOCATOR") and name.lower() != "physicsroot":
+                t = node.get("Transform", {})
+                nodes[name] = (
+                    float(t.get("TransX", 0.0)),
+                    float(t.get("TransY", 0.0)),
+                    float(t.get("TransZ", 0.0)),
+                )
+            for ch in node.get("Children", []):
+                _walk(ch)
+
+        _walk(self.scene_doc.data)
+        return nodes
+
+    def auto_rig(self) -> dict[str, Any]:
+        """Create a minimal valid JOINT rig (ROOT_JNT) for static models that lack JOINT nodes."""
+        existing = self.get_bone_positions()
+        if existing:
+            return {"ok": True, "created": 0, "joints": list(existing.keys())}
+
+        root_children = self.scene_doc.data.setdefault("Children", [])
+        mesh_children = [
+            c for c in root_children
+            if isinstance(c, dict) and c.get("Type") == "MESH"
+            and not str(c.get("Name", "")).upper().endswith(("LOD1", "LOD2", "LOD3", "LOD4"))
+        ]
+        # Remove top-level LOD0 meshes so they can be parented under ROOT_JNT
+        remaining = [c for c in root_children if c not in mesh_children]
+        root_jnt = {
+            "Name": "ROOT_JNT",
+            "NameHash": _nms_jenkins_hash("ROOT_JNT"),
+            "Type": "JOINT",
+            "Transform": {
+                "TransX": 0.0, "TransY": 0.0, "TransZ": 0.0,
+                "RotX": 0.0, "RotY": 0.0, "RotZ": 0.0,
+                "ScaleX": 1.0, "ScaleY": 1.0, "ScaleZ": 1.0,
+            },
+            "PlatformExclusion": 0,
+            "Attributes": [{"Name": "JOINTINDEX", "Value": "0"}],
+            "Children": mesh_children,
+        }
+        remaining.insert(0, root_jnt)
+        self.scene_doc.data["Children"] = remaining
+
+        # Ensure .GEOMETRY.MBIN.PC has N+1 JointBindings/Extents/Mirror arrays
+        geom_vpath = next(
+            (str(a.get("Value", "")) for a in self.scene_doc.data.get("Attributes", []) if a.get("Name") == "GEOMETRY"),
+            "",
+        )
+        if geom_vpath:
+            geom_pc = self.mod_root / (geom_vpath.replace("\\", "/") + ".PC")
+            if geom_pc.exists():
+                gdoc = read_mbin(geom_pc, self.reg)
+                gd = gdoc.data
+                if len(gd.get("JointBindings", [])) < 1:
+                    gd["JointBindings"] = [{
+                        "InvBindMatrix": [1.0, 0.0, 0.0, 0.0,  0.0, 1.0, 0.0, 0.0,  0.0, 0.0, 1.0, 0.0,  0.0, 0.0, 0.0, 1.0],
+                        "BindTranslate": [0.0, 0.0, 0.0],
+                        "BindRotate": [0.0, 0.0, 0.0, 1.0],
+                        "BindScale": [1.0, 1.0, 1.0],
+                    }]
+                if len(gd.get("JointExtents", [])) < 1:
+                    gd["JointExtents"] = [{"JointExtentMin": [0.0, 0.0, 0.0], "JointExtentMax": [0.0, 0.0, 0.0]}]
+                if len(gd.get("JointMirrorPairs", [])) < 1:
+                    gd["JointMirrorPairs"] = [0]
+                if len(gd.get("JointMirrorAxes", [])) < 1:
+                    gd["JointMirrorAxes"] = [{"MirrorAxisMode": 0, "RotAdjustX": 0, "RotAdjustY": 0, "RotAdjustZ": 0, "MirrorNormal": [1.0, 0.0, 0.0], "RotAxis": [0.0, 0.0, 0.0]}]
+                write_mbin(gdoc, geom_pc, self.reg)
+
+        return {"ok": True, "created": 1, "joints": ["ROOT_JNT"]}
+
+    def delete_animation_clip(self, anim_name: str) -> bool:
+        if self.entity_doc is None:
+            return False
+        target = anim_name.strip().upper()
+        removed = False
+        for comp in self.entity_doc.data.get("Components", []):
+            if not (isinstance(comp, dict) and comp.get("__template__") == "cTkAnimationComponentData"):
+                continue
+            anims = comp.get("Anims", [])
+            new_anims = [a for a in anims if str(a.get("Anim", "")).upper() != target]
+            if len(new_anims) != len(anims):
+                comp["Anims"] = new_anims
+                removed = True
+            idle = comp.get("Idle", {})
+            if isinstance(idle, dict) and str(idle.get("Anim", "")).upper() == target:
+                if comp.get("Anims"):
+                    comp["Idle"] = comp["Anims"].pop(0)
+                else:
+                    idle["Anim"] = ""
+                    idle["Filename"] = ""
+                removed = True
+        return removed
 
     def attach_animations_from_specs(self, anim_specs: list[dict[str, Any]]) -> list[Path]:
         from toolchain.platform.model_converter import build_anim_clips_from_specs
         from toolchain.platform.procedural_3d import BoneSpec, ProceduralModel
 
         dummy = ProceduralModel(self.slug)
-        for bname, bpos in self.get_bone_positions().items():
+        positions = self.get_bone_positions()
+        if not positions:
+            positions = self._get_animatable_node_positions()
+        else:
+            # Also include MESH/LOCATOR nodes as fallback targets if referenced in specs
+            for k, v in self._get_animatable_node_positions().items():
+                positions.setdefault(k, v)
+        for bname, bpos in positions.items():
             dummy.bones.append(BoneSpec(name=bname, parent=None, pos=bpos))
-        clips = build_anim_clips_from_specs(dummy, anim_specs)
+        rotations = self.get_bone_rotations()
+        clips = build_anim_clips_from_specs(dummy, anim_specs, bones_rot=rotations)
         return [self.attach_animation_clip(c) for c in clips]
 
     def generate_luau_bindings(self) -> str:
@@ -427,6 +594,7 @@ class NmsSceneEditor:
 
         components: list[str] = []
         animations: list[dict[str, Any]] = []
+        seen_anim_files: set[str] = set()
         if self.entity_doc is not None:
             for c in self.entity_doc.data.get("Components", []):
                 if not isinstance(c, dict):
@@ -437,24 +605,57 @@ class NmsSceneEditor:
                 if tpl == "cTkAnimationComponentData":
                     idle = c.get("Idle", {})
                     if idle.get("Anim"):
+                        fn = str(idle.get("Filename", ""))
+                        if fn:
+                            seen_anim_files.add((self.mod_root / fn.replace("\\", "/")).resolve().as_posix().lower())
                         animations.append({
                             "slot": "Idle",
                             "name": idle.get("Anim", ""),
-                            "filename": idle.get("Filename", ""),
+                            "filename": fn,
                             "frame_count": idle.get("FrameEnd", 0),
                             "anim_type": idle.get("AnimType", "Loop"),
                             "speed": idle.get("Speed", 1.0),
+                            "linked": True,
                         })
                     for a in c.get("Anims", []):
                         if a.get("Anim"):
+                            fn = str(a.get("Filename", ""))
+                            if fn:
+                                seen_anim_files.add((self.mod_root / fn.replace("\\", "/")).resolve().as_posix().lower())
                             animations.append({
                                 "slot": "Anims",
                                 "name": a.get("Anim", ""),
-                                "filename": a.get("Filename", ""),
+                                "filename": fn,
                                 "frame_count": a.get("FrameEnd", 0),
                                 "anim_type": a.get("AnimType", "Loop"),
                                 "speed": a.get("Speed", 1.0),
+                                "linked": True,
                             })
+
+        # Discover unlinked .ANIM.MBIN files in ANIMS/ or alongside scene
+        for adir in (self.scene_path.parent / "ANIMS", self.scene_path.parent):
+            if not adir.is_dir():
+                continue
+            for ap in sorted(adir.glob("*.ANIM.MBIN")):
+                if ap.resolve().as_posix().lower() in seen_anim_files:
+                    continue
+                try:
+                    adoc = read_mbin(ap, self.reg).data
+                    cname = ap.name[: -len(".ANIM.MBIN")].upper()
+                    prefix = f"{self.slug}_"
+                    if cname.startswith(prefix) and len(cname) > len(prefix):
+                        cname = cname[len(prefix):]
+                    animations.append({
+                        "slot": "Unlinked",
+                        "name": cname,
+                        "filename": _to_vpath(ap, self.mod_root),
+                        "frame_count": int(adoc.get("FrameCount", 60)),
+                        "anim_type": "Loop",
+                        "speed": 1.0,
+                        "linked": False,
+                    })
+                except Exception:
+                    pass
 
         return {
             "scene_path": str(self.scene_path),

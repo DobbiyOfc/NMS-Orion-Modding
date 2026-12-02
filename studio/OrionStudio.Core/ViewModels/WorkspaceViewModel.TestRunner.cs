@@ -451,12 +451,18 @@ public sealed partial class WorkspaceViewModel
         AppendLog(LogSeverity.Success, $"Installed {modId}.orionmod -> {destPath}");
     }
 
+    private static readonly string[] NmsAssetRootFolders =
+    [
+        "GLOBALS", "MODELS", "TEXTURES", "AUDIO", "METADATA", "LANGUAGE"
+    ];
+
     private static bool HasLooseNmsAssets(string rootDir)
     {
-        if (Directory.Exists(Path.Combine(rootDir, "GLOBALS")) ||
-            Directory.Exists(Path.Combine(rootDir, "MODELS")) ||
-            Directory.Exists(Path.Combine(rootDir, "TEXTURES")) ||
-            Directory.Exists(Path.Combine(rootDir, "AUDIO")))
+        if (NmsAssetRootFolders.Any(d => Directory.Exists(Path.Combine(rootDir, d))))
+            return true;
+        var rawModelsDir = Path.Combine(rootDir, "raw", "models");
+        if (Directory.Exists(rawModelsDir) &&
+            NmsAssetRootFolders.Any(d => Directory.Exists(Path.Combine(rawModelsDir, d))))
             return true;
         return Directory.EnumerateFiles(rootDir, "*.*", SearchOption.AllDirectories)
             .Any(f => !f.Contains(".orion", StringComparison.OrdinalIgnoreCase) &&
@@ -472,7 +478,7 @@ public sealed partial class WorkspaceViewModel
            || string.Equals(proj.Profile, "patch", StringComparison.OrdinalIgnoreCase)
            || string.Equals(proj.Profile, "asset", StringComparison.OrdinalIgnoreCase);
 
-    private static void InstallLooseModFolder(string srcDir, string dstDir, bool isRoot = true)
+    public static void InstallLooseModFolder(string srcDir, string dstDir, bool isRoot = true)
     {
         Directory.CreateDirectory(dstDir);
         foreach (var file in Directory.GetFiles(srcDir))
@@ -493,10 +499,29 @@ public sealed partial class WorkspaceViewModel
             if (isRoot && (dname.Equals("assets", StringComparison.OrdinalIgnoreCase) ||
                            dname.Equals("build", StringComparison.OrdinalIgnoreCase) ||
                            dname.Equals("dist", StringComparison.OrdinalIgnoreCase) ||
+                           dname.Equals("raw", StringComparison.OrdinalIgnoreCase) ||
                            dname.Equals("source", StringComparison.OrdinalIgnoreCase) ||
                            dname.Equals("src", StringComparison.OrdinalIgnoreCase)))
                 continue;
             InstallLooseModFolder(sub, Path.Combine(dstDir, dname), isRoot: false);
+        }
+
+        // Promote converted 3D/asset folders from raw/models/{MODELS,TEXTURES,AUDIO,METADATA,LANGUAGE,GLOBALS}
+        // directly to the mod root so No Man's Sky can load them.
+        if (isRoot)
+        {
+            var rawModelsDir = Path.Combine(srcDir, "raw", "models");
+            if (Directory.Exists(rawModelsDir))
+            {
+                foreach (var sub in Directory.GetDirectories(rawModelsDir))
+                {
+                    var dname = Path.GetFileName(sub);
+                    if (NmsAssetRootFolders.Any(f => f.Equals(dname, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        InstallLooseModFolder(sub, Path.Combine(dstDir, dname), isRoot: false);
+                    }
+                }
+            }
         }
     }
 
@@ -622,6 +647,15 @@ public sealed partial class WorkspaceViewModel
                 }
                 else
                 {
+                    if (HasLooseNmsAssets(ActiveProject.RootDirectory))
+                    {
+                        var dstFolder = Path.Combine(modsDir, ActiveProject.Name);
+                        InstallLooseModFolder(ActiveProject.RootDirectory, dstFolder);
+                        AppendLog(LogSeverity.Success, $"Deployed NMS loose files (.MBIN/.EXML/Assets) -> {dstFolder}");
+                        op.AddLog($"Deployed assets -> {dstFolder}");
+                        installedPath = dstFolder;
+                    }
+
                     await _luau.BuildProjectAsync(ActiveProject.RootDirectory, false, (sev, msg) =>
                     {
                         AppendLog(sev, msg);

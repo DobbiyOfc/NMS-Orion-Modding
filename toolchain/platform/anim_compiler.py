@@ -19,6 +19,17 @@ Vec3 = tuple[float, float, float]
 Quat = tuple[float, float, float, float]  # (x, y, z, w)
 
 
+def _quat_mul(a: Quat, b: Quat) -> Quat:
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+
+
 def euler_deg_to_quat(rx_deg: float, ry_deg: float, rz_deg: float) -> Quat:
     """Convert XYZ Euler angles in degrees to a unit quaternion (x, y, z, w)."""
     hx = math.radians(rx_deg) * 0.5
@@ -82,6 +93,107 @@ def unpack_nms_anim_quat(u0: int, u1: int, u2: int) -> Quat:
     return (d, a, b, c)
 
 
+def quat_to_euler_deg(q: Quat) -> Vec3:
+    """Convert unit quaternion (x, y, z, w) to XYZ Euler angles in degrees."""
+    qx, qy, qz, qw = q
+    sinr_cosp = 2.0 * (qw * qx + qy * qz)
+    cosr_cosp = 1.0 - 2.0 * (qx * qx + qy * qy)
+    rx = math.atan2(sinr_cosp, cosr_cosp)
+
+    sinp = 2.0 * (qw * qy - qz * qx)
+    if abs(sinp) >= 1.0:
+        ry = math.copysign(math.pi * 0.5, sinp)
+    else:
+        ry = math.asin(sinp)
+
+    siny_cosp = 2.0 * (qw * qz + qx * qy)
+    cosy_cosp = 1.0 - 2.0 * (qy * qy + qz * qz)
+    rz = math.atan2(siny_cosp, cosy_cosp)
+    return (round(math.degrees(rx), 2), round(math.degrees(ry), 2), round(math.degrees(rz), 2))
+
+
+def extract_anim_clip_tracks(anim_data: dict[str, Any], max_keys: int = 8) -> list[dict[str, Any]]:
+    """Extract editable keyframe tracks per animated node from a parsed `cTkAnimMetadata` dict."""
+    fcount = max(1, int(anim_data.get("FrameCount", 1)))
+    anim_frames = anim_data.get("AnimFrameData", [])
+    still = anim_data.get("StillFrameData", {})
+    node_data = anim_data.get("NodeData", [])
+
+    sample_n = min(max(2, max_keys), fcount)
+    if fcount == 1:
+        sample_frames = [0]
+    else:
+        sample_frames = sorted(set(round(i * (fcount - 1) / (sample_n - 1)) for i in range(sample_n)))
+
+    def _get_vec3(arr: list[Any], idx: int) -> Optional[Vec3]:
+        if not arr or idx < 0:
+            return None
+        if isinstance(arr[0], dict):
+            if idx < len(arr):
+                it = arr[idx]
+                return (float(it.get("X", 0.0)), float(it.get("Y", 0.0)), float(it.get("Z", 0.0)))
+            return None
+        if idx * 3 + 2 < len(arr):
+            return (float(arr[idx * 3]), float(arr[idx * 3 + 1]), float(arr[idx * 3 + 2]))
+        return None
+
+    def _vec3_count(arr: list[Any]) -> int:
+        if not arr:
+            return 0
+        return len(arr) if isinstance(arr[0], dict) else (len(arr) // 3)
+
+    tracks: list[dict[str, Any]] = []
+    for nd in node_data:
+        nname = str(nd.get("Node", ""))
+        ti = int(nd.get("TransIndex", -1))
+        ri = int(nd.get("RotIndex", -1))
+        if not nname:
+            continue
+        # Skip completely static bones unless no animated bones exist
+        is_animated = False
+        kfs: list[dict[str, Any]] = []
+        prev_rot: Optional[Vec3] = None
+        for fidx in sample_frames:
+            cur = anim_frames[fidx] if fidx < len(anim_frames) else {}
+            a_t = cur.get("Translations", [])
+            a_r = cur.get("Rotations", [])
+            s_t = still.get("Translations", [])
+            s_r = still.get("Rotations", [])
+            a_t_cnt = _vec3_count(a_t)
+
+            pos_v: Optional[Vec3] = None
+            if ti >= 0:
+                if ti < a_t_cnt:
+                    pos_v = _get_vec3(a_t, ti)
+                    is_animated = True
+                else:
+                    pos_v = _get_vec3(s_t, ti - a_t_cnt)
+
+            rot_deg: Vec3 = (0.0, 0.0, 0.0)
+            if ri >= 0:
+                if ri * 3 + 2 < len(a_r):
+                    q = unpack_nms_anim_quat(int(a_r[ri * 3]) & 0xFFFF, int(a_r[ri * 3 + 1]) & 0xFFFF, int(a_r[ri * 3 + 2]) & 0xFFFF)
+                    rot_deg = quat_to_euler_deg(q)
+                    is_animated = True
+                else:
+                    sri = ri - (len(a_r) // 3)
+                    if 0 <= sri and sri * 3 + 2 < len(s_r):
+                        q = unpack_nms_anim_quat(int(s_r[sri * 3]) & 0xFFFF, int(s_r[sri * 3 + 1]) & 0xFFFF, int(s_r[sri * 3 + 2]) & 0xFFFF)
+                        rot_deg = quat_to_euler_deg(q)
+            if prev_rot is not None and rot_deg != prev_rot:
+                is_animated = True
+            prev_rot = rot_deg
+            kf_entry: dict[str, Any] = {"frame": fidx, "rot_deg": list(rot_deg)}
+            if pos_v is not None:
+                kf_entry["pos"] = [round(pos_v[0], 4), round(pos_v[1], 4), round(pos_v[2], 4)]
+            kfs.append(kf_entry)
+
+        if is_animated:
+            tracks.append({"bone": nname, "frames": fcount, "keyframes": kfs})
+
+    return tracks
+
+
 @dataclass
 class AnimNodeTrack:
     """Animation keyframes for a single named scene node (LOCATOR / JOINT / MESH)."""
@@ -102,16 +214,8 @@ class AnimClip:
     speed: float = 1.0
 
 
-def compile_anim_mbin(
-    clip: AnimClip,
-    out_path: Path | str,
-    registry: Optional[SchemaRegistry] = None,
-) -> Path:
-    """Compile an `AnimClip` into a valid NMS `cTkAnimMetadata` `.ANIM.MBIN`."""
-    reg = registry or SchemaRegistry.load_or_extract()
-    schema = reg.get_by_name("cTkAnimMetadata")
-    assert schema is not None, "cTkAnimMetadata schema missing"
-
+def build_anim_metadata_dict(clip: AnimClip) -> dict[str, Any]:
+    """Build a `cTkAnimMetadata` dictionary from an `AnimClip` without touching disk."""
     fc = max(2, int(clip.frame_count))
 
     # Classify each track's channels as animated (>1 frame) vs still (constant)
@@ -202,21 +306,34 @@ def compile_anim_mbin(
             "Scales": f_scales,
         })
 
+    return {
+        "StillFrameData": {
+            "Rotations": still_rots,
+            "Translations": still_trans,
+            "Scales": still_scales,
+        },
+        "AnimFrameData": anim_frames,
+        "NodeData": node_data,
+        "FrameCount": fc,
+        "NodeCount": len(node_data),
+        "Has30HzFrames": bool(clip.has_30hz),
+    }
+
+
+def compile_anim_mbin(
+    clip: AnimClip,
+    out_path: Path | str,
+    registry: Optional[SchemaRegistry] = None,
+) -> Path:
+    """Compile an `AnimClip` into a valid NMS `cTkAnimMetadata` `.ANIM.MBIN`."""
+    reg = registry or SchemaRegistry.load_or_extract()
+    schema = reg.get_by_name("cTkAnimMetadata")
+    assert schema is not None, "cTkAnimMetadata schema missing"
+
     doc = MBINDocument(
         template_name="cTkAnimMetadata",
         header=MBINHeader(magic=MBIN_MAGIC_V3300, name_hash=schema.name_hash, guid=schema.guid),
-        data={
-            "StillFrameData": {
-                "Rotations": still_rots,
-                "Translations": still_trans,
-                "Scales": still_scales,
-            },
-            "AnimFrameData": anim_frames,
-            "NodeData": node_data,
-            "FrameCount": fc,
-            "NodeCount": len(node_data),
-            "Has30HzFrames": bool(clip.has_30hz),
-        },
+        data=build_anim_metadata_dict(clip),
     )
     return write_mbin(doc, out_path, reg)
 
@@ -434,10 +551,12 @@ class AnimBuilder:
         has_30hz: bool = True,
         anim_type: str = "Loop",
         speed: float = 1.0,
+        bones_rot: Optional[dict[str, Vec3]] = None,
     ) -> None:
         self.name = name.upper()
         self.frames = max(2, int(frames))
         self.bones_pos: dict[str, Vec3] = dict(bones_pos or {})
+        self.bones_rot: dict[str, Vec3] = dict(bones_rot or {})
         self.has_30hz = has_30hz
         self.anim_type = anim_type
         self.speed = float(speed)
@@ -518,9 +637,13 @@ class AnimBuilder:
         bp = self._base_pos(bone, base_pos)
 
         def _interp_vec(key_name: str, default: Vec3) -> list[Vec3]:
-            pts = [(int(k["frame"]), tuple(float(x) for x in k[key_name])) for k in ks if key_name in k]
-            if not pts:
+            has_any = any(key_name in k for k in ks)
+            if not has_any:
                 return []
+            pts = [
+                (int(k["frame"]), tuple(float(x) for x in k[key_name]) if key_name in k else default)
+                for k in ks
+            ]
             out: list[Vec3] = []
             for f in range(self.frames):
                 if f <= pts[0][0]:
@@ -546,7 +669,12 @@ class AnimBuilder:
             self._trans[bone] = p_list
         r_list = _interp_vec("rot_deg", (0.0, 0.0, 0.0))
         if r_list:
-            self._rots[bone] = [euler_deg_to_quat(rx, ry, rz) for (rx, ry, rz) in r_list]
+            rest_deg = self.bones_rot.get(bone, (0.0, 0.0, 0.0))
+            if any(abs(a) > 1e-4 for a in rest_deg):
+                q_rest = euler_deg_to_quat(*rest_deg)
+                self._rots[bone] = [_quat_mul(euler_deg_to_quat(rx, ry, rz), q_rest) for (rx, ry, rz) in r_list]
+            else:
+                self._rots[bone] = [euler_deg_to_quat(rx, ry, rz) for (rx, ry, rz) in r_list]
         s_list = _interp_vec("scale", (1.0, 1.0, 1.0))
         if s_list:
             self._scales[bone] = s_list

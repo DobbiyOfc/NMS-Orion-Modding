@@ -1258,8 +1258,9 @@ local HudService = createGlobalBackedObject("HudService", {
 	-- Recommended zero-MBIN interactive UI via @orion/screen (renders on Vulkan Overlay)
 	CreateScreen = function(_self: any, name: string, options: any?): any
 		local ok, OrionScreen = pcall(require, "@orion/screen")
-		if ok and OrionScreen and OrionScreen.create then
-			return OrionScreen.create(name, options)
+		local ctor = if ok and OrionScreen then (OrionScreen.create or OrionScreen.new) else nil
+		if ctor then
+			return ctor(name, options)
 		end
 		orion.runtime.log("WARN", "[@orion/v1 HudService] @orion/screen unavailable")
 		return nil

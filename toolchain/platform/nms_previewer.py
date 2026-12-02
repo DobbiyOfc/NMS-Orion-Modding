@@ -311,6 +311,7 @@ class LoadedNodeInfo:
     attrs: dict[str, str] = field(default_factory=dict)
     local_pos: Vec3 = (0.0, 0.0, 0.0)
     local_rot_deg: Vec3 = (0.0, 0.0, 0.0)
+    local_scale: Vec3 = (1.0, 1.0, 1.0)
 
 
 @dataclass
@@ -326,6 +327,8 @@ class NMSSceneInspection:
     anim_clips: list[tuple[str, int]] = field(default_factory=list)
     anim_metadata: dict[str, dict[str, Any]] = field(default_factory=dict)
     joint_inv_bind: dict[int, tuple[float, ...]] = field(default_factory=dict)
+    all_nodes: list[LoadedNodeInfo] = field(default_factory=list)
+    anim_sources: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @property
     def passed(self) -> bool:
@@ -498,9 +501,53 @@ def inspect_nms_scene(
     joints: list[LoadedNodeInfo] = []
     locators: list[LoadedNodeInfo] = []
     collisions: list[LoadedNodeInfo] = []
+    all_nodes: list[LoadedNodeInfo] = []
     materials: dict[str, LoadedMaterial] = {}
     anim_clips: list[tuple[str, int]] = []
     anim_metadata: dict[str, dict[str, Any]] = {}
+    anim_sources: dict[str, dict[str, Any]] = {}
+    seen_anim_files: set[str] = set()
+
+    def _load_entity_attachments(att_vpath: str) -> None:
+        epath = _resolve_mod_file(root_dir, att_vpath)
+        if epath is None:
+            issues.append(ValidationIssue("ERROR", "MISSING_ENTITY", f"Missing ATTACHMENT entity: {att_vpath}"))
+            return
+        edoc = read_mbin(epath, reg)
+        for comp in edoc.data.get("Components", []):
+            if not (isinstance(comp, dict) and comp.get("__template__") == "cTkAnimationComponentData"):
+                continue
+            idle = comp.get("Idle", {})
+            entries: list[tuple[str, dict[str, Any]]] = []
+            if isinstance(idle, dict) and idle.get("Filename"):
+                entries.append(("Idle", idle))
+            for an in comp.get("Anims", []):
+                if isinstance(an, dict) and an.get("Filename"):
+                    entries.append(("Anims", an))
+            for slot_name, entry in entries:
+                fn = str(entry.get("Filename", ""))
+                ap = _resolve_mod_file(root_dir, fn)
+                if ap is None:
+                    issues.append(ValidationIssue("ERROR", "MISSING_ANIM", f"Missing {slot_name} anim: {fn}"))
+                    continue
+                seen_anim_files.add(ap.resolve().as_posix().lower())
+                adoc = read_mbin(ap, reg)
+                cname = str(entry.get("Anim") or ap.name.split(".")[0] or "IDLE")
+                fc = int(adoc.data.get("FrameCount", 0))
+                key = cname.upper()
+                if key not in anim_metadata:
+                    anim_clips.append((cname, fc))
+                anim_metadata[key] = adoc.data
+                anim_sources[key] = {
+                    "name": cname,
+                    "slot": slot_name,
+                    "anim_type": str(entry.get("AnimType", "Loop")),
+                    "speed": float(entry.get("Speed", 1.0) or 1.0),
+                    "frame_count": fc,
+                    "filename": fn,
+                    "abs_path": str(ap),
+                    "linked": True,
+                }
 
     def _load_material(mat_vpath: str) -> Optional[LoadedMaterial]:
         key = mat_vpath.upper().replace("\\", "/")
@@ -613,13 +660,23 @@ def inspect_nms_scene(
         next_bone = current_bone
         is_phys = in_physics_root or (name.lower() == "physicsroot")
 
+        node_info = LoadedNodeInfo(
+            name, ntype, wpos, wrot, parent_name,
+            joint_index=int(attrs["JOINTINDEX"]) if "JOINTINDEX" in attrs else None,
+            attrs=attrs,
+            local_pos=(tx, ty, tz),
+            local_rot_deg=(rx, ry, rz),
+            local_scale=(sx, sy, sz),
+        )
+        all_nodes.append(node_info)
+
+        att_vpath = attrs.get("ATTACHMENT", "")
+        if att_vpath:
+            _load_entity_attachments(att_vpath)
+
         if ntype == "JOINT":
             jidx = int(attrs.get("JOINTINDEX", "-1"))
-            joints.append(LoadedNodeInfo(
-                name, ntype, wpos, wrot, parent_name,
-                joint_index=jidx, attrs=attrs,
-                local_pos=(tx, ty, tz), local_rot_deg=(rx, ry, rz),
-            ))
+            joints.append(node_info)
             if in_physics_root:
                 issues.append(ValidationIssue("ERROR", "JOINT_IN_PHYSICS", f"JOINT '{name}' is inside PhysicsRoot (causes invisible meshes!)"))
             next_bone = name
@@ -647,36 +704,7 @@ def inspect_nms_scene(
                     locators.extend(sub_insp.locators)
                     collisions.extend(sub_insp.collisions)
         elif ntype == "LOCATOR":
-            locators.append(LoadedNodeInfo(name, ntype, wpos, wrot, parent_name, attrs=attrs, local_pos=(tx, ty, tz), local_rot_deg=(rx, ry, rz)))
-            att_vpath = attrs.get("ATTACHMENT", "")
-            if att_vpath:
-                epath = _resolve_mod_file(root_dir, att_vpath)
-                if epath is None:
-                    issues.append(ValidationIssue("ERROR", "MISSING_ENTITY", f"Missing ATTACHMENT entity: {att_vpath}"))
-                else:
-                    edoc = read_mbin(epath, reg)
-                    for comp in edoc.data.get("Components", []):
-                        if isinstance(comp, dict) and comp.get("__template__") == "cTkAnimationComponentData":
-                            idle = comp.get("Idle", {})
-                            if idle.get("Filename"):
-                                ap = _resolve_mod_file(root_dir, idle["Filename"])
-                                if ap is None:
-                                    issues.append(ValidationIssue("ERROR", "MISSING_ANIM", f"Missing Idle anim: {idle['Filename']}"))
-                                else:
-                                    adoc = read_mbin(ap, reg)
-                                    cname = idle.get("Anim", "IDLE")
-                                    anim_clips.append((cname, int(adoc.data.get("FrameCount", 0))))
-                                    anim_metadata[cname.upper()] = adoc.data
-                            for an in comp.get("Anims", []):
-                                if an.get("Filename"):
-                                    ap = _resolve_mod_file(root_dir, an["Filename"])
-                                    if ap is None:
-                                        issues.append(ValidationIssue("ERROR", "MISSING_ANIM", f"Missing anim: {an['Filename']}"))
-                                    else:
-                                        adoc = read_mbin(ap, reg)
-                                        cname = an.get("Anim", "?")
-                                        anim_clips.append((cname, int(adoc.data.get("FrameCount", 0))))
-                                        anim_metadata[cname.upper()] = adoc.data
+            locators.append(node_info)
         elif ntype == "COLLISION":
             collisions.append(LoadedNodeInfo(name, ntype, wpos, wrot, parent_name, attrs=attrs))
         elif ntype == "MESH":
@@ -784,6 +812,42 @@ def inspect_nms_scene(
         if abs((ll.rot_deg[1] % 360.0) - 90.0) > 1.0:
             issues.append(ValidationIssue("WARN", "LASER_AXIS", f"{ll.name} RotY={ll.rot_deg[1]:.1f}° (NMS turret +X forward usually needs RotY=90°)"))
 
+    # Scan sibling ANIMS/ folder for unlinked .ANIM.MBIN files so they can be previewed & linked in 1 click
+    anim_dirs = [scene_path.parent / "ANIMS", scene_path.parent]
+    for adir in anim_dirs:
+        if not adir.is_dir():
+            continue
+        for ap in sorted(adir.glob("*.ANIM.MBIN")):
+            if ap.resolve().as_posix().lower() in seen_anim_files:
+                continue
+            try:
+                adoc = read_mbin(ap, reg)
+                cname = ap.name[: -len(".ANIM.MBIN")].upper()
+                slug_prefix = scene_path.name.split(".")[0].upper() + "_"
+                if cname.startswith(slug_prefix) and len(cname) > len(slug_prefix):
+                    cname = cname[len(slug_prefix):]
+                fc = int(adoc.data.get("FrameCount", 0))
+                key = cname.upper()
+                if key not in anim_metadata:
+                    anim_clips.append((cname, fc))
+                    anim_metadata[key] = adoc.data
+                    try:
+                        vpath = ap.resolve().relative_to(root_dir).as_posix()
+                    except ValueError:
+                        vpath = ap.name
+                    anim_sources[key] = {
+                        "name": cname,
+                        "slot": "Unlinked",
+                        "anim_type": "Loop",
+                        "speed": 1.0,
+                        "frame_count": fc,
+                        "filename": vpath,
+                        "abs_path": str(ap),
+                        "linked": False,
+                    }
+            except Exception:
+                pass
+
     if not any(i.severity == "ERROR" for i in issues):
         issues.append(ValidationIssue("OK", "PREFLIGHT_PASS", f"All {len(materials)} materials & DDS textures pass 1:1 NMS engine rules!"))
 
@@ -799,6 +863,8 @@ def inspect_nms_scene(
         anim_clips=anim_clips,
         anim_metadata=anim_metadata,
         joint_inv_bind=joint_inv_bind,
+        all_nodes=all_nodes,
+        anim_sources=anim_sources,
     )
 
 
@@ -863,7 +929,8 @@ def evaluate_anim_pose(
             node_anim[nname] = (t_val, r_val)
 
     world_pose: dict[str, tuple[Vec3, Quat]] = {}
-    for j in insp.joints:
+    eval_nodes = insp.all_nodes if getattr(insp, "all_nodes", None) else insp.joints
+    for j in eval_nodes:
         pt, pq = world_pose.get(j.parent_name or "", ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
         at, aq = node_anim.get(j.name, (None, None))
         lt = at if at is not None else j.local_pos
@@ -873,6 +940,126 @@ def evaluate_anim_pose(
         wq = _quat_mul(pq, lq)
         world_pose[j.name] = (wp, wq)
     return world_pose
+
+
+def _bone_world_row_mat(pos: Vec3, q: Quat) -> tuple[float, ...]:
+    qx, qy, qz, qw = q
+    xx, yy, zz = qx * qx, qy * qy, qz * qz
+    xy, xz, yz = qx * qy, qx * qz, qy * qz
+    wx, wy, wz = qw * qx, qw * qy, qw * qz
+    return (
+        1.0 - 2.0 * (yy + zz), 2.0 * (xy + wz), 2.0 * (xz - wy), 0.0,
+        2.0 * (xy - wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz + wx), 0.0,
+        2.0 * (xz + wy), 2.0 * (yz - wx), 1.0 - 2.0 * (xx + yy), 0.0,
+        pos[0], pos[1], pos[2], 1.0,
+    )
+
+
+def _mul_row_mat4(a: tuple[float, ...], b: tuple[float, ...]) -> tuple[float, ...]:
+    return (
+        a[0]*b[0] + a[1]*b[4] + a[2]*b[8]  + a[3]*b[12],
+        a[0]*b[1] + a[1]*b[5] + a[2]*b[9]  + a[3]*b[13],
+        a[0]*b[2] + a[1]*b[6] + a[2]*b[10] + a[3]*b[14],
+        0.0,
+        a[4]*b[0] + a[5]*b[4] + a[6]*b[8]  + a[7]*b[12],
+        a[4]*b[1] + a[5]*b[5] + a[6]*b[9]  + a[7]*b[13],
+        a[4]*b[2] + a[5]*b[6] + a[6]*b[10] + a[7]*b[14],
+        0.0,
+        a[8]*b[0] + a[9]*b[4] + a[10]*b[8]  + a[11]*b[12],
+        a[8]*b[1] + a[9]*b[5] + a[10]*b[9]  + a[11]*b[13],
+        a[8]*b[2] + a[9]*b[6] + a[10]*b[10] + a[11]*b[14],
+        0.0,
+        a[12]*b[0] + a[13]*b[4] + a[14]*b[8]  + a[15]*b[12],
+        a[12]*b[1] + a[13]*b[5] + a[14]*b[9]  + a[15]*b[13],
+        a[12]*b[2] + a[13]*b[6] + a[14]*b[10] + a[15]*b[14],
+        1.0,
+    )
+
+
+def bake_scene_animation_frames(
+    insp: NMSSceneInspection,
+    anim_name: str,
+    max_frames: int = 120,
+) -> tuple[list[list[float]], list[list[dict[str, Any]]], list[int], float]:
+    """Bake vertex + joint positions for `anim_name` supporting LBS skinning, rigid bones, and node animation."""
+    anim_key = anim_name.upper()
+    meta = insp.anim_metadata.get(anim_key)
+    if meta is None:
+        return [], [], [], 30.0
+
+    fcount = max(1, int(meta.get("FrameCount", 1)))
+    sample_count = min(max(1, max_frames), fcount)
+    sampled_indices = (
+        [round(i * (fcount - 1) / max(1, sample_count - 1)) for i in range(sample_count)]
+        if sample_count > 1
+        else [0]
+    )
+
+    node_rest = evaluate_anim_pose(insp, "__REST__", 0)
+
+    joint_by_idx: dict[int, str] = {
+        j.joint_index: j.name for j in insp.joints if j.joint_index is not None and j.joint_index >= 0
+    }
+    inv_bind = getattr(insp, "joint_inv_bind", {}) or {}
+
+    frames_out: list[list[float]] = []
+    joint_frames_out: list[list[dict[str, Any]]] = []
+
+    for fidx in sampled_indices:
+        pose = evaluate_anim_pose(insp, anim_key, fidx)
+        skin_mats: dict[int, tuple[float, ...]] = {}
+        if inv_bind and joint_by_idx:
+            for ji, jname in joint_by_idx.items():
+                if ji in inv_bind and jname in pose:
+                    jp, jq = pose[jname]
+                    skin_mats[ji] = _mul_row_mat4(inv_bind[ji], _bone_world_row_mat(jp, jq))
+
+        frame_pos: list[float] = []
+        for m in insp.meshes:
+            s_idx = getattr(m, "skin_indices", None)
+            s_wgt = getattr(m, "skin_weights", None)
+            target_node = m.parent_bone if (m.parent_bone and m.parent_bone in pose) else (m.name if m.name in pose else None)
+            if s_idx and s_wgt and skin_mats and len(s_idx) == len(m.vertices):
+                for (vx, vy, vz), (j0, j1, j2, j3), (w0, w1, w2, w3) in zip(m.vertices, s_idx, s_wgt):
+                    ox = oy = oz = 0.0
+                    for ji, w in ((j0, w0), (j1, w1), (j2, w2), (j3, w3)):
+                        if w <= 1e-6:
+                            continue
+                        sm_mat = skin_mats.get(ji)
+                        if sm_mat is None:
+                            ox += w * vx
+                            oy += w * vy
+                            oz += w * vz
+                        else:
+                            ox += w * (vx * sm_mat[0] + vy * sm_mat[4] + vz * sm_mat[8] + sm_mat[12])
+                            oy += w * (vx * sm_mat[1] + vy * sm_mat[5] + vz * sm_mat[9] + sm_mat[13])
+                            oz += w * (vx * sm_mat[2] + vy * sm_mat[6] + vz * sm_mat[10] + sm_mat[14])
+                    frame_pos.extend((round(ox, 5), round(oy, 5), round(oz, 5)))
+            elif target_node and target_node in pose and target_node in node_rest:
+                rp, rq = node_rest[target_node]
+                inv_rq = (-rq[0], -rq[1], -rq[2], rq[3])
+                jp, jq = pose[target_node]
+                delta_q = _quat_mul(jq, inv_rq)
+                for wx, wy, wz in m.vertices:
+                    rel = (wx - rp[0], wy - rp[1], wz - rp[2])
+                    rx, ry, rz = _quat_rot(delta_q, rel)
+                    frame_pos.extend((round(jp[0] + rx, 5), round(jp[1] + ry, 5), round(jp[2] + rz, 5)))
+            else:
+                for vx, vy, vz in m.vertices:
+                    frame_pos.extend((round(vx, 5), round(vy, 5), round(vz, 5)))
+        frames_out.append(frame_pos)
+
+        jf_list: list[dict[str, Any]] = []
+        for j in insp.joints:
+            jp, _ = pose.get(j.name, (j.world_pos, (0.0, 0.0, 0.0, 1.0)))
+            jf_list.append({
+                "name": j.name,
+                "parent": j.parent_name or "",
+                "pos": [round(float(jp[0]), 4), round(float(jp[1]), 4), round(float(jp[2]), 4)],
+            })
+        joint_frames_out.append(jf_list)
+
+    return frames_out, joint_frames_out, sampled_indices, 30.0
 
 
 # ============================================================================

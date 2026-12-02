@@ -166,4 +166,94 @@ public class OrionStudioCoreTests
         vm.ClearTextureSlotCommand.Execute("diffuse");
         Assert.Equal(string.Empty, vm.DiffuseTexturePath);
     }
+
+    [Fact]
+    public void InstallLooseModFolder_PromotesRawModelsNmsAssetsToModRoot()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"orion_install_test_{Guid.NewGuid():N}");
+        var srcDir = Path.Combine(tempRoot, "MyTurretMod");
+        var dstDir = Path.Combine(tempRoot, "GAMEDATA", "MODS", "MyTurretMod");
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(srcDir, "src"));
+            File.WriteAllText(Path.Combine(srcDir, "src", "main.luau"), "-- code");
+            File.WriteAllText(Path.Combine(srcDir, "project.orionproj"), "{}");
+
+            var rawModels = Path.Combine(srcDir, "raw", "models");
+            Directory.CreateDirectory(Path.Combine(rawModels, "MODELS", "ORION", "TURRET"));
+            Directory.CreateDirectory(Path.Combine(rawModels, "TEXTURES", "ORION", "TURRET"));
+            Directory.CreateDirectory(Path.Combine(rawModels, "metadata", "reality", "tables"));
+            File.WriteAllText(Path.Combine(rawModels, "MODELS", "ORION", "TURRET", "TURRET.SCENE.MBIN"), "scene");
+            File.WriteAllText(Path.Combine(rawModels, "TEXTURES", "ORION", "TURRET", "DIFFUSE.DDS"), "dds");
+            File.WriteAllText(Path.Combine(rawModels, "metadata", "reality", "tables", "NMS_REALITY_GCBASEBUILDINGTABLE.MBIN"), "table");
+
+            OrionStudio.Core.ViewModels.WorkspaceViewModel.InstallLooseModFolder(srcDir, dstDir);
+
+            Assert.False(Directory.Exists(Path.Combine(dstDir, "raw")));
+            Assert.False(Directory.Exists(Path.Combine(dstDir, "src")));
+            Assert.False(File.Exists(Path.Combine(dstDir, "project.orionproj")));
+            Assert.True(File.Exists(Path.Combine(dstDir, "MODELS", "ORION", "TURRET", "TURRET.SCENE.MBIN")));
+            Assert.True(File.Exists(Path.Combine(dstDir, "TEXTURES", "ORION", "TURRET", "DIFFUSE.DDS")));
+            Assert.True(File.Exists(Path.Combine(dstDir, "metadata", "reality", "tables", "NMS_REALITY_GCBASEBUILDINGTABLE.MBIN")));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AnimationEditor_MoveKeyframe_MovesBoneAndSummaryKeyframes()
+    {
+        var converter = new ModelConverterService(new OrionCliService());
+        var vm = new OrionStudio.Core.ViewModels.AnimationEditorViewModel(converter, (_, _) => { });
+        vm.TimelineMaxFrames = 120;
+        vm.Tracks.Add(new OrionStudio.Core.ViewModels.BoneAnimAssignment
+        {
+            BoneName = "J_Root",
+            AnimMode = "keyframes",
+            KeyframesText = "0:0,0,0; 30:0,45,0; 60:0,0,0"
+        });
+        vm.Tracks.Add(new OrionStudio.Core.ViewModels.BoneAnimAssignment
+        {
+            BoneName = "JointBarrel",
+            AnimMode = "keyframes",
+            KeyframesText = "30:15,0,0"
+        });
+
+        int movedTo = vm.MoveKeyframe("J_Root", 30, 45);
+        Assert.Equal(45, movedTo);
+        Assert.Equal("0:0,0,0; 45:0,45,0; 60:0,0,0", vm.Tracks[0].KeyframesText);
+        Assert.Equal("30:15,0,0", vm.Tracks[1].KeyframesText);
+
+        // Summary move (empty boneName) moves all tracks that have a keyframe at 60 -> 90
+        int summaryMoved = vm.MoveKeyframe("", 60, 90);
+        Assert.Equal(90, summaryMoved);
+        Assert.Equal("0:0,0,0; 45:0,45,0; 90:0,0,0", vm.Tracks[0].KeyframesText);
+    }
+
+    [Fact]
+    public void AnimationEditor_GetAffectedBoneNames_RespectsHierarchyToggle()
+    {
+        var converter = new ModelConverterService(new OrionCliService());
+        var vm = new OrionStudio.Core.ViewModels.AnimationEditorViewModel(converter, (_, _) => { });
+        vm.Joints.Add(new OrionStudio.Core.ViewModels.SceneJointInfo { Name = "J_Root", Parent = "" });
+        vm.Joints.Add(new OrionStudio.Core.ViewModels.SceneJointInfo { Name = "JointBase", Parent = "J_Root" });
+        vm.Joints.Add(new OrionStudio.Core.ViewModels.SceneJointInfo { Name = "JointBarrel", Parent = "JointBase" });
+        vm.Joints.Add(new OrionStudio.Core.ViewModels.SceneJointInfo { Name = "JNT_radar", Parent = "JointBase" });
+
+        Assert.True(vm.AffectChildBones);
+        var fkSet = vm.GetAffectedBoneNames("JointBase");
+        Assert.Contains("JointBase", fkSet);
+        Assert.Contains("JointBarrel", fkSet);
+        Assert.Contains("JNT_radar", fkSet);
+        Assert.DoesNotContain("J_Root", fkSet);
+
+        vm.AffectChildBones = false;
+        var localSet = vm.GetAffectedBoneNames("JointBase");
+        Assert.Single(localSet);
+        Assert.Contains("JointBase", localSet);
+    }
 }

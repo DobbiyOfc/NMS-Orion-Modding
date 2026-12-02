@@ -1690,10 +1690,10 @@ static LRESULT CALLBACK Hook_WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM 
     }
     if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && ((lparam & (1LL << 30)) == 0)) {
         int vk = static_cast<int>(wparam);
-        // Global F8 inside NMS -> launch standalone Orion Mod Guard & Audit Center
-        if (vk == VK_F8) {
+        // Global Shift+F8 inside NMS -> launch standalone Orion Mod Guard & Audit Center
+        if (vk == VK_F8 && (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0) {
             LaunchOrionModGuardProcess(L"--from-game");
-            LogLayerEvent("[MOD_GUARD] Launched OrionStudio.exe --mod-guard via F8.");
+            LogLayerEvent("[MOD_GUARD] Launched OrionStudio.exe --mod-guard via Shift+F8.");
             return 0;
         }
         // Lock-free fast-path: only touch g_core_mtx if a mod actually registered this VK!

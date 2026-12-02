@@ -322,12 +322,12 @@ inline bool ParseManifestJson(const std::string& json, ModManifest& out, std::st
 
 // Package resource limits (mitigate excessive memory allocation before VM boot)
 constexpr size_t MAX_ORIONMOD_FILE_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
-constexpr size_t MAX_ORIONMOD_RAM_BUDGET_BYTES = 256ULL * 1024ULL * 1024ULL; // Global in-RAM budget per package
+constexpr size_t MAX_ORIONMOD_RAM_BUDGET_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL; // Global in-RAM budget per package
 constexpr size_t MAX_ORIONMOD_ENTRIES = 32768;
-constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 128ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ENTRY_BYTES = 512ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_TOTAL_UNCOMPRESSED_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_ASSETS_COUNT = 16384;
-constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 256ULL * 1024ULL * 1024ULL;
+constexpr size_t MAX_ORIONMOD_ASSETS_BYTES = 4ULL * 1024ULL * 1024ULL * 1024ULL;
 constexpr size_t MAX_ORIONMOD_NATIVE_EXT_COUNT = 8;
 
 inline std::string ComputeStreamSha256Hex(std::ifstream& f) {

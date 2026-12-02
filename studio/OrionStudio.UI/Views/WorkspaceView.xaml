@@ -6,7 +6,11 @@
              xmlns:vm="clr-namespace:OrionStudio.Core.ViewModels;assembly=OrionStudio.Core"
              xmlns:tools="clr-namespace:OrionStudio.UI.Views.Tools"
              xmlns:controls="clr-namespace:OrionStudio.UI.Controls"
+             xmlns:services="clr-namespace:OrionStudio.UI.Services"
              Background="{StaticResource Brush.Base}">
+    <UserControl.Resources>
+        <services:NormalizedFractionMarginConverter x:Key="FracMargin" />
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="38" />
@@ -245,8 +249,7 @@
                             <Button DockPanel.Dock="Right" Content="✕" Command="{Binding ToggleProjectExplorerCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" Padding="4,2" ToolTip="Collapse Explorer" />
                             <Border Background="#181B24" BorderBrush="#262B38" BorderThickness="1" CornerRadius="5" Padding="2" VerticalAlignment="Center" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Objects" Command="{Binding SetExplorerModeCommand}" CommandParameter="Objects" Padding="8,2" FontSize="10.5" Cursor="Hand"
-                                            Visibility="{Binding IsOrionBackend, Converter={StaticResource BoolToVis}}">
+                                    <Button Content="Objects" Command="{Binding SetExplorerModeCommand}" CommandParameter="Objects" Padding="8,2" FontSize="10.5" Cursor="Hand">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource OrionFlatButton}">
                                                 <Setter Property="Background" Value="Transparent" />
@@ -914,7 +917,43 @@
                                                                     <ComboBox ItemsSource="{Binding TargetRoles}" SelectedItem="{Binding TargetRole}" Margin="0,2,0,8" />
                                                                     <TextBlock Text="Animation" FontSize="10.5" Foreground="#94A3B8" />
                                                                     <ComboBox ItemsSource="{Binding AnimationModes}" SelectedItem="{Binding AnimationMode}" Margin="0,2,0,10" />
-                                                                    <CheckBox Content="Register in Build Menu" IsChecked="{Binding MakeBuildable}" Foreground="{StaticResource Brush.TextMain}" Margin="0,0,0,8" />
+                                                                    <Border Background="#13161E" BorderBrush="#262B38" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,10">
+                                                        <StackPanel>
+                                                            <DockPanel Margin="0,0,0,4">
+                                                                <Border DockPanel.Dock="Right" Background="#13261E" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="5,1"
+                                                                        Visibility="{Binding MakeBuildable, Converter={StaticResource BoolToVis}}">
+                                                                    <TextBlock Text="BASE BUILDING" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80" />
+                                                                </Border>
+                                                                <CheckBox Content="Register in Build Menu" IsChecked="{Binding MakeBuildable}" FontWeight="SemiBold" Foreground="{StaticResource Brush.TextMain}" VerticalAlignment="Center" />
+                                                            </DockPanel>
+                                                            <StackPanel Margin="0,6,0,0" Visibility="{Binding MakeBuildable, Converter={StaticResource BoolToVis}}">
+                                                                <TextBlock Text="Menu Category" FontSize="10" Foreground="#94A3B8" />
+                                                                <ComboBox ItemsSource="{Binding BuildMenuCategoryOptions}" SelectedItem="{Binding BuildMenuCategory}" Margin="0,2,0,7" FontSize="10.5" />
+
+                                                                <TextBlock Text="Subtitle" FontSize="10" Foreground="#94A3B8" />
+                                                                <TextBox Text="{Binding BuildSubtitle, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontSize="10.5" Margin="0,2,0,7" />
+
+                                                                <TextBlock Text="Build Cost (Resource &amp; Amount)" FontSize="10" Foreground="#94A3B8" />
+                                                                <Grid Margin="0,2,0,8">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="6" />
+                                                                        <ColumnDefinition Width="58" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <ComboBox Grid.Column="0" ItemsSource="{Binding BuildCostResourceOptions}" SelectedItem="{Binding BuildCostResource}" FontSize="10.5" />
+                                                                    <TextBox Grid.Column="2" Text="{Binding BuildCostAmount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" />
+                                                                </Grid>
+
+                                                                <TextBlock Text="Placement Permissions" FontSize="10" Foreground="#94A3B8" Margin="0,0,0,4" />
+                                                                <UniformGrid Columns="2">
+                                                                    <CheckBox Content="Planet" IsChecked="{Binding BuildableOnPlanet}" Foreground="#CBD5E1" FontSize="10" Margin="0,0,4,3" />
+                                                                    <CheckBox Content="Base" IsChecked="{Binding BuildableOnBase}" Foreground="#CBD5E1" FontSize="10" Margin="0,0,0,3" />
+                                                                    <CheckBox Content="Freighter" IsChecked="{Binding BuildableOnFreighter}" Foreground="#CBD5E1" FontSize="10" Margin="0,0,4,0" />
+                                                                    <CheckBox Content="Pick Up" IsChecked="{Binding CanPickUp}" Foreground="#CBD5E1" FontSize="10" />
+                                                                </UniformGrid>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
                                                                     <Expander Header="Advanced (Collision &amp; Texture Size)" IsExpanded="False" Foreground="#94A3B8" FontSize="10.5">
                                                                         <StackPanel Margin="0,8,0,0">
                                                                             <TextBlock Text="Collision Shape" FontSize="10" Foreground="#94A3B8" />
@@ -1047,94 +1086,179 @@
                                     </Grid>
                                 </DataTemplate>
 
-                                <!-- Animation Editor (Modern UE5 Animation Mode: Elevated Cards | 3D Viewport + Sequencer | Anim Outliner + XYZ Details) -->
+                                <!-- Animation Editor (Pro Blender/Roblox/Unity-inspired Workflow: Vector Icons | 3D Gizmo Viewport + Dope-Sheet | Hierarchy + Live Sliders) -->
                                 <DataTemplate DataType="{x:Type vm:AnimationEditorViewModel}">
-                                    <Grid Background="#121419">
+                                    <Grid Background="#0F1117" AllowDrop="True" DragOver="OnAnimEditorDragOver" Drop="OnAnimEditorDrop" Focusable="True" KeyDown="OnAnimEditorKeyDown">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="46" />
                                             <RowDefinition Height="*" />
-                                            <RowDefinition Height="26" />
+                                            <RowDefinition Height="24" />
                                         </Grid.RowDefinitions>
 
-                                        <!-- Modern Top Mode Bar -->
-                                        <Border Grid.Row="0" Background="#171A21" BorderBrush="#262A34" BorderThickness="0,0,0,1" Padding="14,0">
+                                        <!-- Top Mode & Transform Bar -->
+                                        <Border Grid.Row="0" Background="#161922" BorderBrush="#262B38" BorderThickness="0,0,0,1" Padding="12,0">
                                             <DockPanel>
+                                                <!-- Right: File & Compile Actions -->
                                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Content="📂 Open .SCENE.MBIN..." Click="OnAnimEditorOpenSceneClick" AutomationProperties.Name="Open Scene MBIN" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,6,0" />
-                                                    <Button Content="📥 Import Anim (.FBX/.GLB/.ANIM)" Click="OnAnimEditorAttachFileClick" IsEnabled="{Binding HasSceneLoaded}" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" ToolTip="Import external .FBX, .GLB, .GLTF or .ANIM.MBIN animation onto this model" />
-                                                    <Button Content="💾 Save &amp; Compile .ANIM.MBIN" Command="{Binding CompileAndSaveAnimationsCommand}" IsEnabled="{Binding HasSceneLoaded}" AutomationProperties.Name="Compile Animations" Style="{StaticResource OrionPrimaryButton}" Padding="14,5" />
+                                                    <Button Click="OnAnimEditorOpenSceneClick" AutomationProperties.Name="Open Scene MBIN" Style="{StaticResource OrionFlatButton}" Padding="9,5" Margin="0,0,5,0" ToolTip="Open .SCENE.MBIN or .GLB/.FBX/.OBJ/.STL">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M2,4 H7 L9,6 H14 V13 H2 Z" Stroke="#94A3B8" StrokeThickness="1.3" Fill="Transparent" Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                                                            <TextBlock Text="Open" FontSize="11" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Click="OnAnimEditorAttachFileClick" IsEnabled="{Binding CanCompileScene}" Style="{StaticResource OrionFlatButton}" Padding="9,5" Margin="0,0,5,0" ToolTip="Import .FBX / .GLB / .ANIM.MBIN">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M8,2 V10 M5,7 L8,10 L11,7 M3,12 H13" Stroke="#94A3B8" StrokeThickness="1.3" Width="14" Height="14" Stretch="Uniform" Margin="0,0,5,0" />
+                                                            <TextBlock Text="Import" FontSize="11" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Command="{Binding PreviewDraftCommand}" IsEnabled="{Binding CanCompileScene}" Style="{StaticResource OrionFlatButton}" Padding="9,5" Margin="0,0,5,0" ToolTip="Bake &amp; Preview Sequencer Tracks">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M4,3 L12,8 L4,13 Z" Fill="#38BDF8" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" />
+                                                            <TextBlock Text="Preview" FontSize="11" Foreground="#38BDF8" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <Button Command="{Binding CompileAndSaveAnimationsCommand}" IsEnabled="{Binding CanCompileScene}" AutomationProperties.Name="Compile Animations" Style="{StaticResource OrionPrimaryButton}" Padding="12,5">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M3,2 H11 L13,4 V14 H3 Z M5,2 V6 H10 V2 M5,10 H11 V14 H5 Z" Stroke="#FFFFFF" StrokeThickness="1.2" Width="13" Height="13" Stretch="Uniform" Margin="0,0,6,0" />
+                                                            <TextBlock Text="Save &amp; Compile" FontSize="11" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </Button>
                                                 </StackPanel>
+
+                                                <!-- Left: Model Selector & Transform Gizmo Tools -->
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Border Background="#13261E" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="6" Width="28" Height="28" Margin="0,0,10,0">
-                                                        <TextBlock Text="🏃" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    <TextBlock Text="ANIMATION" FontWeight="Bold" FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <ComboBox ItemsSource="{Binding ProjectModels}" SelectedItem="{Binding SelectedProjectModel}" DisplayMemberPath="DisplayName" Width="165" FontSize="10.5" Margin="0,0,8,0" ToolTip="Switch model in project" />
+
+                                                    <Border Width="1" Height="22" Background="#2A303E" Margin="2,0,8,0" />
+
+                                                    <!-- Transform Mode Segmented Bar (Q / W / E) -->
+                                                    <Border Background="#10131A" BorderBrush="#262B38" BorderThickness="1" CornerRadius="5" Padding="2" Margin="0,0,8,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <RadioButton GroupName="AnimGizmoTool" IsChecked="{Binding IsSelectTool, Mode=OneWay}" Command="{Binding SetActiveToolCommand}" CommandParameter="Select" Padding="8,4" ToolTip="Select Bone (Q)">
+                                                                <RadioButton.Template>
+                                                                    <ControlTemplate TargetType="RadioButton">
+                                                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,4">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <Path Data="M3,2 L3,12 L6,9 L9,14 L11,13 L8,8 L12,8 Z" Fill="#CBD5E1" Width="12" Height="12" Stretch="Uniform" Margin="0,0,4,0" />
+                                                                                <TextBlock Text="Select" FontSize="10.5" Foreground="#CBD5E1" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#263248" /></Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </RadioButton.Template>
+                                                            </RadioButton>
+                                                            <RadioButton GroupName="AnimGizmoTool" IsChecked="{Binding IsMoveTool, Mode=OneWay}" Command="{Binding SetActiveToolCommand}" CommandParameter="Move" Padding="8,4" ToolTip="Move Gizmo (W)">
+                                                                <RadioButton.Template>
+                                                                    <ControlTemplate TargetType="RadioButton">
+                                                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,4">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <Path Data="M8,1 V15 M1,8 H15 M6,3 L8,1 L10,3 M6,13 L8,15 L10,13 M3,6 L1,8 L3,10 M13,6 L15,8 L13,10" Stroke="#38BDF8" StrokeThickness="1.3" Width="13" Height="13" Stretch="Uniform" Margin="0,0,4,0" />
+                                                                                <TextBlock Text="Move" FontSize="10.5" Foreground="#E2E8F0" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1E3A5F" /></Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </RadioButton.Template>
+                                                            </RadioButton>
+                                                            <RadioButton GroupName="AnimGizmoTool" IsChecked="{Binding IsRotateTool, Mode=OneWay}" Command="{Binding SetActiveToolCommand}" CommandParameter="Rotate" Padding="8,4" ToolTip="Rotate Gizmo (E)">
+                                                                <RadioButton.Template>
+                                                                    <ControlTemplate TargetType="RadioButton">
+                                                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,4">
+                                                                            <StackPanel Orientation="Horizontal">
+                                                                                <Path Data="M13,8 A5,5 0 1,1 8,3 M8,1 L11,3 L8,5" Stroke="#F59E0B" StrokeThickness="1.4" Fill="Transparent" Width="13" Height="13" Stretch="Uniform" Margin="0,0,4,0" />
+                                                                                <TextBlock Text="Rotate" FontSize="10.5" Foreground="#E2E8F0" />
+                                                                            </StackPanel>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#422D13" /></Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </RadioButton.Template>
+                                                            </RadioButton>
+                                                        </StackPanel>
                                                     </Border>
-                                                    <TextBlock Text="Animation Mode" FontWeight="SemiBold" FontSize="13.5" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                                    <Border Background="#0F1B17" BorderBrush="#1F4A37" BorderThickness="1" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding ModelStatsBadge}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#4ADE80" />
-                                                    </Border>
+
+                                                    <!-- Hierarchy FK, Auto-Key & Manual Keyframe -->
+                                                    <ToggleButton IsChecked="{Binding AffectChildBones}" Padding="8,4" Margin="0,0,5,0"
+                                                                  ToolTip="Hierarchy (FK): when ON, moving/rotating a joint also moves its child joints and attached meshes. Turn OFF to move only the selected joint.">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="🔗 Hierarchy" FontSize="10.5" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </ToggleButton>
+                                                    <ToggleButton IsChecked="{Binding AutoKeyEnabled}" Padding="8,4" Margin="0,0,5,0" ToolTip="Auto-Key: automatically record keyframes when moving/rotating bones">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Ellipse Width="8" Height="8" Fill="#EF4444" Margin="0,0,5,0" />
+                                                            <TextBlock Text="Auto-Key" FontSize="10.5" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </ToggleButton>
+                                                    <Button Command="{Binding AddKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,4" ToolTip="Insert Keyframe at Current Frame (K)">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Path Data="M8,2 L13,8 L8,14 L3,8 Z" Fill="#FBBF24" Width="11" Height="11" Stretch="Uniform" Margin="0,0,4,0" />
+                                                            <TextBlock Text="+ Key" FontSize="10.5" Foreground="#FBBF24" />
+                                                        </StackPanel>
+                                                    </Button>
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>
 
-                                        <!-- Main 4-Zone Body -->
+                                        <!-- Main 3-Column Body -->
                                         <Grid Grid.Row="1">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="236" />
+                                                <ColumnDefinition Width="228" />
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="304" />
+                                                <ColumnDefinition Width="300" />
                                             </Grid.ColumnDefinitions>
 
-                                            <!-- ZONE 1 (Left): Animation Toolbox + Presets + Clips -->
-                                            <Border Grid.Column="0" Background="#15181F" BorderBrush="#242832" BorderThickness="0,0,1,0">
+                                            <!-- LEFT: Clips & Quick Presets -->
+                                            <Border Grid.Column="0" Background="#141720" BorderBrush="#242936" BorderThickness="0,0,1,0">
                                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                                     <StackPanel Margin="10">
-                                                        <Border Background="#1A1D25" BorderBrush="#272C37" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,10">
+                                                        <Border Background="#191D28" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,0,0,10">
                                                             <StackPanel>
-                                                                <TextBlock Text="Animation Tools" FontWeight="SemiBold" FontSize="11.5" Foreground="#E2E8F0" Margin="2,0,0,6" />
+                                                                <DockPanel Margin="0,0,0,6">
+                                                                    <TextBlock Text="CLIPS" FontWeight="Bold" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
+                                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ExistingClips.Count}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#38BDF8" />
+                                                                </DockPanel>
+                                                                <!-- Quick New Clip Creator -->
+                                                                <Grid Margin="0,0,0,6">
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="*" />
+                                                                        <ColumnDefinition Width="4" />
+                                                                        <ColumnDefinition Width="64" />
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBox Grid.Column="0" Text="{Binding NewClipName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" ToolTip="New clip name (e.g. IDLE, FIRE, DEPLOY)" />
+                                                                    <ComboBox Grid.Column="2" ItemsSource="{Binding NewClipTypeOptions}" SelectedItem="{Binding NewClipType}" FontSize="9.5" />
+                                                                </Grid>
+                                                                <Button Content="+ New Clip" Command="{Binding CreateNewClipCommand}" IsEnabled="{Binding HasSceneLoaded}" Style="{StaticResource OrionPrimaryButton}" Padding="6,4" FontSize="10.5" Margin="0,0,0,7" ToolTip="Create a new animation clip and start posing bones" />
+                                                                <ListBox ItemsSource="{Binding ExistingClips}" SelectedItem="{Binding SelectedClip}" MinHeight="95" MaxHeight="185" Background="#10131A" BorderBrush="#242936" Foreground="#E2E8F0" Margin="0,0,0,6">
+                                                                    <ListBox.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <StackPanel Orientation="Horizontal" Margin="3,3">
+                                                                                <Ellipse Width="6" Height="6" Fill="#22C55E" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                                                <TextBlock Text="{Binding DisplayLabel}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#E2E8F0" />
+                                                                            </StackPanel>
+                                                                        </DataTemplate>
+                                                                    </ListBox.ItemTemplate>
+                                                                </ListBox>
                                                                 <UniformGrid Columns="3">
-                                                                    <Button Command="{Binding SetActiveToolCommand}" CommandParameter="Select" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Select Bone / Joint">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="⌖" FontSize="14" HorizontalAlignment="Center" Foreground="#38BDF8" />
-                                                                            <TextBlock Text="Select" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
-                                                                    <Button Command="{Binding SetActiveToolCommand}" CommandParameter="Poses" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Pose &amp; Keyframe Presets">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="🤸" FontSize="13" HorizontalAlignment="Center" />
-                                                                            <TextBlock Text="Poses" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
-                                                                    <Button Click="OnAnimEditorAttachFileClick" IsEnabled="{Binding HasSceneLoaded}" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Import .FBX / .GLB / .ANIM.MBIN Animation">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="📥" FontSize="13" HorizontalAlignment="Center" />
-                                                                            <TextBlock Text="Import" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
-                                                                    <Button Command="{Binding AddKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Insert Keyframe at Current Frame">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="◆+" FontSize="12" HorizontalAlignment="Center" Foreground="#FBBF24" />
-                                                                            <TextBlock Text="Key" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
-                                                                    <Button Command="{Binding MirrorTrackYawCommand}" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Mirror Yaw / Amplitude">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="⇄" FontSize="13" HorizontalAlignment="Center" Foreground="#C084FC" />
-                                                                            <TextBlock Text="Mirror" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
-                                                                    <Button Command="{Binding ResetDetailTransformCommand}" Style="{StaticResource OrionFlatButton}" Padding="4,7" Margin="2" ToolTip="Reset Bone Pose">
-                                                                        <StackPanel HorizontalAlignment="Center">
-                                                                            <TextBlock Text="↺" FontSize="13" HorizontalAlignment="Center" Foreground="#F87171" />
-                                                                            <TextBlock Text="Reset" FontSize="9.5" HorizontalAlignment="Center" />
-                                                                        </StackPanel>
-                                                                    </Button>
+                                                                    <Button Content="Edit" Command="{Binding EditSelectedClipCommand}" IsEnabled="{Binding CanCompileScene}" Style="{StaticResource OrionFlatButton}" Padding="4,4" Margin="0,0,3,0" FontSize="10" ToolTip="Load clip keyframes into timeline" />
+                                                                    <Button Content="Link" Command="{Binding LinkSelectedClipCommand}" IsEnabled="{Binding CanCompileScene}" Style="{StaticResource OrionFlatButton}" Padding="4,4" Margin="0,0,3,0" FontSize="10" ToolTip="Link unlinked .ANIM.MBIN" />
+                                                                    <Button Content="Remove" Command="{Binding DeleteSelectedClipCommand}" IsEnabled="{Binding CanCompileScene}" Style="{StaticResource OrionFlatButton}" Padding="4,4" FontSize="10" Foreground="#F87171" ToolTip="Remove clip from entity" />
                                                                 </UniformGrid>
                                                             </StackPanel>
                                                         </Border>
 
-                                                        <Border Background="#1A1D25" BorderBrush="#272C37" BorderThickness="1" CornerRadius="8" Padding="9" Margin="0,0,0,10">
-                                                            <Expander Header="Quick Presets (1-Click)" IsExpanded="True" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold">
+                                                        <Border Background="#191D28" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,0,0,10">
+                                                            <Expander Header="QUICK PRESETS" IsExpanded="True" Foreground="#94A3B8" FontSize="10.5" FontWeight="Bold">
                                                                 <WrapPanel Margin="0,8,0,0">
+                                                                    <Button Content="Idle Breathe" Command="{Binding ApplyPresetCommand}" CommandParameter="idle_breathe" Style="{StaticResource OrionFlatButton}" Padding="7,4" Margin="0,0,4,4" FontSize="10" />
+                                                                    <Button Content="Turntable 360" Command="{Binding ApplyPresetCommand}" CommandParameter="turntable" Style="{StaticResource OrionFlatButton}" Padding="7,4" Margin="0,0,4,4" FontSize="10" />
                                                                     <Button Content="Turret Sweep" Command="{Binding ApplyPresetCommand}" CommandParameter="turret_sweep" Style="{StaticResource OrionFlatButton}" Padding="7,4" Margin="0,0,4,4" FontSize="10" />
                                                                     <Button Content="Radar Spin" Command="{Binding ApplyPresetCommand}" CommandParameter="radar_spin" Style="{StaticResource OrionFlatButton}" Padding="7,4" Margin="0,0,4,4" FontSize="10" />
                                                                     <Button Content="Barrel Recoil" Command="{Binding ApplyPresetCommand}" CommandParameter="barrel_recoil" Style="{StaticResource OrionFlatButton}" Padding="7,4" Margin="0,0,4,4" FontSize="10" />
@@ -1144,145 +1268,326 @@
                                                             </Expander>
                                                         </Border>
 
-                                                        <Border Background="#1A1D25" BorderBrush="#272C37" BorderThickness="1" CornerRadius="8" Padding="9">
+                                                        <Border Background="#191D28" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="6" Padding="9">
                                                             <StackPanel>
-                                                                <TextBlock Text="Compiled .ANIM.MBIN Clips" FontWeight="SemiBold" FontSize="11.5" Foreground="#E2E8F0" Margin="0,0,0,6" />
-                                                                <ListBox ItemsSource="{Binding ExistingClips}" SelectedItem="{Binding SelectedClip}" MinHeight="110" MaxHeight="220" Background="#12141A" BorderBrush="#262A34" Foreground="#E2E8F0">
-                                                                    <ListBox.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <StackPanel Orientation="Horizontal" Margin="3,3">
-                                                                                <Ellipse Width="6" Height="6" Fill="#4ADE80" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                                                <TextBlock Text="{Binding DisplayLabel}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="#4ADE80" />
-                                                                            </StackPanel>
-                                                                        </DataTemplate>
-                                                                    </ListBox.ItemTemplate>
-                                                                </ListBox>
+                                                                <TextBlock Text="MODEL INFO" FontWeight="Bold" FontSize="10.5" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                                                <TextBlock Text="{Binding ModelStatsBadge}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#4ADE80" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                                                <TextBlock Text="{Binding SkinningModeBadge}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#38BDF8" />
                                                             </StackPanel>
                                                         </Border>
                                                     </StackPanel>
                                                 </ScrollViewer>
                                             </Border>
 
-                                            <!-- CENTER: 3D Viewport (Top) + Sequencer Timeline (Bottom) -->
+                                            <!-- CENTER: 3D Viewport (Top) + Dope-Sheet Timeline (Bottom) -->
                                             <Grid Grid.Column="1">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="*" />
-                                                    <RowDefinition Height="236" />
+                                                    <RowDefinition Height="244" />
                                                 </Grid.RowDefinitions>
 
-                                                <!-- 3D Viewport with Floating Glass HUD -->
-                                                <Grid Grid.Row="0" Background="#0F1116">
-                                                    <helix:HelixViewport3D x:Name="AnimEditorViewport" ModelUpDirection="0,1,0" ShowCoordinateSystem="True" ZoomExtentsWhenLoaded="True" Loaded="OnAnimEditorViewportLoaded">
+                                                <!-- 3D Viewport -->
+                                                <Grid Grid.Row="0" Background="#0D0F14">
+                                                    <helix:HelixViewport3D x:Name="AnimEditorViewport" ModelUpDirection="0,1,0" ShowCoordinateSystem="True" ZoomExtentsWhenLoaded="True"
+                                                                           Loaded="OnAnimEditorViewportLoaded"
+                                                                           MouseDown="OnAnimEditorViewportMouseDown"
+                                                                           MouseMove="OnAnimEditorViewportMouseMove"
+                                                                           MouseUp="OnAnimEditorViewportMouseUp">
                                                         <helix:HelixViewport3D.Camera>
                                                             <PerspectiveCamera Position="3.8,2.2,3.8" LookDirection="-3.8,-1.4,-3.8" UpDirection="0,1,0" FieldOfView="45" />
                                                         </helix:HelixViewport3D.Camera>
                                                         <helix:DefaultLights />
-                                                        <helix:GridLinesVisual3D Width="10" Length="10" MinorDistance="1" MajorDistance="2" Thickness="0.02" Normal="0,1,0" Fill="#2DD4BF" />
-                                                        <ModelVisual3D />
-                                                        <ModelVisual3D />
+                                                        <ModelVisual3D>
+                                                            <ModelVisual3D.Content>
+                                                                <AmbientLight Color="#606060" />
+                                                            </ModelVisual3D.Content>
+                                                        </ModelVisual3D>
+                                                        <helix:GridLinesVisual3D Width="16" Length="16" MinorDistance="1" MajorDistance="2" Thickness="0.03" Normal="0,1,0" Fill="#3B475E" Visible="{Binding ShowViewportGrid}" />
                                                     </helix:HelixViewport3D>
 
-                                                    <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" Background="#CC151820" BorderBrush="#2A2F3B" BorderThickness="1" CornerRadius="6" Padding="4">
-                                                        <Button Command="{Binding ToggleSkeletonOverlayCommand}" Style="{StaticResource OrionFlatButton}" Padding="9,3" ToolTip="Show/Hide 3D JOINT Skeleton">
-                                                            <TextBlock Text="🦴 Bones" FontSize="10.5" Foreground="#FBBF24" />
-                                                        </Button>
-                                                    </Border>
-                                                    <Border VerticalAlignment="Top" HorizontalAlignment="Right" Margin="12" Background="#CC151820" BorderBrush="#2A2F3B" BorderThickness="1" CornerRadius="6" Padding="4">
+                                                    <!-- Top-Left HUD: Skeleton & Grid -->
+                                                    <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10" Background="#CC141720" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="5" Padding="3">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Button Content="Fit" Click="OnConverterCameraFitClick" Style="{StaticResource OrionFlatButton}" Padding="8,3" Margin="0,0,3,0" />
-                                                            <Button Content="Front" Click="OnConverterCameraFrontClick" Style="{StaticResource OrionFlatButton}" Padding="8,3" Margin="0,0,3,0" />
-                                                            <Button Content="Top" Click="OnConverterCameraTopClick" Style="{StaticResource OrionFlatButton}" Padding="8,3" />
+                                                            <Button Command="{Binding ToggleSkeletonOverlayCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,3" Margin="0,0,2,0" ToolTip="Toggle 3D Skeleton">
+                                                                <TextBlock Text="Skeleton" FontSize="10" Foreground="#FBBF24" />
+                                                            </Button>
+                                                            <Button Command="{Binding ToggleViewportGridCommand}" Style="{StaticResource OrionFlatButton}" Padding="8,3" ToolTip="Toggle Grid">
+                                                                <TextBlock Text="Grid" FontSize="10" Foreground="#2DD4BF" />
+                                                            </Button>
                                                         </StackPanel>
+                                                    </Border>
+
+                                                    <!-- Top-Right HUD: Camera Presets -->
+                                                    <Border VerticalAlignment="Top" HorizontalAlignment="Right" Margin="10" Background="#CC141720" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="5" Padding="3">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Button Content="Fit (F)" Click="OnConverterCameraFitClick" Style="{StaticResource OrionFlatButton}" Padding="7,3" Margin="0,0,2,0" FontSize="10" />
+                                                            <Button Content="Front" Click="OnConverterCameraFrontClick" Style="{StaticResource OrionFlatButton}" Padding="7,3" Margin="0,0,2,0" FontSize="10" />
+                                                            <Button Content="Top" Click="OnConverterCameraTopClick" Style="{StaticResource OrionFlatButton}" Padding="7,3" FontSize="10" />
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- Bottom-Left Workflow Guide Pill -->
+                                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="10" Background="#CC141720" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="5" Padding="8,4">
+                                                        <TextBlock Text="1. Click bone  •  2. Drag Move (W) / Rotate (E) gizmo or sliders  •  3. Move timeline (Auto-Key records ◆)" FontSize="10" Foreground="#94A3B8" />
+                                                    </Border>
+
+                                                    <!-- Smart Banner: Auto-Rig -->
+                                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="10,10,10,36" Background="#E61E1B18" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10,6"
+                                                            Visibility="{Binding NeedsAutoRig, Converter={StaticResource BoolToVis}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="No JOINTs found in this model." Foreground="#FDE68A" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                            <Button Content="Auto-Rig (Create ROOT_JNT)" Command="{Binding AutoRigCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="10,4" FontSize="10.5" />
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- Smart Banner: Raw Model -->
+                                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="10,10,10,36" Background="#E6141C2B" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="10,6"
+                                                            Visibility="{Binding IsRawModel, Converter={StaticResource BoolToVis}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="Previewing raw 3D model. Convert to NMS to compile .ANIM.MBIN." Foreground="#BAE6FD" FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                                            <Button Content="Convert to NMS" Command="{Binding ConvertRawModelCommand}" Style="{StaticResource OrionPrimaryButton}" Padding="10,4" FontSize="10.5" />
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <!-- Loading Overlay -->
+                                                    <Border Background="#B00B0E14" Visibility="{Binding IsLoadingAny, Converter={StaticResource BoolToVis}}">
+                                                        <Border Background="#161922" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="8" Padding="18,12" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="260">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding LoadingMessage}" Foreground="#E2E8F0" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                                                <ProgressBar IsIndeterminate="True" Height="4" Foreground="#38BDF8" Background="#0F1117" BorderThickness="0" />
+                                                            </StackPanel>
+                                                        </Border>
                                                     </Border>
                                                 </Grid>
 
-                                                <!-- ZONE 3 (Center Bottom): Sequencer & Keyframe Timeline -->
-                                                <Grid Grid.Row="1" Background="#14171D">
+                                                <!-- Roblox-Style Dope-Sheet Timeline -->
+                                                <Grid Grid.Row="1" Background="#161922">
                                                     <Grid.RowDefinitions>
-                                                        <RowDefinition Height="38" />
+                                                        <RowDefinition Height="34" />
+                                                        <RowDefinition Height="24" />
                                                         <RowDefinition Height="*" />
                                                     </Grid.RowDefinitions>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="260" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
 
-                                                    <Border Grid.Row="0" Background="#191D25" BorderBrush="#262A34" BorderThickness="0,1,0,1" Padding="10,0">
-                                                        <DockPanel>
-                                                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                                                                <Button Content="+ Track" Command="{Binding AddTrackCommand}" Style="{StaticResource OrionFlatButton}" Padding="9,3" Margin="0,0,4,0" Foreground="#4ADE80" />
-                                                                <Button Content="◆+ Key" Command="{Binding AddKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="9,3" Margin="0,0,10,0" Foreground="#FBBF24" />
-                                                                <Button Content="|◀" Command="{Binding FirstFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" Margin="0,0,2,0" ToolTip="First Frame" />
-                                                                <Button Content="◀◆" Command="{Binding PrevKeyframeCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" Margin="0,0,2,0" ToolTip="Step Back 5 Frames" />
-                                                                <Button Content="▶ / ⏸" Click="OnAnimEditorPlayPauseClick" Style="{StaticResource OrionFlatButton}" Padding="9,2" Margin="0,0,2,0" Foreground="#4ADE80" ToolTip="Play / Pause" />
-                                                                <Button Content="■" Click="OnAnimEditorStopClick" Style="{StaticResource OrionFlatButton}" Padding="6,2" Margin="0,0,2,0" ToolTip="Stop" />
-                                                                <Button Content="◆▶" Command="{Binding NextKeyframeCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" Margin="0,0,2,0" ToolTip="Step Forward 5 Frames" />
-                                                                <Button Content="▶|" Command="{Binding LastFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" ToolTip="Last Frame" />
-                                                            </StackPanel>
-                                                            <Border DockPanel.Dock="Right" Background="#111318" BorderBrush="#2B303C" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0">
-                                                                <TextBlock FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#FBBF24">
-                                                                    <Run Text="Frame " /><Run Text="{Binding CurrentFrame, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding TimelineMaxFrames, Mode=OneWay}" /><Run Text=" • 30 FPS" />
-                                                                </TextBlock>
+                                                    <!-- Row 0 Col 0: Clip Badge + Transport Controls -->
+                                                    <Border Grid.Row="0" Grid.Column="0" Background="#1D202B" BorderBrush="#2A2F3D" BorderThickness="0,1,1,1" Padding="6,0">
+                                                        <DockPanel VerticalAlignment="Center">
+                                                            <Border Background="#11131A" BorderBrush="#2E3444" BorderThickness="1" CornerRadius="4" Padding="6,2" Margin="0,0,5,0">
+                                                                <TextBlock Text="{Binding SelectedClip.Name, FallbackValue='IDLE'}" FontSize="10" FontWeight="SemiBold" Foreground="#E2E8F0" MaxWidth="68" TextTrimming="CharacterEllipsis" />
                                                             </Border>
-                                                            <Slider Minimum="0" Maximum="{Binding TimelineMaxFrames}" Value="{Binding CurrentFrame, Mode=TwoWay}" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" Margin="14,0" ValueChanged="OnAnimEditorSliderChanged" />
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Command="{Binding FirstFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="4,3" ToolTip="First Frame">
+                                                                    <Path Data="M3,2 V10 M10,2 L5,6 L10,10 Z" Stroke="#CBD5E1" StrokeThickness="1.2" Fill="#CBD5E1" Width="9" Height="9" Stretch="Uniform" />
+                                                                </Button>
+                                                                <Button Command="{Binding StepFrameCommand}" CommandParameter="-1" Style="{StaticResource OrionFlatButton}" Padding="4,3" ToolTip="Previous Frame (Left)">
+                                                                    <Path Data="M9,2 L4,6 L9,10 Z" Fill="#CBD5E1" Width="8" Height="8" Stretch="Uniform" />
+                                                                </Button>
+                                                                <Button Click="OnAnimEditorPlayPauseClick" Style="{StaticResource OrionFlatButton}" Padding="5,3" ToolTip="Play / Pause (Space)">
+                                                                    <Path Data="M3,2 L11,6 L3,10 Z" Fill="#4ADE80" Width="10" Height="10" Stretch="Uniform" />
+                                                                </Button>
+                                                                <Button Click="OnAnimEditorStopClick" Style="{StaticResource OrionFlatButton}" Padding="4,3" ToolTip="Stop">
+                                                                    <Rectangle Fill="#F87171" Width="8" Height="8" />
+                                                                </Button>
+                                                                <Button Command="{Binding StepFrameCommand}" CommandParameter="1" Style="{StaticResource OrionFlatButton}" Padding="4,3" ToolTip="Next Frame (Right)">
+                                                                    <Path Data="M4,2 L9,6 L4,10 Z" Fill="#CBD5E1" Width="8" Height="8" Stretch="Uniform" />
+                                                                </Button>
+                                                                <Button Command="{Binding LastFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="4,3" ToolTip="Last Frame">
+                                                                    <Path Data="M10,2 V10 M3,2 L8,6 L3,10 Z" Stroke="#CBD5E1" StrokeThickness="1.2" Fill="#CBD5E1" Width="9" Height="9" Stretch="Uniform" />
+                                                                </Button>
+                                                                <ToggleButton Content="↻" IsChecked="{Binding LoopPlayback}" Padding="4,1" FontSize="11" Margin="2,0,0,0" ToolTip="Loop" />
+                                                            </StackPanel>
+                                                            <Border DockPanel.Dock="Right" Background="#11131A" BorderBrush="#2E3444" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="4,0,0,0">
+                                                                <TextBlock Text="{Binding TimelineTimeText, Mode=OneWay}" FontFamily="{StaticResource Font.Code}" FontSize="9.5" Foreground="#E2E8F0" />
+                                                            </Border>
                                                         </DockPanel>
                                                     </Border>
 
-                                                    <ListBox Grid.Row="1" ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedTrack}" Background="#12141A" BorderThickness="0" Padding="8,6">
-                                                        <ListBox.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Border Background="#1A1D25" BorderBrush="#282D38" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,5">
-                                                                    <Grid>
+                                                    <!-- Row 0 Col 1: Interactive Time Ruler -->
+                                                    <Border Grid.Row="0" Grid.Column="1" Background="#1A1D27" BorderBrush="#2A2F3D" BorderThickness="0,1,0,1"
+                                                            MouseDown="OnDopeSheetRulerMouseDown" MouseMove="OnDopeSheetRulerMouseMove" MouseUp="OnDopeSheetRulerMouseUp" Cursor="Hand">
+                                                        <Grid x:Name="DopeSheetRulerGrid" Margin="10,0"
+                                                              Loaded="OnDopeSheetRulerGridLoaded"
+                                                              MouseMove="OnDopeSheetRulerGridMouseMove" MouseLeftButtonUp="OnDopeSheetRulerGridMouseUp">
+                                                            <ItemsControl ItemsSource="{Binding TimelineTicks}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                                                                            <StackPanel.Margin>
+                                                                                <MultiBinding Converter="{StaticResource FracMargin}" ConverterParameter="-2">
+                                                                                    <Binding Path="NormalizedX" />
+                                                                                    <Binding Path="ActualWidth" ElementName="DopeSheetRulerGrid" />
+                                                                                </MultiBinding>
+                                                                            </StackPanel.Margin>
+                                                                            <TextBlock Text="{Binding Label}" FontFamily="{StaticResource Font.Code}" FontSize="9" Foreground="#94A3B8" Margin="0,0,0,2" />
+                                                                            <Rectangle Width="1" Height="8" Fill="#475569" HorizontalAlignment="Left" />
+                                                                        </StackPanel>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Grid>
+                                                    </Border>
+
+                                                    <!-- Row 1 Col 0: Rig Header + Add/Remove Key -->
+                                                    <Border Grid.Row="1" Grid.Column="0" Background="#191C26" BorderBrush="#262B38" BorderThickness="0,0,1,1" Padding="8,0">
+                                                        <DockPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="Rig" FontWeight="SemiBold" FontSize="11" Foreground="#CBD5E1" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                            <ComboBox ItemsSource="{Binding PlaybackSpeedOptions}" SelectedItem="{Binding PlaybackSpeed}" Width="48" FontSize="9.5" ToolTip="Playback Speed" />
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                <Button Content="+ Key" Command="{Binding AddKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="5,1" FontSize="9.5" Foreground="#FBBF24" />
+                                                                <Button Content="- Key" Command="{Binding DeleteKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="5,1" FontSize="9.5" Foreground="#F87171" Margin="3,0,0,0" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+
+                                                    <!-- Row 1 Col 1: Summary Keyframes Row -->
+                                                    <Border Grid.Row="1" Grid.Column="1" Background="#161922" BorderBrush="#262B38" BorderThickness="0,0,0,1">
+                                                        <Grid Margin="10,0">
+                                                            <ItemsControl ItemsSource="{Binding SummaryKeyframes}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Grid HorizontalAlignment="Left" VerticalAlignment="Center" Cursor="SizeWE" ToolTip="{Binding Tooltip}" MouseLeftButtonDown="OnDopeSheetKeyframeClick">
+                                                                            <Grid.Margin>
+                                                                                <MultiBinding Converter="{StaticResource FracMargin}" ConverterParameter="-5">
+                                                                                    <Binding Path="NormalizedX" />
+                                                                                    <Binding Path="ActualWidth" ElementName="DopeSheetRulerGrid" />
+                                                                                </MultiBinding>
+                                                                            </Grid.Margin>
+                                                                            <Path Data="M5,0 L10,5 L5,10 L0,5 Z" Width="10" Height="10" Stretch="Uniform">
+                                                                                <Path.Style>
+                                                                                    <Style TargetType="Path">
+                                                                                        <Setter Property="Fill" Value="#CBD5E1" />
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsAtPlayhead}" Value="True">
+                                                                                                <Setter Property="Fill" Value="#60A5FA" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Path.Style>
+                                                                            </Path>
+                                                                        </Grid>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Grid>
+                                                    </Border>
+
+                                                    <!-- Row 2 Col 0..1: Synchronized Bone Rows & Dope-Sheet Diamonds -->
+                                                    <ScrollViewer Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2" VerticalScrollBarVisibility="Auto">
+                                                        <ItemsControl ItemsSource="{Binding DopeSheetRows}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Height="26">
                                                                         <Grid.ColumnDefinitions>
-                                                                            <ColumnDefinition Width="4" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="72" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="74" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="132" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="96" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="48" />
-                                                                            <ColumnDefinition Width="6" />
-                                                                            <ColumnDefinition Width="48" />
-                                                                            <ColumnDefinition Width="6" />
+                                                                            <ColumnDefinition Width="260" />
                                                                             <ColumnDefinition Width="*" />
-                                                                            <ColumnDefinition Width="26" />
                                                                         </Grid.ColumnDefinitions>
-                                                                        <Border Grid.Column="0" Background="#38BDF8" CornerRadius="2" />
-                                                                        <TextBox Grid.Column="2" Text="{Binding ClipName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" ToolTip="Clip Name" />
-                                                                        <ComboBox Grid.Column="4" ItemsSource="{Binding AnimTypeOptions}" SelectedItem="{Binding AnimType}" FontSize="10" />
-                                                                        <ComboBox Grid.Column="6" ItemsSource="{Binding DataContext.AvailableBones, RelativeSource={RelativeSource AncestorType=ListBox}}" SelectedItem="{Binding BoneName}" FontSize="10" />
-                                                                        <ComboBox Grid.Column="8" ItemsSource="{Binding AnimModeOptions}" SelectedItem="{Binding AnimMode}" FontSize="10" />
-                                                                        <TextBox Grid.Column="10" Text="{Binding Amplitude, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" ToolTip="Amplitude / Degrees" />
-                                                                        <TextBox Grid.Column="12" Text="{Binding Frames, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" ToolTip="Frames" />
-                                                                        <TextBox Grid.Column="14" Text="{Binding KeyframesText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" ToolTip="Keyframes (frame:rx,ry,rz; ...)" />
-                                                                        <Button Grid.Column="15" Content="×" Command="{Binding DataContext.RemoveTrackCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Style="{StaticResource OrionFlatButton}" Padding="4,1" Margin="4,0,0,0" />
+                                                                        <Grid.Style>
+                                                                            <Style TargetType="Grid">
+                                                                                <Setter Property="Background" Value="#1B1E28" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsEvenRow}" Value="False">
+                                                                                        <Setter Property="Background" Value="#202430" />
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                        <Setter Property="Background" Value="#263044" />
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Grid.Style>
+
+                                                                        <!-- Left: Bone Name -->
+                                                                        <Border Grid.Column="0" BorderBrush="#262B38" BorderThickness="0,0,1,1" Padding="8,0" Cursor="Hand" MouseLeftButtonDown="OnDopeSheetBoneRowClick">
+                                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                                <Border Width="{Binding IndentWidth}" />
+                                                                                <Path Data="M2,1 L7,5 L2,9 Z" Fill="#64748B" Width="6" Height="8" Stretch="Uniform" Margin="0,0,6,0" />
+                                                                                <TextBlock Text="{Binding BoneName}" FontSize="11" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                                                            </StackPanel>
+                                                                        </Border>
+
+                                                                        <!-- Right: Keyframe Diamonds on this Bone's Row -->
+                                                                        <Border Grid.Column="1" BorderBrush="#262B38" BorderThickness="0,0,0,1">
+                                                                            <Grid Margin="10,0">
+                                                                                <ItemsControl ItemsSource="{Binding Keyframes}">
+                                                                                    <ItemsControl.ItemsPanel>
+                                                                                        <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
+                                                                                    </ItemsControl.ItemsPanel>
+                                                                                    <ItemsControl.ItemTemplate>
+                                                                                        <DataTemplate>
+                                                                                            <Grid HorizontalAlignment="Left" VerticalAlignment="Center" Cursor="SizeWE" ToolTip="{Binding Tooltip}" MouseLeftButtonDown="OnDopeSheetKeyframeClick">
+                                                                                                <Grid.Margin>
+                                                                                                    <MultiBinding Converter="{StaticResource FracMargin}" ConverterParameter="-5">
+                                                                                                        <Binding Path="NormalizedX" />
+                                                                                                        <Binding Path="ActualWidth" ElementName="DopeSheetRulerGrid" />
+                                                                                                    </MultiBinding>
+                                                                                                </Grid.Margin>
+                                                                                                <Path Data="M5,0 L10,5 L5,10 L0,5 Z" Width="10" Height="10" Stretch="Uniform">
+                                                                                                    <Path.Style>
+                                                                                                        <Style TargetType="Path">
+                                                                                                            <Setter Property="Fill" Value="#94A3B8" />
+                                                                                                            <Style.Triggers>
+                                                                                                                <DataTrigger Binding="{Binding IsAtPlayhead}" Value="True">
+                                                                                                                    <Setter Property="Fill" Value="#3B82F6" />
+                                                                                                                </DataTrigger>
+                                                                                                            </Style.Triggers>
+                                                                                                        </Style>
+                                                                                                    </Path.Style>
+                                                                                                </Path>
+                                                                                            </Grid>
+                                                                                        </DataTemplate>
+                                                                                    </ItemsControl.ItemTemplate>
+                                                                                </ItemsControl>
+                                                                            </Grid>
+                                                                        </Border>
                                                                     </Grid>
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ListBox.ItemTemplate>
-                                                    </ListBox>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </ScrollViewer>
+
+                                                    <!-- Blue Vertical Playhead Line spanning Ruler + Summary + All Bone Rows -->
+                                                    <Grid Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Margin="10,0" IsHitTestVisible="False">
+                                                        <Rectangle Width="1.5" Fill="#3B82F6" HorizontalAlignment="Left">
+                                                            <Rectangle.Margin>
+                                                                <MultiBinding Converter="{StaticResource FracMargin}" ConverterParameter="-0.75">
+                                                                    <Binding Path="PlayheadNormalizedX" />
+                                                                    <Binding Path="ActualWidth" ElementName="DopeSheetRulerGrid" />
+                                                                </MultiBinding>
+                                                            </Rectangle.Margin>
+                                                        </Rectangle>
+                                                    </Grid>
                                                 </Grid>
                                             </Grid>
 
-                                            <!-- RIGHT: ZONE 4 (Anim Outliner) + ZONE 5 (Anim Details with X/Y/Z Axis Badges) -->
-                                            <Border Grid.Column="2" Background="#15181F" BorderBrush="#242832" BorderThickness="1,0,0,0">
+                                            <!-- RIGHT: Skeleton Hierarchy + Live Transform Sliders -->
+                                            <Border Grid.Column="2" Background="#141720" BorderBrush="#242936" BorderThickness="1,0,0,0">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="*" />
                                                         <RowDefinition Height="Auto" />
                                                     </Grid.RowDefinitions>
 
-                                                    <!-- ZONE 4: Anim Outliner -->
+                                                    <!-- Hierarchy -->
                                                     <DockPanel Grid.Row="0" Margin="10,10,10,6">
-                                                        <TextBlock DockPanel.Dock="Top" Text="Anim Outliner (JOINT Hierarchy)" FontWeight="SemiBold" FontSize="11.5" Foreground="#F1F5F9" Margin="2,0,0,6" />
-                                                        <TextBox DockPanel.Dock="Top" Text="{Binding BoneSearchQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontSize="10.5" Margin="0,0,0,6" ToolTip="Search bones / joints..." />
-                                                        <Border Background="#111318" BorderBrush="#262A34" BorderThickness="1" CornerRadius="6" Padding="2">
+                                                        <TextBlock DockPanel.Dock="Top" Text="SKELETON HIERARCHY" FontWeight="Bold" FontSize="10.5" Foreground="#94A3B8" Margin="2,0,0,6" />
+                                                        <TextBox DockPanel.Dock="Top" Text="{Binding BoneSearchQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontSize="10.5" Margin="0,0,0,6" ToolTip="Filter bones / nodes..." />
+                                                        <Border Background="#10131A" BorderBrush="#242936" BorderThickness="1" CornerRadius="6" Padding="2">
                                                             <ListBox ItemsSource="{Binding FilteredJoints}" SelectedItem="{Binding SelectedBone}" Background="Transparent" BorderThickness="0" Foreground="#E2E8F0">
                                                                 <ListBox.ItemTemplate>
                                                                     <DataTemplate>
                                                                         <StackPanel Orientation="Horizontal" Margin="2,2">
                                                                             <Border Width="{Binding IndentWidth}" />
-                                                                            <TextBlock Text="🦴 " FontSize="10" Foreground="#FBBF24" VerticalAlignment="Center" />
+                                                                            <Border Background="#1E293B" CornerRadius="3" Padding="4,1" Margin="0,0,5,0">
+                                                                                <TextBlock Text="{Binding NodeType}" FontFamily="{StaticResource Font.Code}" FontSize="8.5" Foreground="#FBBF24" />
+                                                                            </Border>
                                                                             <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#38BDF8" VerticalAlignment="Center" />
                                                                         </StackPanel>
                                                                     </DataTemplate>
@@ -1291,15 +1596,35 @@
                                                         </Border>
                                                     </DockPanel>
 
-                                                    <!-- ZONE 5: Anim Details -->
-                                                    <Border Grid.Row="1" Background="#1A1D25" BorderBrush="#272C37" BorderThickness="1" CornerRadius="8" Margin="10,0,10,10" Padding="10">
+                                                    <!-- Live Transform Inspector -->
+                                                    <Border Grid.Row="1" Background="#191D28" BorderBrush="#262C3A" BorderThickness="1" CornerRadius="6" Margin="10,0,10,10" Padding="10">
                                                         <StackPanel>
                                                             <DockPanel Margin="0,0,0,8">
-                                                                <Button DockPanel.Dock="Right" Content="↺ Reset" Command="{Binding ResetDetailTransformCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="9.5" />
-                                                                <TextBlock Text="{Binding SelectedBone.Name, FallbackValue='Anim Details'}" FontWeight="SemiBold" FontSize="12" Foreground="#F8FAFC" VerticalAlignment="Center" />
+                                                                <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetDetailTransformCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,2" FontSize="9.5" />
+                                                                <TextBlock Text="{Binding SelectedBone.Name, FallbackValue='TRANSFORM'}" FontWeight="SemiBold" FontSize="11.5" Foreground="#F8FAFC" VerticalAlignment="Center" />
                                                             </DockPanel>
 
-                                                            <TextBlock Text="Location" FontSize="10" Foreground="#94A3B8" Margin="0,0,0,3" />
+                                                            <TextBlock Text="ROTATION (°) — Drag sliders or 3D Gizmo" FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,4" />
+                                                            <Grid Margin="0,0,0,3">
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /><ColumnDefinition Width="46" /></Grid.ColumnDefinitions>
+                                                                <TextBlock Text="X" FontWeight="Bold" FontSize="10" Foreground="#EF4444" VerticalAlignment="Center" />
+                                                                <Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding KeyframeRotX, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0" />
+                                                                <TextBox Grid.Column="2" Text="{Binding KeyframeRotX, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
+                                                            </Grid>
+                                                            <Grid Margin="0,0,0,3">
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /><ColumnDefinition Width="46" /></Grid.ColumnDefinitions>
+                                                                <TextBlock Text="Y" FontWeight="Bold" FontSize="10" Foreground="#22C55E" VerticalAlignment="Center" />
+                                                                <Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding KeyframeRotY, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0" />
+                                                                <TextBox Grid.Column="2" Text="{Binding KeyframeRotY, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
+                                                            </Grid>
+                                                            <Grid Margin="0,0,0,8">
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /><ColumnDefinition Width="46" /></Grid.ColumnDefinitions>
+                                                                <TextBlock Text="Z" FontWeight="Bold" FontSize="10" Foreground="#3B82F6" VerticalAlignment="Center" />
+                                                                <Slider Grid.Column="1" Minimum="-180" Maximum="180" Value="{Binding KeyframeRotZ, Mode=TwoWay}" VerticalAlignment="Center" Margin="4,0" />
+                                                                <TextBox Grid.Column="2" Text="{Binding KeyframeRotZ, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
+                                                            </Grid>
+
+                                                            <TextBlock Text="LOCATION" FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,3" />
                                                             <Grid Margin="0,0,0,7">
                                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                                                 <Border Grid.Column="0" Background="#EF4444" CornerRadius="2,0,0,2" />
@@ -1310,22 +1635,8 @@
                                                                 <TextBox Grid.Column="7" Text="{Binding DetailLocZ, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
                                                             </Grid>
 
-                                                            <DockPanel Margin="0,0,0,3">
-                                                                <Button DockPanel.Dock="Right" Content="◆+ Key" Command="{Binding AddKeyframeAtCurrentFrameCommand}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="9.5" Foreground="#FBBF24" />
-                                                                <TextBlock Text="Rotation (°)" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center" />
-                                                            </DockPanel>
-                                                            <Grid Margin="0,0,0,7">
-                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                                                <Border Grid.Column="0" Background="#EF4444" CornerRadius="2,0,0,2" />
-                                                                <TextBox Grid.Column="1" Text="{Binding KeyframeRotX, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
-                                                                <Border Grid.Column="3" Background="#22C55E" CornerRadius="2,0,0,2" />
-                                                                <TextBox Grid.Column="4" Text="{Binding KeyframeRotY, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
-                                                                <Border Grid.Column="6" Background="#3B82F6" CornerRadius="2,0,0,2" />
-                                                                <TextBox Grid.Column="7" Text="{Binding KeyframeRotZ, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
-                                                            </Grid>
-
-                                                            <TextBlock Text="Scale" FontSize="10" Foreground="#94A3B8" Margin="0,0,0,3" />
-                                                            <Grid Margin="0,0,0,10">
+                                                            <TextBlock Text="SCALE" FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,3" />
+                                                            <Grid Margin="0,0,0,8">
                                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /><ColumnDefinition Width="4" /><ColumnDefinition Width="4" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                                                 <Border Grid.Column="0" Background="#EF4444" CornerRadius="2,0,0,2" />
                                                                 <TextBox Grid.Column="1" Text="{Binding DetailScaleX, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
@@ -1335,18 +1646,16 @@
                                                                 <TextBox Grid.Column="7" Text="{Binding DetailScaleZ, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10" />
                                                             </Grid>
 
-                                                            <Button Content="⚡ Send PlayAnim to Luau" Command="{Binding SendLuauToScriptCommand}" IsEnabled="{Binding HasSceneLoaded}" Style="{StaticResource OrionPrimaryButton}" Margin="0,0,0,6"
+                                                            <Button Content="Send PlayAnim to Luau" Command="{Binding SendLuauToScriptCommand}" IsEnabled="{Binding HasSceneLoaded}" Style="{StaticResource OrionFlatButton}" Margin="0,0,0,4"
                                                                     Visibility="{Binding DataContext.IsOrionBackend, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
-                                                            <TextBox Text="{Binding LuauSnippet, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" Height="58" VerticalScrollBarVisibility="Auto" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="9.5"
-                                                                     Visibility="{Binding DataContext.IsOrionBackend, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
                                                         </StackPanel>
                                                     </Border>
                                                 </Grid>
                                             </Border>
                                         </Grid>
 
-                                        <Border Grid.Row="2" Background="#101216" BorderBrush="#242832" BorderThickness="0,1,0,0" Padding="12,0">
-                                            <TextBlock Text="{Binding StatusSummary}" FontFamily="{StaticResource Font.Code}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" />
+                                        <Border Grid.Row="2" Background="#0B0D12" BorderBrush="#242936" BorderThickness="0,1,0,0" Padding="12,0">
+                                            <TextBlock Text="{Binding StatusSummary}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#94A3B8" VerticalAlignment="Center" />
                                         </Border>
                                     </Grid>
                                 </DataTemplate>

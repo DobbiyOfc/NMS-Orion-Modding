@@ -875,6 +875,21 @@ def compile_pbr_textures_for_nms(
         if mat_name and mat_name.upper() in explicit_map:
             submesh_textures[sm_name] = _compile_set(mat_name, explicit_map[mat_name.upper()])
             continue
+        # Substring / suffix match against explicit_map (e.g. material 'UV_2' -> 'TURRETLP_UV_2')
+        matched_exp = None
+        for cand in (mat_name.upper(), sm_name.upper()):
+            if not cand:
+                continue
+            for ek, evals in explicit_map.items():
+                ek_u = ek.upper()
+                if ek_u.endswith("_" + cand) or cand in ek_u or ek_u in cand:
+                    matched_exp = (ek_u, evals)
+                    break
+            if matched_exp is not None:
+                break
+        if matched_exp is not None:
+            submesh_textures[sm_name] = _compile_set(matched_exp[0], matched_exp[1])
+            continue
         if "*" in explicit_map:
             submesh_textures[sm_name] = _compile_set("DEFAULT", explicit_map["*"])
             continue

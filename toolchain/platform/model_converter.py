@@ -1708,6 +1708,24 @@ def extract_embedded_textures(src_path: Path, staging_dir: Path) -> dict[str, di
                         role = "diffuse" if cmd == "map_kd" else ("normal" if cmd in ("map_bump", "bump") else "masks")
                         out.setdefault(cur_name, {})[role] = cand
 
+    elif ext == ".zip":
+        import zipfile
+        from toolchain.platform.procedural_3d import _classify_pbr_texture
+
+        with zipfile.ZipFile(src_path, "r") as zf:
+            for member in zf.namelist():
+                if member.endswith("/"):
+                    continue
+                msuf = Path(member).suffix.lower()
+                if msuf not in (".png", ".jpg", ".jpeg", ".tga", ".bmp", ".webp"):
+                    continue
+                staging_dir.mkdir(parents=True, exist_ok=True)
+                dest = staging_dir / Path(member).name
+                dest.write_bytes(zf.read(member))
+                grp, role = _classify_pbr_texture(dest)
+                if role in ("diffuse", "normal", "masks", "roughness", "metallic", "ao", "emissive"):
+                    out.setdefault(grp.upper(), {})[role] = dest
+
     elif ext == ".fbx":
         try:
             roots = _parse_fbx_any(src_path)
@@ -1936,7 +1954,11 @@ def validate_model_mesh_integrity(model: ProceduralModel) -> dict[str, Any]:
     }
 
 
-def build_anim_clips_from_specs(model: ProceduralModel, anim_specs: list[dict[str, Any]]) -> list[Any]:
+def build_anim_clips_from_specs(
+    model: ProceduralModel,
+    anim_specs: list[dict[str, Any]],
+    bones_rot: Optional[dict[str, tuple[float, float, float]]] = None,
+) -> list[Any]:
     """Build `AnimClip` list from declarative per-bone animation specs, keyframes, or AnimBuilder dicts."""
     from toolchain.platform.anim_compiler import AnimBuilder
 
@@ -1959,7 +1981,7 @@ def build_anim_clips_from_specs(model: ProceduralModel, anim_specs: list[dict[st
         frames = max((int(it.get("frames", 90)) for it in items), default=90)
         anim_type = next((str(it["anim_type"]) for it in items if it.get("anim_type")), "Loop")
         speed = next((float(it["speed"]) for it in items if it.get("speed") is not None), 1.0)
-        ab = AnimBuilder(cname, frames=frames, bones_pos=bpos, anim_type=anim_type, speed=speed)
+        ab = AnimBuilder(cname, frames=frames, bones_pos=bpos, anim_type=anim_type, speed=speed, bones_rot=bones_rot)
         for it in items:
             bone = str(it.get("bone") or "").strip()
             if not bone or bone not in bpos:
@@ -1970,20 +1992,39 @@ def build_anim_clips_from_specs(model: ProceduralModel, anim_specs: list[dict[st
             mode = str(it.get("mode") or "none").strip().lower()
             cycles = float(it.get("cycles", 1.0))
             amp = float(it.get("amplitude", it.get("turns", 1.0)))
-            if mode in ("spin", "spin_y"):
-                ab.spin(bone, axis="Y", turns=amp)
+            if mode in ("spin", "spin_y", "turntable"):
+                turns = (amp / 360.0) if abs(amp) > 10.0 else amp
+                ab.spin(bone, axis="Y", turns=turns)
             elif mode == "spin_x":
-                ab.spin(bone, axis="X", turns=amp)
+                turns = (amp / 360.0) if abs(amp) > 10.0 else amp
+                ab.spin(bone, axis="X", turns=turns)
             elif mode == "spin_z":
-                ab.spin(bone, axis="Z", turns=amp)
+                turns = (amp / 360.0) if abs(amp) > 10.0 else amp
+                ab.spin(bone, axis="Z", turns=turns)
             elif mode == "osc_yaw":
                 ab.oscillate_rot(bone, yaw_deg=float(it.get("amplitude", 35.0)), cycles=cycles)
             elif mode == "osc_pitch":
                 ab.oscillate_rot(bone, pitch_deg=float(it.get("amplitude", 20.0)), cycles=cycles)
             elif mode == "osc_roll":
                 ab.oscillate_rot(bone, roll_deg=float(it.get("amplitude", 15.0)), cycles=cycles)
-            elif mode == "hover_bob":
+            elif mode in ("hover_bob", "bob_y"):
                 ab.oscillate_pos(bone, dy=float(it.get("amplitude", 0.12)), cycles=cycles)
+            elif mode == "recoil_z":
+                bp = bpos.get(bone, (0.0, 0.0, 0.0))
+                mid = max(1, frames // 4)
+                ab.keyframes(bone, [
+                    {"frame": 0, "pos": [bp[0], bp[1], bp[2]]},
+                    {"frame": mid, "pos": [bp[0], bp[1], bp[2] - amp]},
+                    {"frame": frames - 1, "pos": [bp[0], bp[1], bp[2]]},
+                ])
+            elif mode == "recoil_x":
+                bp = bpos.get(bone, (0.0, 0.0, 0.0))
+                mid = max(1, frames // 4)
+                ab.keyframes(bone, [
+                    {"frame": 0, "pos": [bp[0], bp[1], bp[2]]},
+                    {"frame": mid, "pos": [bp[0] - amp, bp[1], bp[2]]},
+                    {"frame": frames - 1, "pos": [bp[0], bp[1], bp[2]]},
+                ])
         clips.append(ab.build())
     return clips
 
@@ -2087,6 +2128,15 @@ def convert_to_nms_mod(
     turret: Optional[Any] = None,
     preview_out: Optional[str | Path] = None,
     registry: Optional[SchemaRegistry] = None,
+    build_group: str = "PLANET_TECH",
+    build_subgroup: str = "",
+    build_subtitle: str = "",
+    build_cost_id: str = "FUEL1",
+    build_cost_amount: int = 1,
+    buildable_on_planet: bool = True,
+    buildable_on_planet_base: bool = True,
+    buildable_on_freighter: bool = True,
+    can_pick_up: bool = True,
 ) -> dict[str, Any]:
     """Convert any 3D model into verified 1:1 NMS 3D assets (DXT1+ATI2 PBR, JOINT N+1, ANIM) and optional mod."""
     from toolchain.platform.procedural_3d import compile_pbr_textures_for_nms
@@ -2189,17 +2239,31 @@ def convert_to_nms_mod(
             anim_clips = [AnimClip(name="IDLE", frame_count=fc, tracks=[AnimNodeTrack(node_name=target_node, translations=trans, rotations=rots)])]
 
     if make_buildable:
-        from toolchain.platform.mod_sdk import OrionModBuilder, BuildableModelSpec
+        from toolchain.platform.mod_sdk import OrionModBuilder, BuildableModelSpec, RecipeIngredient
 
+        sub_map = {
+            "PLANET_TECH": "PLANETPORTABLE",
+            "DECORATION": "DECO_MISC",
+            "WALLS": "WALLS_GENERIC",
+            "POWER": "POWER_GEN",
+        }
+        resolved_sub = build_subgroup or sub_map.get(build_group, "PLANETPORTABLE")
         prev_dir = Path(preview_out).parent if preview_out is not None else None
         builder = OrionModBuilder(mod_name=slug, out_mod_dir=out_mod_dir, registry=reg)
         builder.add_buildable_model(BuildableModelSpec(
             id=slug,
             source=model,
             name_pt=display_name or slug.replace("_", " "),
-            subtitle_pt=subtitle,
+            subtitle_pt=build_subtitle or subtitle,
             desc_pt=description,
             height=target_height,
+            group=build_group or "PLANET_TECH",
+            subgroup=resolved_sub,
+            buildable_on_planet=buildable_on_planet,
+            buildable_on_planet_base=buildable_on_planet_base,
+            buildable_on_freighter=buildable_on_freighter,
+            can_pick_up=can_pick_up,
+            recipe=[RecipeIngredient(build_cost_id or "FUEL1", max(1, int(build_cost_amount)), "Substance")],
             textures_dir=textures_dir,
             pbr_textures=merged_pbr or None,
             texture_size=texture_size,

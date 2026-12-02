@@ -288,7 +288,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
     private readonly OrionStudio.Core.Plugins.CommunityPluginInstallerService _communityInstaller = new();
 
     public bool IsOrionBackend =>
-        string.Equals(ActiveBackendId, OrionStudio.Core.Plugins.ProjectBackendResolver.OrionLuau, StringComparison.OrdinalIgnoreCase);
+        string.Equals(ActiveBackendId, OrionStudio.Core.Plugins.ProjectBackendResolver.OrionLuau, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(ActiveBackendId, OrionStudio.Core.Plugins.ProjectBackendResolver.HybridMod, StringComparison.OrdinalIgnoreCase);
 
     public bool IsNmsPyBackend =>
         string.Equals(ActiveBackendId, OrionStudio.Core.Plugins.ProjectBackendResolver.NmsPy, StringComparison.OrdinalIgnoreCase);
@@ -302,12 +303,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         OnPropertyChanged(nameof(IsNmsPyBackend));
         OnPropertyChanged(nameof(ApiPanelTitle));
         OnPropertyChanged(nameof(InsertAssetButtonLabel));
-        if (!IsOrionBackend)
-        {
-            IsObjectsExplorerMode = false;
-            if (ActiveOutputTabIndex >= 2)
-                ActiveOutputTabIndex = 0;
-        }
+        if (!IsOrionBackend && ActiveOutputTabIndex >= 2)
+            ActiveOutputTabIndex = 0;
     }
 
     public void SetPyMhfModsFolder(string folderPath)
@@ -1057,6 +1054,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         var existing = OpenDocuments.OfType<AnimationEditorViewModel>().FirstOrDefault();
         if (existing is not null)
         {
+            existing.RefreshProjectModels(ActiveProject?.RootDirectory);
             ActiveDocument = existing;
             if (!string.IsNullOrWhiteSpace(targetScene))
                 _ = existing.LoadSceneAsync(targetScene);
@@ -1064,6 +1062,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject
         }
         var vm = new AnimationEditorViewModel(_converter, AppendLog);
         vm.WireAnimToLuauRequested += (_, snippet) => InsertSnippetIntoLuau(snippet);
+        vm.OpenModelConverterRequested += (_, rawPath) => OpenConverterTab(rawPath);
+        vm.RefreshProjectModels(ActiveProject?.RootDirectory);
         OpenDocuments.Add(vm);
         ActiveDocument = vm;
         if (!string.IsNullOrWhiteSpace(targetScene))
@@ -1080,7 +1080,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             return;
         }
         var outDir = ActiveProject is not null
-            ? Path.Combine(ActiveProject.RootDirectory, ActiveProject.RawRoot, "models")
+            ? (IsZeroRuntimeProject(ActiveProject)
+                ? ActiveProject.RootDirectory
+                : Path.Combine(ActiveProject.RootDirectory, ActiveProject.RawRoot, "models"))
             : _cli.RepoRoot;
         var vm = new ModelConverterViewModel(outDir, _converter, AppendLog);
         vm.ConversionCompleted += (_, _) => RefreshProjectTree();
