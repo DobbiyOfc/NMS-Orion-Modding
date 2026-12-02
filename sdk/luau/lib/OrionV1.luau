@@ -18,6 +18,40 @@
 
 local orion = require("@orion/_native")
 
+local function getPlayerSnap(): any
+	local p = orion.player
+	if p then
+		local fn = p.getSnapshot or p.get
+		if type(fn) == "function" then return fn() end
+	end
+	return nil
+end
+
+local function getUniverseSnap(): any
+	local u = orion.universe
+	if u then
+		local fn = u.getSnapshot or u.get
+		if type(fn) == "function" then return fn() end
+	end
+	return nil
+end
+
+local function getTelemetrySnap(): any
+	local t = orion.telemetry
+	if t and type(t.getSnapshot) == "function" then return t.getSnapshot() end
+	local e = orion.environment
+	if e and type(e.get) == "function" then return e.get() end
+	return nil
+end
+
+local function getBiomeSnap(): any
+	local b = orion.biome
+	if b and type(b.getSnapshot) == "function" then return b.getSnapshot() end
+	local e = orion.environment
+	if e and type(e.getBiome) == "function" then return e.getBiome() end
+	return nil
+end
+
 -- ============================================================================
 -- 1. Core Math & Value Types (Vector3, Color3, TweenInfo, Enum)
 -- ============================================================================
@@ -560,27 +594,23 @@ local function stepInternalFrame(dt: number, tick: number)
 		#LocationChangedSignal._connections > 0
 	) then
 		envPollAccum = 0
-		if orion.telemetry and orion.telemetry.getSnapshot then
-			local tel = orion.telemetry.getSnapshot()
-			if tel and tel.valid then
-				if lastStormState ~= nil and tel.isStorm ~= lastStormState then
-					StormChangedSignal:Fire(tel.isStorm)
-				end
-				lastStormState = tel.isStorm
-				if lastLocationName ~= nil and tel.locationName ~= lastLocationName then
-					LocationChangedSignal:Fire(tel.locationName)
-				end
-				lastLocationName = tel.locationName
+		local tel = getTelemetrySnap()
+		if tel and tel.valid then
+			if lastStormState ~= nil and tel.isStorm ~= lastStormState then
+				StormChangedSignal:Fire(tel.isStorm)
 			end
+			lastStormState = tel.isStorm
+			if lastLocationName ~= nil and tel.locationName ~= lastLocationName then
+				LocationChangedSignal:Fire(tel.locationName)
+			end
+			lastLocationName = tel.locationName
 		end
-		if orion.biome and orion.biome.getSnapshot then
-			local b = orion.biome.getSnapshot()
-			if b and b.valid then
-				if lastBiomeName ~= nil and b.biomeName ~= lastBiomeName then
-					BiomeChangedSignal:Fire(b.biomeName)
-				end
-				lastBiomeName = b.biomeName
+		local b = getBiomeSnap()
+		if b and b.valid then
+			if lastBiomeName ~= nil and b.biomeName ~= lastBiomeName then
+				BiomeChangedSignal:Fire(b.biomeName)
 			end
+			lastBiomeName = b.biomeName
 		end
 	end
 
@@ -738,15 +768,15 @@ local Exosuit = createGlobalBackedObject("Exosuit", {
 	end,
 }, {
 	Health = function(_self: any): number
-		local s = orion.player.getSnapshot()
+		local s = getPlayerSnap()
 		return if s and s.valid then (s.health or 0) else 0
 	end,
 	Shield = function(_self: any): number
-		local s = orion.player.getSnapshot()
+		local s = getPlayerSnap()
 		return if s and s.valid then (s.shield or 0) else 0
 	end,
 	MovementState = function(_self: any): string
-		local s = orion.player.getSnapshot()
+		local s = getPlayerSnap()
 		return if s and s.movementState then s.movementState else "Unknown"
 	end,
 })
@@ -781,11 +811,11 @@ local Starship = createGlobalBackedObject("Starship", {
 	end,
 }, {
 	Health = function(_self: any): number
-		local s = orion.player.getSnapshot()
+		local s = getPlayerSnap()
 		return if s and s.valid then (s.shipHealth or 0) else 0
 	end,
 	Shield = function(_self: any): number
-		local s = orion.player.getSnapshot()
+		local s = getPlayerSnap()
 		return if s and s.valid then (s.shipShield or 0) else 0
 	end,
 	State = function(_self: any): any
@@ -832,14 +862,14 @@ local Player: any = setmetatable({
 		return if orion.player and orion.player.awardNanites then orion.player.awardNanites(amount) else false
 	end,
 	GetSnapshot = function(_self: any): any
-		return if orion.player and orion.player.getSnapshot then orion.player.getSnapshot() else {}
+		return getPlayerSnap() or {}
 	end,
 	GetCombat = function(_self: any): any
 		return if orion.player and orion.player.getCombat then orion.player.getCombat() else {}
 	end,
 }, {
 	__index = function(self: any, key: string): any
-		local snap = orion.player.getSnapshot()
+		local snap = getPlayerSnap()
 		if key == "Units" then return if snap then (snap.units or 0) else 0
 		elseif key == "Nanites" then return if snap then (snap.nanites or 0) else 0
 		elseif key == "Quicksilver" then return if snap then (snap.quicksilver or 0) else 0
@@ -941,7 +971,7 @@ local World = createGlobalBackedObject("World", {
 			local w = orion.world.get()
 			if type(w) == "table" and w.isLoaded ~= nil then return w.isLoaded == true end
 		end
-		local p = if orion.player and orion.player.getSnapshot then orion.player.getSnapshot() else nil
+		local p = getPlayerSnap()
 		return p ~= nil and p.valid == true and (p.isOnPlanet == true or p.isInSpace == true)
 	end,
 	GetInfo = function(_self: any): any
@@ -1003,10 +1033,10 @@ local Environment = createGlobalBackedObject("Environment", {
 		return if orion.environment and orion.environment.setFog then orion.environment.setFog(density) else false
 	end,
 	GetTelemetry = function(_self: any): any
-		return if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else {}
+		return getTelemetrySnap() or {}
 	end,
 	GetBiome = function(_self: any): any
-		return if orion.biome and orion.biome.getSnapshot then orion.biome.getSnapshot() else {}
+		return getBiomeSnap() or {}
 	end,
 	FreezeTime = function(_self: any, frozen: boolean): boolean
 		return if orion.environment and orion.environment.freezeTime then orion.environment.freezeTime(frozen) else false
@@ -1019,23 +1049,23 @@ local Environment = createGlobalBackedObject("Environment", {
 	BiomeChanged = function(_self: any): any return BiomeChangedSignal end,
 	LocationChanged = function(_self: any): any return LocationChangedSignal end,
 	IsStorm = function(_self: any): boolean
-		local t = if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else nil
+		local t = getTelemetrySnap()
 		return t ~= nil and t.isStorm == true
 	end,
 	Temperature = function(_self: any): number
-		local t = if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else nil
+		local t = getTelemetrySnap()
 		return if t and t.valid then (t.temperature or 0) else 0
 	end,
 	Toxicity = function(_self: any): number
-		local t = if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else nil
+		local t = getTelemetrySnap()
 		return if t and t.valid then (t.toxicity or 0) else 0
 	end,
 	Radiation = function(_self: any): number
-		local t = if orion.telemetry and orion.telemetry.getSnapshot then orion.telemetry.getSnapshot() else nil
+		local t = getTelemetrySnap()
 		return if t and t.valid then (t.radiation or 0) else 0
 	end,
 	BiomeName = function(_self: any): string
-		local b = if orion.biome and orion.biome.getSnapshot then orion.biome.getSnapshot() else nil
+		local b = getBiomeSnap()
 		return if b and b.valid then (b.biomeName or "Unknown") else "Unknown"
 	end,
 }, {
@@ -1337,14 +1367,14 @@ end
 local UniverseService: any = setmetatable({
 	ClassName = "UniverseService",
 	GetSnapshot = function(_self: any): any
-		return if orion.universe and orion.universe.getSnapshot then orion.universe.getSnapshot() else {}
+		return getUniverseSnap() or {}
 	end,
 	SetWantedLevel = function(_self: any, level: number): boolean
 		return if orion.combat and orion.combat.setWantedLevel then orion.combat.setWantedLevel(level) else false
 	end,
 }, {
 	__index = function(self: any, key: string): any
-		local u = if orion.universe and orion.universe.getSnapshot then orion.universe.getSnapshot() else nil
+		local u = getUniverseSnap()
 		if key == "Galaxy" then return if u then (u.galaxy or 0) else 0
 		elseif key == "GalaxyName" then return if u then (u.galaxyName or "Euclid") else "Euclid"
 		elseif key == "SystemId" then return if u then (u.systemId or "") else ""
@@ -1515,6 +1545,7 @@ local nms: any = {
 	Enum = Enum,
 	task = taskLib,
 	Signal = { new = createSignal },
+	runtime = orion.runtime,
 }
 
 function nms:GetService(serviceName: string): any

@@ -1833,7 +1833,28 @@ int l_storage_load(lua_State* L) {
     return 1;
 }
 
-// --- orion.runtime ---
+// --- orion.runtime & global print ---
+int l_print(lua_State* L) {
+    auto* mod = GetMod(L);
+    int n = lua_gettop(L);
+    std::string out;
+    for (int i = 1; i <= n; ++i) {
+        size_t len = 0;
+        const char* s = luaL_tolstring(L, i, &len);
+        if (i > 1) {
+            out.push_back('\t');
+        }
+        if (s && len > 0) {
+            out.append(s, len);
+        }
+        lua_pop(L, 1);
+    }
+    if (mod && mod->host && mod->host->Api()) {
+        mod->host->Api()->Log("INFO", mod->mod_id, out);
+    }
+    return 0;
+}
+
 int l_runtime_log(lua_State* L) {
     auto* mod = GetMod(L);
     const char* level = luaL_checkstring(L, 1);

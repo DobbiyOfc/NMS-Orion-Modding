@@ -183,6 +183,7 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
     // player
     lua_newtable(L);
     lua_pushcfunction(L, l_player_get, "get");                         lua_setfield(L, -2, "get");
+    lua_pushcfunction(L, l_player_get, "getSnapshot");                 lua_setfield(L, -2, "getSnapshot");
     lua_pushcfunction(L, l_player_getCombat, "getCombat");             lua_setfield(L, -2, "getCombat");
     lua_pushcfunction(L, l_game_awardUnits, "awardUnits");             lua_setfield(L, -2, "awardUnits");
     lua_pushcfunction(L, l_game_awardNanites, "awardNanites");         lua_setfield(L, -2, "awardNanites");
@@ -289,7 +290,8 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
 
     // universe
     lua_newtable(L);
-    lua_pushcfunction(L, l_universe_get, "get"); lua_setfield(L, -2, "get");
+    lua_pushcfunction(L, l_universe_get, "get");         lua_setfield(L, -2, "get");
+    lua_pushcfunction(L, l_universe_get, "getSnapshot"); lua_setfield(L, -2, "getSnapshot");
     lua_setfield(L, -2, "universe");
 
     // actors (3D FSM engine)

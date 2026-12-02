@@ -147,6 +147,8 @@ export type PlayerService = {
 	Teleport: (self: PlayerService, pos: Vector3) -> boolean,
 	ApplyImpulse: (self: PlayerService, impulse: Vector3) -> boolean,
 	GetMultiTool: (self: PlayerService) -> any,
+	GetSnapshot: (self: PlayerService) -> any,
+	GetCombat: (self: PlayerService) -> any,
 	SetMultiToolAmmo: (self: PlayerService, ammo: number) -> boolean,
 	AwardUnits: (self: PlayerService, amount: number) -> boolean,
 	AwardNanites: (self: PlayerService, amount: number) -> boolean,
@@ -183,29 +185,224 @@ export type HudService = {
 	ResetAll: (self: HudService) -> number,
 }
 
+export type ExocraftService = {
+	ClassName: "Exocraft",
+	BoostFuelRate: number,
+	BoostSpeedMultiplier: number,
+	JumpCooldown: number,
+	MechJetpackMaxSpeed: number,
+	MechTurnSpeed: number,
+	MiningLaserDamage: number,
+	MiningLaserRadius: number,
+	GetPropertyChangedSignal: (self: ExocraftService, propName: string) -> OrionSignal<any>,
+	ResetProperty: (self: ExocraftService, propName: string) -> boolean,
+	ResetAll: (self: ExocraftService) -> number,
+	ListProperties: (self: ExocraftService) -> { string },
+}
+
+export type WorldService = {
+	ClassName: "World",
+	Camera: any,
+	GravityGun: any,
+	Scanner: any,
+	AggressiveSentinelProbability: number,
+	DeadPlanetGravity: number,
+	GasGiantGravity: number,
+	ShipMiningMultiplier: number,
+	InteractionTriggered: OrionSignal<any>,
+	IsLoaded: (self: WorldService) -> boolean,
+	GetInfo: (self: WorldService) -> any,
+	GetFrontendState: (self: WorldService) -> number,
+	GetActiveFrontendPage: (self: WorldService) -> string,
+	Raycast: (self: WorldService, origin: Vector3, dir: Vector3, maxDist?: number) -> any,
+	SpawnScene: (self: WorldService, scenePath: string, pos: Vector3, scale?: number) -> any,
+	DespawnScene: (self: WorldService, id: any) -> boolean,
+	ListEntities: (self: WorldService, kindFilter?: string, maxRange?: number) -> { any },
+	RegisterInteractToken: (self: WorldService, tag: string, token: string) -> (),
+	ResetAll: (self: WorldService) -> number,
+	ListProperties: (self: WorldService) -> { string },
+}
+
+export type EnvironmentService = {
+	ClassName: "Environment",
+	ClockTime: number,
+	IsStorm: boolean,
+	Temperature: number,
+	Toxicity: number,
+	Radiation: number,
+	BiomeName: string,
+	Contrast: number,
+	Exposure: number,
+	FogHeightMin: number,
+	Gamma: number,
+	MotionBlurShutterAngle: number,
+	Saturation: number,
+	SunRayExposure: number,
+	WindEnabled: boolean,
+	StormChanged: OrionSignal<boolean>,
+	BiomeChanged: OrionSignal<string>,
+	LocationChanged: OrionSignal<string>,
+	SetStorm: (self: EnvironmentService, active: boolean, intensity?: number) -> boolean,
+	ClearStorm: (self: EnvironmentService) -> boolean,
+	SetFog: (self: EnvironmentService, density: number) -> boolean,
+	GetTelemetry: (self: EnvironmentService) -> any,
+	GetBiome: (self: EnvironmentService) -> any,
+	FreezeTime: (self: EnvironmentService, frozen: boolean) -> boolean,
+	ResetAll: (self: EnvironmentService) -> number,
+	ListProperties: (self: EnvironmentService) -> { string },
+}
+
+export type InputService = {
+	ClassName: "InputService",
+	InputBegan: OrionSignal<any>,
+	InputEnded: OrionSignal<any>,
+	BindAction: (self: InputService, name: string, keyCode: any, fn: () -> ()) -> OrionConnection,
+	BlockGameAction: (self: InputService, action: string, blocked: boolean) -> (),
+	IsKeyDown: (self: InputService, keyCode: any) -> boolean,
+	IsComboDown: (self: InputService, keys: { any }) -> boolean,
+	GetGamepadState: (self: InputService, index?: number) -> any,
+}
+
+export type SoundService = {
+	ClassName: "SoundService",
+	PulseMusicEnabled: boolean,
+	PlayAsset: (self: SoundService, relPath: string, volume?: number, loop?: boolean) -> number,
+	PlayFromMemory: (self: SoundService, data: string, volume?: number, loop?: boolean) -> number,
+	Play3D: (self: SoundService, relPath: string, pos: Vector3, volume?: number, loop?: boolean) -> number,
+	Stop: (self: SoundService, soundId: number) -> (),
+	SetVolume: (self: SoundService, soundId: number, volume: number) -> boolean,
+	SetPaused: (self: SoundService, soundId: number, paused: boolean) -> boolean,
+	IsPlaying: (self: SoundService, soundId: number) -> boolean,
+	GetPositionMs: (self: SoundService, soundId: number) -> number,
+	SeekMs: (self: SoundService, soundId: number, ms: number) -> boolean,
+	SetPosition3D: (self: SoundService, soundId: number, pos: Vector3) -> boolean,
+	SetListener3D: (self: SoundService, pos: Vector3, fwd: Vector3) -> boolean,
+	PlayNativeSFX: (self: SoundService, eventName: string, gameObjId?: number) -> number,
+	MuteVanillaMusic: (self: SoundService, mute: boolean) -> boolean,
+	SetMuffle: (self: SoundService, amount: number) -> boolean,
+	GetAudioSettings: (self: SoundService) -> any,
+	GetMusicVolume: (self: SoundService) -> number,
+	ResetAll: (self: SoundService) -> number,
+	ListProperties: (self: SoundService) -> { string },
+}
+
+export type TweenService = {
+	ClassName: "TweenService",
+	Create: (self: TweenService, target: any, info: TweenInfo, goals: { [string]: any }) -> Tween,
+}
+
+export type SaveService = {
+	ClassName: "SaveService",
+	Write: (self: SaveService, key: string, value: any) -> boolean,
+	Read: (self: SaveService, key: string, defaultVal?: any) -> any,
+	GetMetadata: (self: SaveService) -> any,
+	GetActiveMission: (self: SaveService) -> any,
+}
+
+export type ShaderService = {
+	ClassName: "ShaderService",
+	SetUniform: (self: ShaderService, name: string, x: number, y?: number, z?: number, w?: number) -> boolean,
+	GetUniform: (self: ShaderService, name: string) -> any,
+	ClearUniforms: (self: ShaderService) -> (),
+	GetRenderTargetInfo: (self: ShaderService) -> any,
+}
+
+export type BuildingService = {
+	ClassName: "BuildingService",
+	MaxComplexityDensity: number,
+	MaxPlanetBaseRadius: number,
+	MaxSpaceBaseRadius: number,
+	MinBaseRadius: number,
+	PowerlineSnapDistance: number,
+	ResetAll: (self: BuildingService) -> number,
+	ListProperties: (self: BuildingService) -> { string },
+}
+
+export type UniverseService = {
+	ClassName: "UniverseService",
+	Galaxy: number,
+	GalaxyName: string,
+	SystemId: string,
+	PortalAddress: string,
+	PlanetIndex: number,
+	GetSnapshot: (self: UniverseService) -> any,
+	SetWantedLevel: (self: UniverseService, level: number) -> boolean,
+}
+
+export type InventoryService = {
+	ClassName: "InventoryService",
+	GetSlots: (self: InventoryService, container?: string) -> { any },
+	AddItem: (self: InventoryService, itemId: string, amount: number, container?: string) -> boolean,
+	RemoveItem: (self: InventoryService, itemId: string, amount: number, container?: string) -> boolean,
+	HasItem: (self: InventoryService, itemId: string, amount?: number, container?: string) -> boolean,
+	UnlockRecipe: (self: InventoryService, recipeId: string) -> boolean,
+	HasRecipe: (self: InventoryService, recipeId: string) -> boolean,
+}
+
+export type CollectionService = {
+	ClassName: "CollectionService",
+	AddTag: (self: CollectionService, instance: any, tag: string) -> (),
+	RemoveTag: (self: CollectionService, instance: any, tag: string) -> (),
+	HasTag: (self: CollectionService, instance: any, tag: string) -> boolean,
+	GetTagged: (self: CollectionService, tag: string) -> { any },
+	GetTagAddedSignal: (self: CollectionService, tag: string) -> OrionSignal<any>,
+	GetTagRemovedSignal: (self: CollectionService, tag: string) -> OrionSignal<any>,
+}
+
+export type DebrisService = {
+	ClassName: "Debris",
+	AddItem: (self: DebrisService, item: any, lifetimeSec: number) -> (),
+}
+
+export type GameGlobalsService = {
+	ClassName: "GameGlobals",
+	ListDomains: (self: GameGlobalsService) -> { string },
+	ListFields: (self: GameGlobalsService, domain: string) -> { string },
+	Search: (self: GameGlobalsService, query: string, limit?: number) -> { string },
+	RestoreAll: (self: GameGlobalsService) -> boolean,
+	GetDiff: (self: GameGlobalsService) -> { any },
+}
+
+export type RuntimeModule = {
+	log: (level: string, msg: string) -> (),
+	info: () -> { contractVersion: string, valid: boolean },
+	getDomainHealth: (domain: string) -> number,
+	getNativeTickCount: () -> number,
+	getModStats: () -> {
+		allocatedBytes: number,
+		maxMemoryBytes: number,
+		lastFrameMs: number?,
+		peakFrameMs: number?,
+		budgetOverruns: number?,
+		deferredTasks: number?,
+		suspended: boolean?,
+	},
+}
+
 export type OrionRuntime = {
 	ClassName: "OrionRuntime",
 	Name: string,
 	Version: string,
+	runtime: RuntimeModule,
 	Player: PlayerService,
 	Exosuit: ExosuitService,
 	Starship: StarshipService,
-	Exocraft: any,
-	World: any,
-	Environment: any,
+	Exocraft: ExocraftService,
+	World: WorldService,
+	Environment: EnvironmentService,
 	RunService: RunService,
-	InputService: any,
-	SoundService: any,
-	TweenService: any,
+	InputService: InputService,
+	SoundService: SoundService,
+	TweenService: TweenService,
 	HudService: HudService,
-	SaveService: any,
-	ShaderService: any,
-	BuildingService: any,
-	UniverseService: any,
-	InventoryService: any,
-	CollectionService: any,
-	Debris: any,
-	GameGlobals: any,
+	SaveService: SaveService,
+	ShaderService: ShaderService,
+	BuildingService: BuildingService,
+	UniverseService: UniverseService,
+	InventoryService: InventoryService,
+	CollectionService: CollectionService,
+	Debris: DebrisService,
+	GameGlobals: GameGlobalsService,
 	Vector3: any,
 	Color3: any,
 	TweenInfo: any,

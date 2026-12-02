@@ -67,6 +67,16 @@ static uintptr_t g_off_user_settings            = 0x30E9F8;
 static uintptr_t g_off_us_music_vol             = 0x6D08;
 static uintptr_t g_off_us_sfx_vol               = 0x6D24;
 static uintptr_t g_off_us_voice_vol             = 0x6D50;
+static uintptr_t g_off_camera_mgr               = 0;
+static uintptr_t g_off_cam_buf_flag             = 0x330;
+static uintptr_t g_off_cam_mat0                 = 0x130;
+static uintptr_t g_off_cam_mat1                 = 0x230;
+static uintptr_t g_off_player_mgr               = 0;
+static uintptr_t g_off_player_weapon            = 0;
+static uintptr_t g_off_wpn_mode                 = 0x2440;
+static uintptr_t g_off_wpn_val1                 = 0x2450;
+static uintptr_t g_off_wpn_val2                 = 0x2460;
+static uintptr_t g_off_wpn_slot                 = 0x0F74;
 static uintptr_t g_nms_base_cached              = 0;
 static orion::diagnostics::ExecutableFingerprint g_exe_fp{};
 static orion::events::EventQueue g_event_queue_v2(256);
@@ -446,6 +456,128 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
                         break;
                     }
                 }
+            }
+        }
+    }
+
+    // 2b. Dynamically resolve cGcCameraManager, cGcPlayer, and cGcPlayerWeapon offsets via RTTI -> ctor -> caller
+    {
+        auto find_func_begin = [&](uintptr_t rva) -> uintptr_t {
+            DWORD64 img_base = 0;
+            PRUNTIME_FUNCTION rf = RtlLookupFunctionEntry(static_cast<DWORD64>(nms_base + rva), &img_base, nullptr);
+            if (rf && img_base == static_cast<DWORD64>(nms_base)) {
+                return static_cast<uintptr_t>(rf->BeginAddress);
+            }
+            return 0;
+        };
+
+        auto find_vtable_ctor_begin = [&](const char* rtti_name) -> uintptr_t {
+            uintptr_t vt_rva = FindRttiVTableRva(nms_base, rtti_name);
+            if (!vt_rva) return 0;
+            for (size_t i = 0; i + 7 < text_sz; ++i) {
+                if ((text[i] == 0x48 || text[i] == 0x4C) && text[i + 1] == 0x8D && (text[i + 2] & 0xC7) == 0x05) {
+                    int32_t disp = *reinterpret_cast<const int32_t*>(text + i + 3);
+                    if (text_rva + i + 7 + disp == vt_rva) {
+                        uintptr_t fn = find_func_begin(text_rva + i);
+                        if (fn) return fn;
+                    }
+                }
+            }
+            return 0;
+        };
+
+        auto find_single_caller_rcx_disp = [&](uintptr_t callee_rva, uintptr_t& out_caller_fn, uint32_t& out_disp) -> bool {
+            if (!callee_rva) return false;
+            for (size_t i = 7; i + 5 < text_sz; ++i) {
+                if (text[i] == 0xE8) {
+                    int32_t rel = *reinterpret_cast<const int32_t*>(text + i + 1);
+                    if (text_rva + i + 5 + rel == callee_rva) {
+                        if (text[i - 7] == 0x48 && text[i - 6] == 0x8D && (text[i - 5] == 0x8F || text[i - 5] == 0x8E)) {
+                            out_disp = *reinterpret_cast<const uint32_t*>(text + i - 4);
+                            out_caller_fn = find_func_begin(text_rva + i);
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        };
+
+        uintptr_t cam_ctor = find_vtable_ctor_begin(".?AVcGcCameraManager@@");
+        uintptr_t cam_caller = 0;
+        uint32_t cam_disp = 0;
+        if (find_single_caller_rcx_disp(cam_ctor, cam_caller, cam_disp) && cam_disp >= 0x100000) {
+            g_off_camera_mgr = cam_disp;
+        }
+
+        uintptr_t plr_ctor = find_vtable_ctor_begin(".?AVcGcPlayer@@");
+        uintptr_t sim_ctor = 0;
+        uint32_t sim_plr_disp = 0;
+        if (find_single_caller_rcx_disp(plr_ctor, sim_ctor, sim_plr_disp)) {
+            uintptr_t app_ctor = 0;
+            uint32_t app_sim_disp = 0;
+            if (find_single_caller_rcx_disp(sim_ctor, app_ctor, app_sim_disp)) {
+                g_off_player_mgr = static_cast<uintptr_t>(app_sim_disp) + static_cast<uintptr_t>(sim_plr_disp);
+            }
+        }
+
+        uintptr_t wpn_ctor = find_vtable_ctor_begin(".?AVcGcPlayerWeapon@@");
+        uintptr_t wpn_caller = 0;
+        uint32_t wpn_disp = 0;
+        if (find_single_caller_rcx_disp(wpn_ctor, wpn_caller, wpn_disp) && wpn_disp > 0 && wpn_disp < 0x4000) {
+            g_off_player_weapon = wpn_disp;
+        }
+
+        // Extract internal struct offsets directly from VTable leaf getters so updates don't break them
+        auto get_vt_slot = [&](uintptr_t vt_rva, size_t idx) -> uintptr_t {
+            if (!vt_rva || !orion::memory::IsReadableRegion(nms_base + vt_rva + idx * 8, 8)) return 0;
+            uint64_t va = *reinterpret_cast<const uint64_t*>(nms_base + vt_rva + idx * 8);
+            if (va > nms_base && (va - nms_base) < text_rva + text_sz) {
+                return static_cast<uintptr_t>(va - nms_base);
+            }
+            return 0;
+        };
+
+        uintptr_t cam_vt = FindRttiVTableRva(nms_base, ".?AVcGcCameraManager@@");
+        if (uintptr_t fn9 = get_vt_slot(cam_vt, 9)) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + fn9);
+            if (orion::memory::IsReadableRegion(nms_base + fn9, 26) &&
+                p[0] == 0x80 && p[1] == 0xB9 &&
+                p[7] == 0x48 && p[8] == 0x8D && p[9] == 0x91 &&
+                p[14] == 0x48 && p[15] == 0x8D && p[16] == 0x81) {
+                g_off_cam_buf_flag = *reinterpret_cast<const uint32_t*>(p + 2);
+                g_off_cam_mat1     = *reinterpret_cast<const uint32_t*>(p + 10);
+                g_off_cam_mat0     = *reinterpret_cast<const uint32_t*>(p + 17);
+            }
+        }
+
+        uintptr_t wpn_vt = FindRttiVTableRva(nms_base, ".?AVcGcPlayerWeapon@@");
+        if (uintptr_t fn6 = get_vt_slot(wpn_vt, 6)) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + fn6);
+            if (orion::memory::IsReadableRegion(nms_base + fn6, 9) &&
+                p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x10 && p[3] == 0x81 && p[8] == 0xC3) {
+                g_off_wpn_val1 = *reinterpret_cast<const uint32_t*>(p + 4);
+            }
+        }
+        if (uintptr_t fn23 = get_vt_slot(wpn_vt, 23)) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + fn23);
+            if (orion::memory::IsReadableRegion(nms_base + fn23, 9) &&
+                p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x10 && p[3] == 0x81 && p[8] == 0xC3) {
+                g_off_wpn_val2 = *reinterpret_cast<const uint32_t*>(p + 4);
+            }
+        }
+        if (uintptr_t fn22 = get_vt_slot(wpn_vt, 22)) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + fn22);
+            if (orion::memory::IsReadableRegion(nms_base + fn22, 7) &&
+                p[0] == 0x8B && p[1] == 0x81 && p[6] == 0xC3) {
+                g_off_wpn_slot = *reinterpret_cast<const uint32_t*>(p + 2);
+            }
+        }
+        if (uintptr_t fn11 = get_vt_slot(wpn_vt, 11)) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + fn11);
+            if (orion::memory::IsReadableRegion(nms_base + fn11, 11) &&
+                p[0] == 0x83 && p[1] == 0xB9 && p[6] == 0x00 && p[10] == 0xC3) {
+                g_off_wpn_mode = *reinterpret_cast<const uint32_t*>(p + 2);
             }
         }
     }
@@ -2863,7 +2995,66 @@ __declspec(dllexport) uint64_t Orion_GetRuntimeOffset(const char* name, uint64_t
     if (resolved != 0) return resolved;
     if (std::strcmp(name, "gapp_player_state") == 0 && g_off_player_state != 0) return g_off_player_state;
     if (std::strcmp(name, "gapp_player_env") == 0 && g_off_player_env != 0) return g_off_player_env;
+    if (std::strcmp(name, "gapp_camera_mgr") == 0 && g_off_camera_mgr != 0) return g_off_camera_mgr;
+    if (std::strcmp(name, "gapp_player_mgr") == 0 && g_off_player_mgr != 0) return g_off_player_mgr;
+    if (std::strcmp(name, "player_weapon_off") == 0 && g_off_player_weapon != 0) return g_off_player_weapon;
     return fallback;
+}
+
+__declspec(dllexport) bool Orion_GetCameraSnapshot(
+    float* out_pos_x, float* out_pos_y, float* out_pos_z,
+    float* out_fwd_x, float* out_fwd_y, float* out_fwd_z,
+    float* out_up_x, float* out_up_y, float* out_up_z) {
+    if (!g_nms_base_cached || !g_rva_gapplication || !g_off_camera_mgr) return false;
+    uint64_t app_val = 0;
+    if (!Orion_SafeReadU64(g_nms_base_cached + g_rva_gapplication, &app_val) || app_val <= 0x10000ULL) return false;
+    uintptr_t cam = static_cast<uintptr_t>(app_val) + g_off_camera_mgr;
+
+    uint8_t buf_idx = 0;
+    if (!Orion_SafeReadBytes(cam + g_off_cam_buf_flag, &buf_idx, 1)) return false;
+    uintptr_t mat = cam + (buf_idx ? g_off_cam_mat1 : g_off_cam_mat0);
+
+    float up[3]{}, fwd[3]{}, pos[3]{};
+    if (!Orion_SafeReadBytes(mat + 0x10, reinterpret_cast<uint8_t*>(up), sizeof(up))) return false;
+    if (!Orion_SafeReadBytes(mat + 0x20, reinterpret_cast<uint8_t*>(fwd), sizeof(fwd))) return false;
+    if (!Orion_SafeReadBytes(mat + 0x30, reinterpret_cast<uint8_t*>(pos), sizeof(pos))) return false;
+
+    for (int i = 0; i < 3; ++i) {
+        if (!std::isfinite(up[i]) || !std::isfinite(fwd[i]) || !std::isfinite(pos[i])) return false;
+    }
+    // Check that forward/up are non-zero (camera initialized)
+    if ((fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]) < 1e-6f) return false;
+
+    if (out_pos_x) *out_pos_x = pos[0];
+    if (out_pos_y) *out_pos_y = pos[1];
+    if (out_pos_z) *out_pos_z = pos[2];
+    if (out_fwd_x) *out_fwd_x = fwd[0];
+    if (out_fwd_y) *out_fwd_y = fwd[1];
+    if (out_fwd_z) *out_fwd_z = fwd[2];
+    if (out_up_x)  *out_up_x  = up[0];
+    if (out_up_y)  *out_up_y  = up[1];
+    if (out_up_z)  *out_up_z  = up[2];
+    return true;
+}
+
+__declspec(dllexport) bool Orion_GetPlayerWeaponState(
+    int32_t* out_mode, float* out_val1, float* out_val2, int32_t* out_slot_idx) {
+    if (!g_nms_base_cached || !g_rva_gapplication || !g_off_player_mgr || !g_off_player_weapon) return false;
+    uint64_t app_val = 0;
+    if (!Orion_SafeReadU64(g_nms_base_cached + g_rva_gapplication, &app_val) || app_val <= 0x10000ULL) return false;
+    uintptr_t wpn = static_cast<uintptr_t>(app_val) + g_off_player_mgr + g_off_player_weapon;
+
+    int32_t mode = 0, slot_idx = 0;
+    float v1 = 0.0f, v2 = 0.0f;
+    if (!Orion_SafeReadInt32(wpn + g_off_wpn_mode, &mode)) return false;
+    if (!Orion_SafeReadFloat(wpn + g_off_wpn_val1, &v1)) return false;
+    if (!Orion_SafeReadFloat(wpn + g_off_wpn_val2, &v2)) return false;
+    if (!Orion_SafeReadInt32(wpn + g_off_wpn_slot, &slot_idx)) return false;
+    if (out_mode) *out_mode = mode;
+    if (out_val1) *out_val1 = v1;
+    if (out_val2) *out_val2 = v2;
+    if (out_slot_idx) *out_slot_idx = slot_idx;
+    return true;
 }
 
 __declspec(dllexport) uint32_t Orion_GetCapabilities() {

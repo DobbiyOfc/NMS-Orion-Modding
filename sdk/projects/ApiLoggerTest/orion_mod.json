@@ -1,0 +1,10 @@
+{
+  "id": "apiloggertest",
+  "name": "ApiLoggerTest",
+  "version": "1.0.0",
+  "api_version": "1.0",
+  "author": "Developer",
+  "entry": "main",
+  "max_frame_budget_ms": 10.0,
+  "codegen": []
+}

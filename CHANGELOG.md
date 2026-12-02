@@ -3,6 +3,19 @@
 All notable changes to **NMS Orion Modding** (`Orion Core`, `Orion SDK`, and `NMS Orion Studio`) are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [5.0.1] - 2026-12-01
+
+### Added & Fixed
+- **Luau Logging & `@orion/v1` Parity**:
+  - Exposed `orion.runtime` (`log`, `info`, `getDomainHealth`, `getNativeTickCount`, `getModStats`) on `@orion/v1` (`OrionV1.luau`, `OrionBuiltin.h`) and routed global `print(...)` calls to `orion_luau.log`.
+  - Fixed `Player`, `Exosuit`, `Starship`, `World`, `Environment`, and `UniverseService` bindings in `OrionV1.luau` to safely use `orion.player.get`, `orion.universe.get`, and `orion.environment.get` / `getBiome` (with `getSnapshot` aliases in `LuauRuntimeHost.cpp`).
+- **Live Camera, MultiTool & Update-Safe RTTI/VTable Resolution**:
+  - Added dynamic RTTI + constructor + VTable-instruction offset extraction in `OrionCore.cpp` for `cGcCameraManager`, `cGcPlayer`, and `cGcPlayerWeapon` (protecting internal struct offsets across game updates).
+  - Wired live `GetCameraSnapshot`, `WorldToScreen`, `Player:GetPosition`/`GetVelocity`/`GetMultiTool`, `HudService` waypoints, and `SaveService:GetMetadata` in `LiveOrionApiV1.h`.
+- **SDK Types & Diagnostics**:
+  - Expanded `sdk/luau/types/orion.v1.d.luau` with full definitions for all 19 `@orion/v1` services for Orion Studio catalog & autocomplete.
+  - Added `sdk/projects/ApiLoggerTest` for live chunked API probing and `runtime.log` / `print` verification in `test_luau_runtime.cpp`.
+
 ## [5.0.0] - 2026-11-27
 
 ### Added & Changed (Current Architecture)
@@ -22,33 +35,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ---
 
 ## [4.0.0] - 2026-11-25 *(Legacy Pre-Luau Python Runtime)*
-
-### Added
-- **Runtime Reliability (Phase 1)**:
-  - Centralized native memory validation layer (`orion_core/native/memory/PointerValidator`, `MemoryReader`).
-  - Executable compatibility identification (`Orion_GetRuntimeInfo`: PE timestamp, image size, `.text` FNV-1a hash, OrionCore build version, API version).
-  - Independent per-domain health state tracking (`HEALTHY`, `DEGRADED`, `UNAVAILABLE`, `UNVERIFIED`, `FAILED`) via `Orion_GetDomainHealth` and `game.diagnostics.domain_status(...)`.
-- **Event System 2.0 (Phase 2)**:
-  - Thread-safe native event queue (`orion_core/native/events/EventQueue`) with monotonic timestamps, sequence IDs, and overflow tracking (`Orion_GetEventQueueStats`, `Orion_PopEngineEventV2`).
-  - Standardized event format (`name`, `sequence`, `timestamp`, `source`, `data`) with `on`, `once`, `off`, filtering, history, and callback error isolation.
-  - Lifecycle events: `UI_OPEN`, `UI_CLOSE`, `UI_CHANGED`, `WORLD_LOADED`, `WORLD_UNLOADED`, `PLANET_CHANGED`, `GALAXY_CHANGED`, `STORM_STARTED`, `STORM_ENDED`, `SHIP_CHANGED`, `SHIP_PURCHASED`, `LOCATION_CHANGED`, `UNITS_CHANGED`, `NANITES_CHANGED`, `WORLD_INTERACT`.
-- **OrionGameAPI Expansion (Phase 3)**:
-  - Modular `orion_core/python/` package (`api/`, `models/`, `bridge.py`, `game_api.py`, `orion_sdk.py`) with 100% v3.1 backward compatibility.
-  - New `game.world` domain (`is_loaded`, `current_planet`, `current_system`, `current_galaxy`).
-  - Expanded UI lifecycle tracking (`UI_CLOSE`, `UI_CHANGED`, 25+ canonical categories).
-- **OrionDiagnostics (Phase 4)**:
-  - Centralized `game.diagnostics.snapshot()` health report, structured logging (`TRACE`..`CRITICAL`), and detailed capability reporting.
-- **OrionBridge v4.0 (Phase 5)**:
-  - Explicit `orion.runtime` contract (`version`, `api_version`, `status`, `capabilities`, executable compatibility info).
-- **OrionReflect Package**:
-  - Dedicated `orion_reflect/` package with modular `scanners/`, `validators/`, and `schemas/reflect_cache.schema.json`.
-- **OrionReferenceMod (Phase 6)**:
-  - Complete 6-module reference mod (`player_monitor`, `environment_monitor`, `universe_inspector`, `ui_observer`, `event_monitor`, `interactive_machine`).
-- **SDK & Tooling (Phase 7)**:
-  - `orion_sdk/` developer package (`pyproject.toml`, `examples/`, `templates/`).
-  - `tools/` automation (`build.py`, `validate.py`, `generate_docs.py`, `package_release.py`).
-  - 4-category automated test suite (`tests/native`, `tests/python`, `tests/integration`, `tests/compatibility`).
-  - Complete English documentation (`docs/01_ARCHITECTURE.md` through `docs/11_DEVELOPER_GUIDE.md`).
+- Centralized native memory validation (`PointerValidator`), executable compatibility (`Orion_GetRuntimeInfo`), and per-domain health tracking (`Orion_GetDomainHealth`).
+- Thread-safe `EventQueue` 2.0, modular `orion_core/python/` API, `orion_reflect/` scanner package, `OrionReferenceMod`, and 4-category test suite.
 
 ## [3.1.0] - 2026-11-25
 - Dynamic executable reflection (`OrionReflect`) with zero hardcoded RVAs.

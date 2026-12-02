@@ -196,6 +196,7 @@ int l_sched_cancel(lua_State* L);
 int l_storage_save(lua_State* L);
 int l_storage_load(lua_State* L);
 int l_runtime_log(lua_State* L);
+int l_print(lua_State* L);
 int l_runtime_info(lua_State* L);
 int l_runtime_getDomainHealth(lua_State* L);
 int l_runtime_getNativeTickCount(lua_State* L);

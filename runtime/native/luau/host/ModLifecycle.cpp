@@ -59,6 +59,8 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
     lua_callbacks(L)->interrupt = ModInterrupt;
 
     luaL_openlibs(L);
+    lua_pushcfunction(L, internal::l_print, "print");
+    lua_setglobal(L, "print");
     lua_pushcfunction(L, l_require, "require");
     lua_setglobal(L, "require");
     luaL_sandbox(L); // Freeze built-ins & globals against tampering

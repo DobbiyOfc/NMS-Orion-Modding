@@ -1476,6 +1476,44 @@ int main(int argc, char** argv) {
         ORION_TEST_ASSERT(mod.allocated_bytes == 100);
     }
 
+    std::cout << "[TEST 21] @orion/v1 runtime.log & global print routing...\n";
+    {
+        orion::contract::MockOrionApiV1 api;
+        orion::luau::OrionLuauHost host(&api, tmp_root / "storage_print");
+
+        auto mod_dir = tmp_root / "orion_v1_print_mod";
+        WriteFile(mod_dir / "orion_mod.json",
+                  R"({"id":"orion_v1_print","version":"1.0.0","api_version":"1.0","entry":"main"})");
+        WriteFile(mod_dir / "src" / "main.luau", R"(
+            local orion = require("@orion/v1")
+            local Mod = {}
+            function Mod.onBoot()
+                orion.runtime.log("INFO", "hello_runtime_log")
+                print("hello_print", 42, true)
+                local p = orion:GetService("Player")
+                assert(type(p.Units) == "number")
+                assert(type(p:GetSnapshot()) == "table")
+                local u = orion:GetService("UniverseService")
+                assert(type(u:GetSnapshot()) == "table")
+                local env = orion:GetService("Environment")
+                assert(type(env:GetTelemetry()) == "table")
+                assert(type(env:GetBiome()) == "table")
+            end
+            return Mod
+        )");
+
+        std::string err;
+        ORION_TEST_ASSERT(host.LoadDevMod(mod_dir, err));
+        bool saw_runtime_log = false;
+        bool saw_print = false;
+        for (const auto& l : api.logs_) {
+            if (l.find("hello_runtime_log") != std::string::npos) saw_runtime_log = true;
+            if (l.find("hello_print\t42\ttrue") != std::string::npos) saw_print = true;
+        }
+        ORION_TEST_ASSERT(saw_runtime_log && "@orion/v1 must expose orion.runtime.log");
+        ORION_TEST_ASSERT(saw_print && "global print() must route to host logger");
+    }
+
     fs::remove_all(tmp_root);
     std::cout << "[ALL TESTS PASSED] Orion NLM Runtime verified!\n";
     return 0;

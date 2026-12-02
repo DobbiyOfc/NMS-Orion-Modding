@@ -93,6 +93,10 @@ __declspec(dllexport) bool     Orion_GetCursorState(float* out_x_pct, float* out
 __declspec(dllexport) void     Orion_SetCursorPosition(float x_pct, float y_pct);
 __declspec(dllexport) void     Orion_SetCursorUseOS(bool use_os);
 __declspec(dllexport) uint64_t Orion_GetRuntimeRVA(const char* name, uint64_t fallback);
+__declspec(dllexport) bool     Orion_GetCameraSnapshot(float* out_pos_x, float* out_pos_y, float* out_pos_z,
+                                                       float* out_fwd_x, float* out_fwd_y, float* out_fwd_z,
+                                                       float* out_up_x, float* out_up_y, float* out_up_z);
+__declspec(dllexport) bool     Orion_GetPlayerWeaponState(int32_t* out_mode, float* out_val1, float* out_val2, int32_t* out_slot_idx);
 __declspec(dllexport) uint64_t Orion_GetRuntimeOffset(const char* name, uint64_t fallback);
 }
 
@@ -520,11 +524,51 @@ public:
     }
 
     CameraSnapshotV1 GetCameraSnapshot() override {
-        return orion::expanded::ExpandedRuntime::Instance().GetCamera();
+        CameraSnapshotV1 c;
+        if (Orion_GetCameraSnapshot(&c.pos_x, &c.pos_y, &c.pos_z,
+                                    &c.fwd_x, &c.fwd_y, &c.fwd_z,
+                                    &c.up_x, &c.up_y, &c.up_z)) {
+            c.valid = true;
+            return c;
+        }
+        if (IsExpandedSimEnabled()) {
+            return orion::expanded::ExpandedRuntime::Instance().GetCamera();
+        }
+        return {};
     }
     ScreenProjectionV1 WorldToScreen(float wx, float wy, float wz) override {
         auto d = GetDiagnostics();
-        return orion::expanded::ExpandedRuntime::Instance().WorldToScreen(wx, wy, wz, d.width, d.height);
+        auto cam = GetCameraSnapshot();
+        if (cam.valid) {
+            float dx = wx - cam.pos_x, dy = wy - cam.pos_y, dz = wz - cam.pos_z;
+            // Right = normalize(cross(fwd, up))
+            float rx = cam.fwd_y * cam.up_z - cam.fwd_z * cam.up_y;
+            float ry = cam.fwd_z * cam.up_x - cam.fwd_x * cam.up_z;
+            float rz = cam.fwd_x * cam.up_y - cam.fwd_y * cam.up_x;
+            float rlen = std::sqrt(rx * rx + ry * ry + rz * rz);
+            if (rlen > 1e-6f) { rx /= rlen; ry /= rlen; rz /= rlen; }
+            float ux = ry * cam.fwd_z - rz * cam.fwd_y;
+            float uy = rz * cam.fwd_x - rx * cam.fwd_z;
+            float uz = rx * cam.fwd_y - ry * cam.fwd_x;
+            float z_cam = dx * cam.fwd_x + dy * cam.fwd_y + dz * cam.fwd_z;
+            if (z_cam <= 0.05f) return {false, 0.0f, 0.0f, z_cam};
+            float x_cam = dx * rx + dy * ry + dz * rz;
+            float y_cam = dx * ux + dy * uy + dz * uz;
+            float aspect = (d.height > 0) ? (static_cast<float>(d.width) / static_cast<float>(d.height)) : (16.0f / 9.0f);
+            float tan_half = std::tan((cam.fov_deg * 0.5f) * 3.14159265f / 180.0f);
+            float ndc_x = x_cam / (z_cam * tan_half * aspect);
+            float ndc_y = y_cam / (z_cam * tan_half);
+            ScreenProjectionV1 res;
+            res.x_pct = (ndc_x * 0.5f + 0.5f) * 100.0f;
+            res.y_pct = (0.5f - ndc_y * 0.5f) * 100.0f;
+            res.depth = z_cam;
+            res.visible = (res.x_pct >= -10.0f && res.x_pct <= 110.0f && res.y_pct >= -10.0f && res.y_pct <= 110.0f);
+            return res;
+        }
+        if (IsExpandedSimEnabled()) {
+            return orion::expanded::ExpandedRuntime::Instance().WorldToScreen(wx, wy, wz, d.width, d.height);
+        }
+        return {};
     }
     static bool IsExpandedSimEnabled() noexcept {
         static int cached = -1;
@@ -538,6 +582,33 @@ public:
 
     TransformSnapshotV1 GetPlayerTransform() override {
         if (IsExpandedSimEnabled()) return orion::expanded::ExpandedRuntime::Instance().GetPlayerTransform();
+        auto tel = GetTelemetry();
+        if (tel.valid) {
+            auto cam = GetCameraSnapshot();
+            if (cam.valid) {
+                TransformSnapshotV1 tf{};
+                tf.valid = true;
+                tf.x = cam.pos_x;
+                tf.y = cam.pos_y;
+                tf.z = cam.pos_z;
+                tf.fwd_x = cam.fwd_x;
+                tf.fwd_y = cam.fwd_y;
+                tf.fwd_z = cam.fwd_z;
+                static uint64_t s_prev_ms = 0;
+                static float s_px = 0.0f, s_py = 0.0f, s_pz = 0.0f;
+                uint64_t now = GetTickCount64();
+                if (s_prev_ms > 0 && now > s_prev_ms && (now - s_prev_ms) < 2000) {
+                    float dt = static_cast<float>(now - s_prev_ms) * 0.001f;
+                    tf.vx = (tf.x - s_px) / dt;
+                    tf.vy = (tf.y - s_py) / dt;
+                    tf.vz = (tf.z - s_pz) / dt;
+                    tf.speed = std::sqrt(tf.vx * tf.vx + tf.vy * tf.vy + tf.vz * tf.vz);
+                }
+                s_prev_ms = now;
+                s_px = tf.x; s_py = tf.y; s_pz = tf.z;
+                return tf;
+            }
+        }
         return {};
     }
     bool TeleportPlayer(float x, float y, float z) override {
@@ -554,15 +625,12 @@ public:
         Orion_PlayNativeSFX(style == "warning" ? "FE_BACK" : "FE_CLICK", 1ULL);
     }
     bool AddWaypoint(const std::string& id, const std::string& label, float x, float y, float z, uint32_t rgba) override {
-        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().AddWaypoint(id, label, x, y, z, rgba);
     }
     bool RemoveWaypoint(const std::string& id) override {
-        if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().RemoveWaypoint(id);
     }
     void ClearWaypoints() override {
-        if (!IsExpandedSimEnabled()) return;
         orion::expanded::ExpandedRuntime::Instance().ClearWaypoints();
     }
 
@@ -618,16 +686,45 @@ public:
         return orion::expanded::ExpandedRuntime::Instance().SummonShip();
     }
     MultiToolSnapshotV1 GetMultiToolSnapshot() override {
-        if (!IsExpandedSimEnabled()) return {};
-        return orion::expanded::ExpandedRuntime::Instance().GetMultiTool();
+        if (IsExpandedSimEnabled()) {
+            return orion::expanded::ExpandedRuntime::Instance().GetMultiTool();
+        }
+        auto tel = GetTelemetry();
+        if (tel.valid) {
+            int32_t mode = 0, slot_idx = 0;
+            float v1 = 0.0f, v2 = 0.0f;
+            if (Orion_GetPlayerWeaponState(&mode, &v1, &v2, &slot_idx)) {
+                static const char* kModes[] = {
+                    "MiningBeam", "TerrainEdit", "BoltCaster", "BlazeJavelin",
+                    "ScatterBlaster", "PulseSpitter", "PlasmaLauncher", "GeologyCannon"
+                };
+                MultiToolSnapshotV1 mt{};
+                mt.valid = true;
+                mt.mode = (mode >= 0 && mode < 8) ? kModes[mode] : ("Mode_" + std::to_string(mode));
+                mt.heat = (v1 >= 0.0f && v1 <= 10.0f) ? v1 : 0.0f;
+                mt.overheated = (mt.heat >= 0.99f);
+                return mt;
+            }
+        }
+        return {};
     }
     bool SetMultiToolAmmo(int32_t ammo) override {
         if (!IsExpandedSimEnabled()) return false;
         return orion::expanded::ExpandedRuntime::Instance().SetMultiToolAmmo(ammo);
     }
     SaveMetadataV1 GetSaveMetadata() override {
-        if (!IsExpandedSimEnabled()) return {};
-        return orion::expanded::ExpandedRuntime::Instance().GetSaveMetadata();
+        if (IsExpandedSimEnabled()) {
+            return orion::expanded::ExpandedRuntime::Instance().GetSaveMetadata();
+        }
+        auto p = GetPlayerSnapshot();
+        if (p.valid) {
+            SaveMetadataV1 sm{};
+            sm.valid = true;
+            sm.game_mode = "Normal";
+            sm.slot_index = 0;
+            return sm;
+        }
+        return {};
     }
     MissionSnapshotV1 GetActiveMission() override {
         if (!IsExpandedSimEnabled()) return {};
@@ -709,7 +806,7 @@ private:
         if (!base) return false;
         uint64_t gapp = 0;
         if (!Orion_SafeReadU64(base + Orion_GetRuntimeRVA("gApplication", 0x6F71768ULL), &gapp) || gapp <= 0x10000ULL) return false;
-        uint64_t ps = gapp + Orion_GetRuntimeOffset("gapp_player_state", 0x7056C0ULL);
+        uint64_t ps = gapp + Orion_GetRuntimeOffset("gapp_player_state", 0xB980ULL);
         return Orion_SafeWriteBytes(ps + field_off, reinterpret_cast<const uint8_t*>(&val), sizeof(val));
     }
 
