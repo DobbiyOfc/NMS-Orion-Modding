@@ -101,7 +101,27 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
     [ObservableProperty] private int _maxAnimFrameIndex;
     [ObservableProperty] private AnimClipChoice? _selectedAnimClip;
     public System.Collections.ObjectModel.ObservableCollection<AnimClipChoice> AnimClips { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<int> AnimKeyframeIndices { get; } = [];
     public IReadOnlyList<MeshSubmeshData> Submeshes { get; private set; } = [];
+
+    [RelayCommand]
+    private void JumpToAnimFrame(int frame)
+    {
+        IsAnimPlaying = false;
+        CurrentAnimFrame = Math.Clamp(frame, 0, MaxAnimFrameIndex);
+    }
+
+    private void RebuildAnimKeyframeIndices(IReadOnlyList<float[]> frames)
+    {
+        AnimKeyframeIndices.Clear();
+        if (frames.Count == 0) return;
+        int count = frames.Count;
+        int step = Math.Max(1, count / 8);
+        for (int i = 0; i < count; i += step)
+            AnimKeyframeIndices.Add(i);
+        if (AnimKeyframeIndices.LastOrDefault() != count - 1)
+            AnimKeyframeIndices.Add(count - 1);
+    }
     public IReadOnlyList<float[]> AnimationFrames { get; private set; } = [];
 
     // Real DDS inspection fields
@@ -802,6 +822,7 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                 }
 
                 AnimationFrames = frames;
+                RebuildAnimKeyframeIndices(frames);
                 HasAnimation = frames.Count > 0;
                 TotalAnimFrames = frames.Count;
                 MaxAnimFrameIndex = Math.Max(0, frames.Count - 1);

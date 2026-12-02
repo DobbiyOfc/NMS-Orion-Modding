@@ -1669,6 +1669,8 @@ public sealed partial class AnimationEditorViewModel : DocumentViewModelBase
             }
             UpdateKeyframeMarkers();
             ScenePreviewRequested?.Invoke(this, scenePath);
+            if (initialClip is not null && CanCompileScene)
+                await EditSelectedClipAsync();
         }
         finally
         {
