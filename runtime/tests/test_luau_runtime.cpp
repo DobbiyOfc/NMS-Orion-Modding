@@ -934,7 +934,7 @@ int main(int argc, char** argv) {
 
         auto mod_dir = tmp_root / "orion_v1_nms_mod";
         WriteFile(mod_dir / "orion_mod.json",
-                  R"({"id":"orion_v1_nms","version":"1.0.0","api_version":"1.0","entry":"main"})");
+                  R"({"id":"orion_v1_nms","version":"1.0.0","api_version":"1.0","entry":"main","max_frame_budget_ms":10.0})");
         WriteFile(mod_dir / "src" / "main.luau", R"(
             local nms = require("@orion/v1")
             local Player = nms:GetService("Player")

@@ -112,6 +112,7 @@ public partial class MainWindow : Window
     private void OnCloseToolsHubClick(object sender, RoutedEventArgs e) => ToolsHubPopup.IsOpen = false;
     private void OnOpenAnyAssetFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenAnyAssetMenuClick(sender, e); }
     private void OnOpenAudioFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenAudioConverterClick(sender, e); }
+    private void OnOpenAssetReplacerFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OpenAssetReplacerWindow(); }
     private void OnOpenSaveFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnOpenSaveEditorClick(sender, e); }
     private void OnMergeModsFromHubClick(object sender, RoutedEventArgs e) { ToolsHubPopup.IsOpen = false; OnMergeModsMenuClick(sender, e); }
 
@@ -141,6 +142,7 @@ public partial class MainWindow : Window
         new("🎬 Animation Editor (3D Rig & Keyframes)", "Assets & 3D", () => _vm.Workspace.OpenAnimationEditorCommand.Execute(null)),
         new("👁 Open 3D / DDS / NMS Previewer...", "Assets & 3D", () => OnOpenAnyAssetMenuClick(this, new RoutedEventArgs())),
         new("🎵 Audio Player & WEM Converter", "Assets & 3D", () => OnOpenAudioConverterClick(this, new RoutedEventArgs())),
+        new("🔄 NMS Asset Replacer (Audio / Texture / Decal / 3D)", "Assets & 3D", () => OpenAssetReplacerWindow()),
         new("🔎 Game Data Browser (Localization / Catalog)", "Data", () => _vm.OpenGameResearchCommand.Execute(null)),
         new("🧬 Schema & Type Inspector (RTTI)", "Data", () => _vm.OpenRttiExplorerCommand.Execute(null)),
         new("⚡ Data Query Console", "Data", () => _vm.OpenQueryRunnerCommand.Execute(null)),
@@ -227,6 +229,17 @@ public partial class MainWindow : Window
     {
         var win = new AudioConverterWindow { Owner = this };
         win.ShowDialog();
+    }
+
+    public void OpenAssetReplacerWindow(string? initialTargetVPath = null)
+    {
+        if (Application.Current is not App app) return;
+        var replacer = app.Services.GetService(typeof(NmsAssetReplacerService)) as NmsAssetReplacerService;
+        var pakBrowser = app.Services.GetService(typeof(PakBrowserService)) as PakBrowserService;
+        var audio = app.Services.GetService(typeof(AudioConversionService)) as AudioConversionService;
+        if (replacer is null || pakBrowser is null || audio is null) return;
+        var win = new AssetReplacerWindow(replacer, pakBrowser, audio, _vm.Workspace, initialTargetVPath) { Owner = this };
+        win.Show();
     }
 
     private void OpenModGuardWindow(string? reason = null)

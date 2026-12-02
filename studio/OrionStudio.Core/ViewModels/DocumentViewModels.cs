@@ -198,6 +198,18 @@ public sealed partial class BoneAnimAssignment : ObservableObject
     public string[] AnimTypeOptions { get; } = ["Loop", "OneShot", "OneShotReset"];
 }
 
+public sealed partial class BuildRequirementEntry : ObservableObject
+{
+    [ObservableProperty] private string _resourceText = "Carbon (FUEL1)";
+    [ObservableProperty] private int _amount = 25;
+    [ObservableProperty] private string _inventoryType = "Substance";
+
+    partial void OnResourceTextChanged(string value)
+    {
+        InventoryType = ModelConverterViewModel.InferInventoryType(value, InventoryType);
+    }
+}
+
 public sealed partial class ModelConverterViewModel : DocumentViewModelBase
 {
     private readonly ModelConverterService _converter;
@@ -238,11 +250,86 @@ public sealed partial class ModelConverterViewModel : DocumentViewModelBase
     public string[] BuildCostResourceOptions { get; } =
     [
         "Carbon (FUEL1)",
+        "Condensed Carbon (FUEL2)",
         "Ferrite Dust (LAND1)",
+        "Pure Ferrite (LAND2)",
+        "Magnetised Ferrite (LAND3)",
+        "Sodium (CATALYST1)",
+        "Sodium Nitrate (CATALYST2)",
+        "Oxygen (OXYGEN)",
+        "Cobalt (CAVE1)",
+        "Ionised Cobalt (CAVE2)",
         "Silver (ASTEROID1)",
+        "Gold (ASTEROID2)",
+        "Platinum (ASTEROID3)",
+        "Copper (YELLOW2)",
+        "Cadmium (RED2)",
+        "Emeril (GREEN2)",
+        "Indium (BLUE2)",
         "Chromatic Metal (STELLAR2)",
-        "Sodium (CATALYST1)"
+        "Di-hydrogen (LAUNCHSUB)",
+        "Silicate Powder (SAND1)",
+        "Glass (FARMPROD3)",
+        "Metal Plating (CASING)",
+        "Hermetic Seal (CARBON_SEAL)",
+        "Di-hydrogen Jelly (JELLY)",
+        "Carbon Nanotubes (NANOTUBES)",
+        "Microprocessor (MICROCHIP)",
+        "Computer (COMPUTER)",
+        "Wiring Loom (TECH_COMP)",
+        "Magnetic Resonator (MAGNET)",
+        "Solar Mirror (MIRROR)",
+        "Antimatter (ANTIMATTER)",
+        "Ion Battery (POWERCELL)"
     ];
+
+    public string[] BuildInventoryTypes { get; } = ["Substance", "Product"];
+
+    public System.Collections.ObjectModel.ObservableCollection<BuildRequirementEntry> BuildRequirements { get; } =
+    [
+        new BuildRequirementEntry { ResourceText = "Carbon (FUEL1)", Amount = 25, InventoryType = "Substance" }
+    ];
+
+    public static string ExtractNmsItemId(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "FUEL1";
+        var s = raw.Trim();
+        var open = s.LastIndexOf('(');
+        var close = s.LastIndexOf(')');
+        if (open >= 0 && close > open + 1)
+            return s[(open + 1)..close].Trim().ToUpperInvariant();
+        return s.ToUpperInvariant();
+    }
+
+    public static string InferInventoryType(string raw, string currentType)
+    {
+        var id = ExtractNmsItemId(raw);
+        return id switch
+        {
+            "CASING" or "CARBON_SEAL" or "JELLY" or "NANOTUBES" or "MICROCHIP" or "COMPUTER"
+            or "TECH_COMP" or "MAGNET" or "MIRROR" or "ANTIMATTER" or "POWERCELL" or "FARMPROD3" => "Product",
+            _ => string.IsNullOrWhiteSpace(currentType) ? "Substance" : currentType
+        };
+    }
+
+    [RelayCommand]
+    private void AddBuildRequirement()
+    {
+        if (BuildRequirements.Count >= 6) return;
+        BuildRequirements.Add(new BuildRequirementEntry
+        {
+            ResourceText = "Ferrite Dust (LAND1)",
+            Amount = 20,
+            InventoryType = "Substance"
+        });
+    }
+
+    [RelayCommand]
+    private void RemoveBuildRequirement(BuildRequirementEntry? item)
+    {
+        if (item is null || BuildRequirements.Count <= 1) return;
+        BuildRequirements.Remove(item);
+    }
     [ObservableProperty] private string _proceduralFallback = "Auto (GLB/OBJ Embedded + Overrides)";
     [ObservableProperty] private bool _isWireframe;
     [ObservableProperty] private string _outputDirectory = string.Empty;
@@ -543,15 +630,23 @@ public sealed partial class ModelConverterViewModel : DocumentViewModelBase
                     _ => "PLANET_TECH"
                 },
                 BuildSubtitle = BuildSubtitle,
-                BuildCostId = BuildCostResource switch
-                {
-                    var r when r.Contains("LAND1") => "LAND1",
-                    var r when r.Contains("ASTEROID1") => "ASTEROID1",
-                    var r when r.Contains("STELLAR2") => "STELLAR2",
-                    var r when r.Contains("CATALYST1") => "CATALYST1",
-                    _ => "FUEL1"
-                },
-                BuildCostAmount = BuildCostAmount,
+                BuildCostId = BuildRequirements.Count > 0
+                    ? ExtractNmsItemId(BuildRequirements[0].ResourceText)
+                    : ExtractNmsItemId(BuildCostResource),
+                BuildCostAmount = BuildRequirements.Count > 0
+                    ? Math.Max(1, BuildRequirements[0].Amount)
+                    : Math.Max(1, BuildCostAmount),
+                BuildRecipeJson = BuildRequirements.Count > 0
+                    ? System.Text.Json.JsonSerializer.Serialize(
+                        BuildRequirements
+                            .Where(r => !string.IsNullOrWhiteSpace(r.ResourceText))
+                            .Select(r => new
+                            {
+                                id = ExtractNmsItemId(r.ResourceText),
+                                amount = Math.Max(1, r.Amount),
+                                type = r.InventoryType
+                            }))
+                    : string.Empty,
                 BuildableOnPlanet = BuildableOnPlanet,
                 BuildableOnBase = BuildableOnBase,
                 BuildableOnFreighter = BuildableOnFreighter,

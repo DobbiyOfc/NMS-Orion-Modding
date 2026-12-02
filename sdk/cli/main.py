@@ -254,6 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_conv.add_argument("--build-subtitle", default="")
     p_conv.add_argument("--build-cost-id", default="FUEL1")
     p_conv.add_argument("--build-cost-amount", type=int, default=1)
+    p_conv.add_argument("--build-recipe-json", default="", help="JSON array of {id, amount, type} build ingredients")
     p_conv.add_argument("--no-build-planet", action="store_true")
     p_conv.add_argument("--no-build-base", action="store_true")
     p_conv.add_argument("--no-build-freighter", action="store_true")

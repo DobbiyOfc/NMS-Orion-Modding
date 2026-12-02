@@ -309,6 +309,19 @@
                                         </StackPanel>
                                     </Grid>
                                 </Button>
+
+                                <Button Click="OnOpenAssetReplacerFromHubClick" Style="{StaticResource HubItemButton}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <Border Background="#112824" BorderBrush="#10B981" BorderThickness="1" CornerRadius="7" Width="28" Height="28" VerticalAlignment="Center">
+                                            <Image Source="pack://application:,,,/OrionStudio;component/Assets/Icons/action-hotreload.png" Width="15" Height="15" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="NMS Asset Replacer" FontSize="12" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                            <TextBlock Text="Easy audio, texture, decal &amp; 3D swap" FontSize="10.5" Foreground="#7C8598" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
                             </StackPanel>
 
                             <Border Grid.Column="1" Background="#212633" Margin="0,4" />

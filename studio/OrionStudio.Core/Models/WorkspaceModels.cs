@@ -110,6 +110,7 @@ public sealed class ModelConversionJob
     public string BuildSubtitle { get; set; } = "Custom Orion Structure";
     public string BuildCostId { get; set; } = "FUEL1";
     public int BuildCostAmount { get; set; } = 25;
+    public string BuildRecipeJson { get; set; } = string.Empty;
     public bool BuildableOnPlanet { get; set; } = true;
     public bool BuildableOnBase { get; set; } = true;
     public bool BuildableOnFreighter { get; set; } = true;

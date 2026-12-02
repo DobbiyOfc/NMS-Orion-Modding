@@ -275,6 +275,19 @@ public partial class WorkspaceView : UserControl
             vm.PreviewPakFileCommand.Execute(entry);
     }
 
+    private void OnPakPreviewMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is WorkspaceViewModel vm && PakFilesGrid.SelectedItem is PakFileEntry entry)
+            vm.PreviewPakFileCommand.Execute(entry);
+    }
+
+    private void OnPakReplaceAssetClick(object sender, RoutedEventArgs e)
+    {
+        var initialVPath = (PakFilesGrid.SelectedItem as PakFileEntry)?.ArchivePath;
+        if (Window.GetWindow(this) is MainWindow main)
+            main.OpenAssetReplacerWindow(initialVPath);
+    }
+
     private void OnAddCheckedPakClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not WorkspaceViewModel vm) return;

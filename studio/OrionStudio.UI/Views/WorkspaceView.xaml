@@ -933,16 +933,40 @@
                                                                 <TextBlock Text="Subtitle" FontSize="10" Foreground="#94A3B8" />
                                                                 <TextBox Text="{Binding BuildSubtitle, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontSize="10.5" Margin="0,2,0,7" />
 
-                                                                <TextBlock Text="Build Cost (Resource &amp; Amount)" FontSize="10" Foreground="#94A3B8" />
-                                                                <Grid Margin="0,2,0,8">
-                                                                    <Grid.ColumnDefinitions>
-                                                                        <ColumnDefinition Width="*" />
-                                                                        <ColumnDefinition Width="6" />
-                                                                        <ColumnDefinition Width="58" />
-                                                                    </Grid.ColumnDefinitions>
-                                                                    <ComboBox Grid.Column="0" ItemsSource="{Binding BuildCostResourceOptions}" SelectedItem="{Binding BuildCostResource}" FontSize="10.5" />
-                                                                    <TextBox Grid.Column="2" Text="{Binding BuildCostAmount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" />
-                                                                </Grid>
+                                                                <DockPanel Margin="0,0,0,4">
+                                                                    <Button DockPanel.Dock="Right" Content="+ Add Material" Command="{Binding AddBuildRequirementCommand}"
+                                                                            Style="{StaticResource OrionGhostButton}" Padding="6,2" FontSize="9.5" />
+                                                                    <TextBlock Text="Build Materials (Recipe — pick or type any NMS ID)" FontSize="10" Foreground="#94A3B8" VerticalAlignment="Center" />
+                                                                </DockPanel>
+                                                                <ItemsControl ItemsSource="{Binding BuildRequirements}" Margin="0,0,0,8">
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Grid Margin="0,2,0,4">
+                                                                                <Grid.ColumnDefinitions>
+                                                                                    <ColumnDefinition Width="*" />
+                                                                                    <ColumnDefinition Width="4" />
+                                                                                    <ColumnDefinition Width="78" />
+                                                                                    <ColumnDefinition Width="4" />
+                                                                                    <ColumnDefinition Width="48" />
+                                                                                    <ColumnDefinition Width="4" />
+                                                                                    <ColumnDefinition Width="24" />
+                                                                                </Grid.ColumnDefinitions>
+                                                                                <ComboBox Grid.Column="0"
+                                                                                          ItemsSource="{Binding DataContext.BuildCostResourceOptions, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                          Text="{Binding ResourceText, UpdateSourceTrigger=PropertyChanged}"
+                                                                                          IsEditable="True" IsTextSearchEnabled="True" FontSize="10.5" />
+                                                                                <ComboBox Grid.Column="2"
+                                                                                          ItemsSource="{Binding DataContext.BuildInventoryTypes, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                          SelectedItem="{Binding InventoryType}" FontSize="10" />
+                                                                                <TextBox Grid.Column="4" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" />
+                                                                                <Button Grid.Column="6" Content="×"
+                                                                                        Command="{Binding DataContext.RemoveBuildRequirementCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                        CommandParameter="{Binding}"
+                                                                                        Style="{StaticResource OrionGhostButton}" Padding="0" FontSize="11" ToolTip="Remove material" />
+                                                                            </Grid>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
 
                                                                 <TextBlock Text="Placement Permissions" FontSize="10" Foreground="#94A3B8" Margin="0,0,0,4" />
                                                                 <UniformGrid Columns="2">
@@ -1956,6 +1980,7 @@
                         <TextBlock Text="{Binding PakBreadcrumbPath}" FontSize="11" FontFamily="{StaticResource Font.Code}" Foreground="#93C5FD" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <DockPanel Grid.Row="1" Margin="8,4">
+                        <Button DockPanel.Dock="Right" Content="🔄 Replace" Click="OnPakReplaceAssetClick" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" ToolTip="Replace selected NMS asset (audio, texture, decal, 3D) with your own file" />
                         <Button DockPanel.Dock="Right" Content="+ Add Checked" Click="OnAddCheckedPakClick" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" />
                         <Button DockPanel.Dock="Right" Content="↻" Command="{Binding RefreshPakIndexCommand}" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" ToolTip="Re-index PCBANKS archives" />
                         <TextBox Text="{Binding PakSearchQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" />
@@ -1992,12 +2017,18 @@
                             </TreeView.ItemTemplate>
                         </TreeView>
 
-                        <DataGrid Grid.Column="1" ItemsSource="{Binding FilteredPakFiles}" AutoGenerateColumns="False" IsReadOnly="False"
+                        <DataGrid x:Name="PakFilesGrid" Grid.Column="1" ItemsSource="{Binding FilteredPakFiles}" AutoGenerateColumns="False" IsReadOnly="False"
                                   EnableRowVirtualization="True" EnableColumnVirtualization="True"
                                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                   Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
                                   GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#20232B" HeadersVisibility="Column" BorderThickness="0,1,0,0" BorderBrush="#22252D"
                                   MouseDoubleClick="OnPakFileDoubleClick">
+                            <DataGrid.ContextMenu>
+                                <ContextMenu Style="{StaticResource OrionDropdownMenu}">
+                                    <MenuItem Header="🔄 Replace This NMS Asset..." Click="OnPakReplaceAssetClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#10B981" FontWeight="SemiBold" />
+                                    <MenuItem Header="👁 Preview Asset" Click="OnPakPreviewMenuClick" Style="{StaticResource OrionDropdownItem}" />
+                                </ContextMenu>
+                            </DataGrid.ContextMenu>
                             <DataGrid.Columns>
                                 <DataGridCheckBoxColumn Header="✓" Binding="{Binding IsChecked}" Width="28" />
                                 <DataGridTemplateColumn Header="File Name" Width="*">

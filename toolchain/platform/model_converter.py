@@ -2133,6 +2133,7 @@ def convert_to_nms_mod(
     build_subtitle: str = "",
     build_cost_id: str = "FUEL1",
     build_cost_amount: int = 1,
+    build_recipe: Optional[list[dict[str, Any]]] = None,
     buildable_on_planet: bool = True,
     buildable_on_planet_base: bool = True,
     buildable_on_freighter: bool = True,
@@ -2263,7 +2264,19 @@ def convert_to_nms_mod(
             buildable_on_planet_base=buildable_on_planet_base,
             buildable_on_freighter=buildable_on_freighter,
             can_pick_up=can_pick_up,
-            recipe=[RecipeIngredient(build_cost_id or "FUEL1", max(1, int(build_cost_amount)), "Substance")],
+            recipe=(
+                [
+                    RecipeIngredient(
+                        str(item.get("id") or "FUEL1").strip().upper(),
+                        max(1, int(item.get("amount") or 1)),
+                        "Product" if str(item.get("type", "Substance")).strip().lower() == "product" else "Substance",
+                    )
+                    for item in build_recipe
+                    if str(item.get("id") or "").strip()
+                ]
+                if build_recipe
+                else [RecipeIngredient(build_cost_id or "FUEL1", max(1, int(build_cost_amount)), "Substance")]
+            ),
             textures_dir=textures_dir,
             pbr_textures=merged_pbr or None,
             texture_size=texture_size,

@@ -29,6 +29,8 @@ public partial class App : Application
         sc.AddSingleton<PluginManagerService>();
         sc.AddSingleton<McpService>();
         sc.AddSingleton<AssetInspectorService>();
+        sc.AddSingleton<AudioConversionService>();
+        sc.AddSingleton<NmsAssetReplacerService>();
 
         sc.AddSingleton<BackstageViewModel>();
         sc.AddSingleton<WorkspaceViewModel>();

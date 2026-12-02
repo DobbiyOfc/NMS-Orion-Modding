@@ -476,6 +476,11 @@ public sealed class ModelConverterService
             args.Add(string.IsNullOrWhiteSpace(job.BuildCostId) ? "FUEL1" : job.BuildCostId);
             args.Add("--build-cost-amount");
             args.Add(Math.Max(1, job.BuildCostAmount).ToString());
+            if (!string.IsNullOrWhiteSpace(job.BuildRecipeJson))
+            {
+                args.Add("--build-recipe-json");
+                args.Add(job.BuildRecipeJson);
+            }
             if (!job.BuildableOnPlanet) args.Add("--no-build-planet");
             if (!job.BuildableOnBase) args.Add("--no-build-base");
             if (!job.BuildableOnFreighter) args.Add("--no-build-freighter");

@@ -120,6 +120,12 @@ def cmd_convert(args: argparse.Namespace) -> int:
 
     bone_map = _load_json_arg(getattr(args, "bone_map", None))
     anim_specs = _load_json_arg(getattr(args, "anim_specs", None))
+    raw_recipe = getattr(args, "build_recipe_json", "") or ""
+    build_recipe: Optional[list[dict[str, Any]]] = None
+    if raw_recipe:
+        parsed_recipe = json.loads(Path(raw_recipe).read_text(encoding="utf-8")) if Path(raw_recipe).is_file() else json.loads(raw_recipe)
+        if isinstance(parsed_recipe, list) and parsed_recipe:
+            build_recipe = parsed_recipe
 
     res = convert_to_nms_mod(
         args.model,
@@ -147,6 +153,7 @@ def cmd_convert(args: argparse.Namespace) -> int:
         build_subtitle=getattr(args, "build_subtitle", "") or "",
         build_cost_id=getattr(args, "build_cost_id", "FUEL1") or "FUEL1",
         build_cost_amount=int(getattr(args, "build_cost_amount", 1) or 1),
+        build_recipe=build_recipe,
         buildable_on_planet=not bool(getattr(args, "no_build_planet", False)),
         buildable_on_planet_base=not bool(getattr(args, "no_build_base", False)),
         buildable_on_freighter=not bool(getattr(args, "no_build_freighter", False)),
