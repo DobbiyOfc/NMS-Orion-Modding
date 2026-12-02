@@ -10,11 +10,15 @@
 #include <unordered_map>
 #include <vector>
 
-#define MINIAUDIO_IMPLEMENTATION
-#define MA_NO_ENCODING
 #if defined(_MSC_VER)
 #pragma warning(push, 0)
 #endif
+#include "third_party/stb/stb_vorbis.c"
+#undef L
+#undef C
+#undef R
+#define MINIAUDIO_IMPLEMENTATION
+#define MA_NO_ENCODING
 #include "miniaudio.h"
 #if defined(_MSC_VER)
 #pragma warning(pop)
@@ -35,6 +39,7 @@
 #include "native/graphics/VulkanOverlay.h"
 #include "native/diagnostics/ResourceTraceHook.h"
 #include "native/diagnostics/CrashGuard.h"
+#include "native/diagnostics/ModHealthReport.h"
 #include "native/core/InlineDetour.h"
 
 // ============================================================================
@@ -63,6 +68,18 @@ static uintptr_t g_off_pe_location              = 0x474;
 static uintptr_t g_off_player_state             = 0;
 static uintptr_t g_off_ps_units                 = 0x89C;
 static uintptr_t g_off_ps_nanites               = 0x8A0;
+static uintptr_t g_off_ps_health                = 0;
+static uintptr_t g_off_ps_shield                = 0;
+static uintptr_t g_off_ps_quicksilver           = 0;
+static uintptr_t g_off_wanted_level             = 0;
+static uintptr_t g_off_space_combat             = 0;
+static uintptr_t g_off_space_battle             = 0;
+static uintptr_t g_off_solar_system             = 0;
+static uintptr_t g_off_solar_cur_planet         = 0;
+static uintptr_t g_off_solar_planet_count       = 0;
+static uintptr_t g_off_planet_stride            = 0;
+static uintptr_t g_off_planet_biome             = 0;
+static uintptr_t g_off_planet_sub_biome         = 0;
 static uintptr_t g_off_ship_refresh_flag        = 0;
 static uintptr_t g_off_user_settings            = 0x30E9F8;
 static uintptr_t g_off_us_music_vol             = 0x6D08;
@@ -477,6 +494,64 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
         g_off_wpn_slot      = resolved.wpn_slot;
     }
 
+    // 2c. Derive player health/shield/quicksilver directly from dynamic AwardUnits/AwardNanites offsets
+    if (g_off_ps_units > 0x20) {
+        g_off_ps_shield = g_off_ps_units - 0x0C;
+        g_off_ps_health = g_off_ps_units - 0x08;
+    }
+    if (g_off_ps_nanites > 0x20) {
+        g_off_ps_quicksilver = g_off_ps_nanites + 4;
+    }
+
+    // 2d. Dynamically resolve SolarSystem + Planet Biome offsets via AOB
+    {
+        uintptr_t rva_solar = find_rva({
+            0x4C,0x8B,0x88,-1,-1,-1,-1,
+            0x41,0x8B,0x81,-1,-1,-1,-1,
+            0x41,0x8B,0x91,-1,-1,-1,-1,
+            0xFF,0xCA,0x85,0xC0,0x0F,0x4F,0xC8,0x3B,0xCA,0x0F,0x4C,0xD1,0x48,0x63,0xC2,
+            0x48,0x69,0xC8,-1,-1,-1,-1,
+            0x42,0x8B,0x94,0x09,-1,-1,-1,-1,
+            0x42,0x8B,0x84,0x09,-1,-1,-1,-1
+        });
+        if (rva_solar) {
+            const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_solar);
+            g_off_solar_system       = *reinterpret_cast<const uint32_t*>(fn + 3);
+            g_off_solar_cur_planet   = *reinterpret_cast<const uint32_t*>(fn + 10);
+            g_off_solar_planet_count = *reinterpret_cast<const uint32_t*>(fn + 17);
+            g_off_planet_stride      = *reinterpret_cast<const uint32_t*>(fn + 39);
+            g_off_planet_sub_biome   = *reinterpret_cast<const uint32_t*>(fn + 47);
+            g_off_planet_biome       = *reinterpret_cast<const uint32_t*>(fn + 55);
+        }
+    }
+
+    // 2e. Dynamically resolve WantedLevel + SpaceBattle + SpaceCombat offsets via AOB
+    {
+        uintptr_t rva_wl = find_rva({
+            0x81,0xC1,-1,-1,-1,-1,
+            0xE8,-1,-1,-1,-1,
+            0x45,0x84,0xF6,0x75,0x30,
+            0x48,0x8B,0x0D,-1,-1,-1,-1,
+            0x83,0xB9,-1,-1,-1,-1,0x03
+        });
+        if (rva_wl) {
+            const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_wl);
+            g_off_space_battle = *reinterpret_cast<const uint32_t*>(fn + 2);
+            g_off_wanted_level = *reinterpret_cast<const uint32_t*>(fn + 25);
+        }
+
+        uintptr_t rva_sc = find_rva({
+            0x4C,0x8B,0x2D,-1,-1,-1,-1,
+            0x4C,0x89,0x6D,0xB0,
+            0x45,0x38,0xBD,-1,-1,-1,-1,
+            0x0F,0x85
+        });
+        if (rva_sc) {
+            const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_sc);
+            g_off_space_combat = *reinterpret_cast<const uint32_t*>(fn + 14);
+        }
+    }
+
     // 3. Derive TkAlloc dynamically: first E8 near-call into [72%..94%] of .text inside LoadFromMetadata
     if (g_rva_ngui_load_from_metadata) {
         const uint8_t* p = reinterpret_cast<const uint8_t*>(nms_base + g_rva_ngui_load_from_metadata);
@@ -688,6 +763,21 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
     ext_cfg.GetOffset("input_capture_mouse", g_off_input_capture_mouse);
     ext_cfg.GetOffset("input_cursor_dirty", g_off_input_cursor_dirty);
     ext_cfg.GetOffset("element_data_is_hidden", g_off_element_data_is_hidden);
+    ext_cfg.GetOffset("ps_health", g_off_ps_health);
+    ext_cfg.GetOffset("ps_shield", g_off_ps_shield);
+    ext_cfg.GetOffset("ps_quicksilver", g_off_ps_quicksilver);
+    ext_cfg.GetOffset("gapp_wanted_level", g_off_wanted_level);
+    ext_cfg.GetOffset("gapp_space_combat", g_off_space_combat);
+    ext_cfg.GetOffset("gapp_space_battle", g_off_space_battle);
+    ext_cfg.GetOffset("gapp_solar_system", g_off_solar_system);
+    ext_cfg.GetOffset("solar_cur_planet", g_off_solar_cur_planet);
+    ext_cfg.GetOffset("solar_planet_count", g_off_solar_planet_count);
+    ext_cfg.GetOffset("planet_stride", g_off_planet_stride);
+    ext_cfg.GetOffset("planet_biome", g_off_planet_biome);
+    ext_cfg.GetOffset("planet_sub_biome", g_off_planet_sub_biome);
+    ext_cfg.GetOffset("gapp_camera_mgr", g_off_camera_mgr);
+    ext_cfg.GetOffset("gapp_player_mgr", g_off_player_mgr);
+    ext_cfg.GetOffset("player_weapon_off", g_off_player_weapon);
 
     // 8. Auto-sync resolved RVAs & offsets to MODS/orion_offsets.ini when NMS updates or file is missing
     ext_cfg.SyncToModsFolder(
@@ -726,6 +816,21 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
             {"input_capture_mouse", g_off_input_capture_mouse},
             {"input_cursor_dirty", g_off_input_cursor_dirty},
             {"element_data_is_hidden", g_off_element_data_is_hidden},
+            {"ps_health", g_off_ps_health},
+            {"ps_shield", g_off_ps_shield},
+            {"ps_quicksilver", g_off_ps_quicksilver},
+            {"gapp_wanted_level", g_off_wanted_level},
+            {"gapp_space_combat", g_off_space_combat},
+            {"gapp_space_battle", g_off_space_battle},
+            {"gapp_solar_system", g_off_solar_system},
+            {"solar_cur_planet", g_off_solar_cur_planet},
+            {"solar_planet_count", g_off_solar_planet_count},
+            {"planet_stride", g_off_planet_stride},
+            {"planet_biome", g_off_planet_biome},
+            {"planet_sub_biome", g_off_planet_sub_biome},
+            {"gapp_camera_mgr", g_off_camera_mgr},
+            {"gapp_player_mgr", g_off_player_mgr},
+            {"player_weapon_off", g_off_player_weapon},
         });
 }
 
@@ -2805,10 +2910,40 @@ __declspec(dllexport) DWORD WINAPI Orion_BootStandaloneDefault(LPVOID) {
     std::string root = dir.substr(0, parent);
     std::string leaf = dir.substr(parent + 1);
 
+    auto is_dir_writable = [](const std::filesystem::path& dir) -> bool {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        if (ec) return false;
+        std::filesystem::path probe = dir / ".orion_write_probe";
+        FILE* pf = std::fopen(probe.string().c_str(), "wb");
+        if (!pf) return false;
+        std::fclose(pf);
+        std::filesystem::remove(probe, ec);
+        return true;
+    };
+
+    auto get_local_appdata_data_dir = []() -> std::string {
+        char buf[MAX_PATH]{};
+        DWORD len = GetEnvironmentVariableA("LOCALAPPDATA", buf, MAX_PATH);
+        if (len == 0 || len >= MAX_PATH) return {};
+        return (std::filesystem::path(buf) / "OrionNLM" / "OrionData").string();
+    };
+
+    std::string trace_path = root + "\\live_telemetry\\orion_boot_trace.log";
+    if (_stricmp(leaf.c_str(), "Binaries") == 0) {
+        std::filesystem::path portable_data = std::filesystem::path(root) / "Binaries" / "OrionData";
+        if (is_dir_writable(portable_data)) {
+            trace_path = (portable_data / "orion_boot_trace.log").string();
+        } else if (auto lad = get_local_appdata_data_dir(); !lad.empty()) {
+            std::error_code ec;
+            std::filesystem::create_directories(lad, ec);
+            trace_path = (std::filesystem::path(lad) / "orion_boot_trace.log").string();
+        }
+    }
+
     // Initialize OrionCore native hooks, reflection cache, Vulkan shader hook, and miniaudio inside NMS.exe
     auto write_trace = [&](const char* msg) {
-        std::string tp = root + "\\live_telemetry\\orion_boot_trace.log";
-        FILE* tf = std::fopen(tp.c_str(), "a");
+        FILE* tf = std::fopen(trace_path.c_str(), "a");
         if (tf) { std::fprintf(tf, "%s\n", msg); std::fclose(tf); }
     };
     write_trace("1. Orion_BootStandaloneDefault entered");
@@ -2833,7 +2968,12 @@ __declspec(dllexport) DWORD WINAPI Orion_BootStandaloneDefault(LPVOID) {
             storage_dir = root + "\\Binaries\\OrionData";
             std::error_code ec;
             std::filesystem::create_directories(mods_dir, ec);
-            std::filesystem::create_directories(storage_dir, ec);
+            if (!is_dir_writable(storage_dir)) {
+                if (auto lad = get_local_appdata_data_dir(); !lad.empty() && is_dir_writable(lad)) {
+                    storage_dir = lad;
+                    write_trace("1b. Game folder read-only -> using %LOCALAPPDATA%\\OrionNLM\\OrionData");
+                }
+            }
         } else {
             // Dev Workspace Mode (<repo>\runtime\OrionCore.dll -> only load installed/enabled mods in <NMS>\GAMEDATA\MODS\)
             mods_dir = !nms_standard_mods_dir.empty() ? nms_standard_mods_dir : (root + "\\mods");
@@ -2845,6 +2985,11 @@ __declspec(dllexport) DWORD WINAPI Orion_BootStandaloneDefault(LPVOID) {
         HMODULE exe_mod = GetModuleHandleA(nullptr);
         Orion_Init(reinterpret_cast<uintptr_t>(exe_mod));
         write_trace("2. Orion_Init returned");
+        const bool nms_updated = orion::diagnostics::ModHealthRegistry::Instance().BeginSession(
+            storage_dir, g_exe_fp, orion::reflection::OffsetsConfig::GetLiveExeVersion());
+        if (nms_updated) {
+            write_trace("2b. NMS update detected -> AOB/RTTI rescan & quarantine reset");
+        }
         int32_t vk_res = (!safe_mode && orion::reflection::OffsetsConfig::Instance().IsHookEnabled("vulkan_shaders", true))
             ? orion::graphics::VulkanShaderHook::Instance().Install()
             : 0;
@@ -2893,6 +3038,20 @@ __declspec(dllexport) uint64_t Orion_GetRuntimeOffset(const char* name, uint64_t
     if (std::strcmp(name, "gapp_camera_mgr") == 0 && g_off_camera_mgr != 0) return g_off_camera_mgr;
     if (std::strcmp(name, "gapp_player_mgr") == 0 && g_off_player_mgr != 0) return g_off_player_mgr;
     if (std::strcmp(name, "player_weapon_off") == 0 && g_off_player_weapon != 0) return g_off_player_weapon;
+    if (std::strcmp(name, "ps_units") == 0 && g_off_ps_units != 0) return g_off_ps_units;
+    if (std::strcmp(name, "ps_nanites") == 0 && g_off_ps_nanites != 0) return g_off_ps_nanites;
+    if (std::strcmp(name, "ps_health") == 0 && g_off_ps_health != 0) return g_off_ps_health;
+    if (std::strcmp(name, "ps_shield") == 0 && g_off_ps_shield != 0) return g_off_ps_shield;
+    if (std::strcmp(name, "ps_quicksilver") == 0 && g_off_ps_quicksilver != 0) return g_off_ps_quicksilver;
+    if (std::strcmp(name, "gapp_wanted_level") == 0 && g_off_wanted_level != 0) return g_off_wanted_level;
+    if (std::strcmp(name, "gapp_space_combat") == 0 && g_off_space_combat != 0) return g_off_space_combat;
+    if (std::strcmp(name, "gapp_space_battle") == 0 && g_off_space_battle != 0) return g_off_space_battle;
+    if (std::strcmp(name, "gapp_solar_system") == 0 && g_off_solar_system != 0) return g_off_solar_system;
+    if (std::strcmp(name, "solar_cur_planet") == 0 && g_off_solar_cur_planet != 0) return g_off_solar_cur_planet;
+    if (std::strcmp(name, "solar_planet_count") == 0 && g_off_solar_planet_count != 0) return g_off_solar_planet_count;
+    if (std::strcmp(name, "planet_stride") == 0 && g_off_planet_stride != 0) return g_off_planet_stride;
+    if (std::strcmp(name, "planet_biome") == 0 && g_off_planet_biome != 0) return g_off_planet_biome;
+    if (std::strcmp(name, "planet_sub_biome") == 0 && g_off_planet_sub_biome != 0) return g_off_planet_sub_biome;
     return fallback;
 }
 
