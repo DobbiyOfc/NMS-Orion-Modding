@@ -26,7 +26,11 @@ CompatibilityReport OrionLuauHost::CheckCompatibility() const {
     rep.live_text_hash = hash_buf;
 
     std::vector<std::filesystem::path> candidates = {
+        storage_root_ / "orion_reflect_cache.json",
+        storage_root_.parent_path() / "orion_reflect_cache.json",
+        storage_root_.parent_path().parent_path() / "GAMEDATA" / "MODS" / "orion_reflect_cache.json",
         storage_root_.parent_path().parent_path() / "toolchain" / "reflect" / "cache" / "orion_reflect_cache.json",
+        std::filesystem::current_path() / "orion_reflect_cache.json",
         std::filesystem::current_path() / "toolchain" / "reflect" / "cache" / "orion_reflect_cache.json",
     };
     std::string content;

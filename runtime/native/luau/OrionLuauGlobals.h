@@ -230,6 +230,7 @@ public:
         std::vector<std::filesystem::path> candidates = {
             search_root / "orion_globals_cache.json",
             search_root.parent_path() / "orion_globals_cache.json",
+            search_root.parent_path().parent_path() / "GAMEDATA" / "MODS" / "orion_globals_cache.json",
             search_root / "toolchain" / "reflect" / "cache" / "orion_globals_cache.json",
             search_root.parent_path() / "toolchain" / "reflect" / "cache" / "orion_globals_cache.json",
             search_root.parent_path().parent_path() / "toolchain" / "reflect" / "cache" / "orion_globals_cache.json",

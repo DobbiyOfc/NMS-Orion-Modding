@@ -12,6 +12,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(ORION_ENABLE_ASAN "Enable MSVC AddressSanitizer on Orion C++ targets" OFF)
 
+# Link static MSVC CRT (/MT) for release/portable builds so OrionCore.dll & winmm.dll
+# do not require VCRUNTIME140.dll / MSVCP140.dll on clean Windows or Wine/Proton PCs.
+if(MSVC AND NOT ORION_ENABLE_ASAN)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 function(orion_configure_target target_name)
     if(MSVC)
         target_compile_definitions(${target_name} PRIVATE _CRT_SECURE_NO_WARNINGS)
