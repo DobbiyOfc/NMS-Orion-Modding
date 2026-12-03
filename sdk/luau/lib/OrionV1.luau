@@ -985,8 +985,8 @@ local World = createGlobalBackedObject("World", {
 	end,
 	SpawnScene = function(_self: any, mbinPath: string, pos: any, rot: any?): number
 		if orion.entities and orion.entities.spawnScene then
-			local r = rot or Vector3Class.zero
-			return orion.entities.spawnScene(mbinPath, pos.X, pos.Y, pos.Z, r.Y, r.X, r.Z)
+			local r = if type(rot) == "table" then rot else Vector3Class.zero
+			return orion.entities.spawnScene(mbinPath, pos.X, pos.Y, pos.Z, r.Y or 0, r.X or 0, r.Z or 0)
 		end
 		return 0
 	end,
@@ -1405,6 +1405,46 @@ function InventoryService:UnlockRecipe(recipeId: string): boolean
 end
 function InventoryService:HasRecipe(recipeId: string): boolean
 	return if orion.inventory and orion.inventory.hasRecipe then orion.inventory.hasRecipe(recipeId) else false
+end
+function InventoryService:GiveBundle(bundle: {
+	items: { { id: string, amount: number?, container: string? } }?,
+	recipes: { string }?,
+	units: number?,
+	nanites: number?,
+}): { itemsAdded: number, recipesUnlocked: number, unitsAwarded: boolean, nanitesAwarded: boolean }
+	local result = {
+		itemsAdded = 0,
+		recipesUnlocked = 0,
+		unitsAwarded = false,
+		nanitesAwarded = false,
+	}
+	if type(bundle) ~= "table" then
+		return result
+	end
+	if type(bundle.items) == "table" then
+		for _, entry in ipairs(bundle.items) do
+			if type(entry) == "table" and type(entry.id) == "string" then
+				local ok = InventoryService:AddItem(entry.id, entry.amount or 1, entry.container)
+				if ok then
+					result.itemsAdded += 1
+				end
+			end
+		end
+	end
+	if type(bundle.recipes) == "table" then
+		for _, recipeId in ipairs(bundle.recipes) do
+			if type(recipeId) == "string" and InventoryService:UnlockRecipe(recipeId) then
+				result.recipesUnlocked += 1
+			end
+		end
+	end
+	if type(bundle.units) == "number" and bundle.units > 0 and orion.player and orion.player.awardUnits then
+		result.unitsAwarded = orion.player.awardUnits(bundle.units) == true
+	end
+	if type(bundle.nanites) == "number" and bundle.nanites > 0 and orion.player and orion.player.awardNanites then
+		result.nanitesAwarded = orion.player.awardNanites(bundle.nanites) == true
+	end
+	return result
 end
 
 -- 5.16 CollectionService & Debris

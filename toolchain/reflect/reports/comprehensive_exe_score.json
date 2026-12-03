@@ -1,10 +1,10 @@
 {
-  "build_id": "build_6B06F3B5",
-  "pe_timestamp": "0x6B06F3B5",
-  "image_size": "0x781F000",
-  "text_hash": "0xF5EFAE58C818E94C",
-  "exe_mb": 85.41,
-  "elapsed_sec": 30.65,
+  "build_id": "build_6B0DAD3A",
+  "pe_timestamp": "0x6B0DAD3A",
+  "image_size": "0x7825000",
+  "text_hash": "0x7C930434F6CFE635",
+  "exe_mb": 85.43,
+  "elapsed_sec": 30.72,
   "overall_score": 100.0,
   "survival_pct": 100.0,
   "survival_counts": "7/7",
@@ -29,16 +29,16 @@
       "total": 20,
       "autopilot_symbols": 10,
       "orion_core_extra": {
-        "NGuiLayer_Ctor": "0x1CEC60",
-        "NGuiFindElementRec": "0x1E33B0",
-        "TkHashedNGuiElement": "0x1CFBA0",
-        "NGuiElement_Render": "0x1E2340",
-        "TkAlloc": "0x2C928D0",
-        "InputMgrUpdate": "0x2CB15E0",
-        "InputMgrHelperCall": "0x1CBA30",
-        "glfwSetInputMode": "0x195E180",
-        "glfwSetCursorPos": "0x195E700",
-        "GetWindowHolder": "0x1D0FD0"
+        "NGuiLayer_Ctor": "0x1CED60",
+        "NGuiFindElementRec": "0x1E34B0",
+        "TkHashedNGuiElement": "0x1CFCA0",
+        "NGuiElement_Render": "0x1E2440",
+        "TkAlloc": "0x2C96970",
+        "InputMgrUpdate": "0x2CB5680",
+        "InputMgrHelperCall": "0x1CBB30",
+        "glfwSetInputMode": "0x1961DC0",
+        "glfwSetCursorPos": "0x1962340",
+        "GetWindowHolder": "0x1D10D0"
       }
     },
     "2_offsets_invariants_siggate": {
@@ -196,32 +196,32 @@
       "details": {
         "IsOnPlanet": {
           "recovered": true,
-          "expected_rva": "0x2C7980",
-          "picked_rva": "0x2C7980",
+          "expected_rva": "0x2C7DE0",
+          "picked_rva": "0x2C7DE0",
           "similarity": 1.0
         },
         "AwardUnits": {
           "recovered": true,
-          "expected_rva": "0x5ACB40",
-          "picked_rva": "0x5ACB40",
+          "expected_rva": "0x5AFD80",
+          "picked_rva": "0x5AFD80",
           "similarity": 1.0
         },
         "AwardNanites": {
           "recovered": true,
-          "expected_rva": "0x5ACBF0",
-          "picked_rva": "0x5ACBF0",
+          "expected_rva": "0x5AFE30",
+          "picked_rva": "0x5AFE30",
           "similarity": 1.0
         },
         "NGuiLoadFromMetadata": {
           "recovered": true,
-          "expected_rva": "0x1E4230",
-          "picked_rva": "0x1E4230",
+          "expected_rva": "0x1E4330",
+          "picked_rva": "0x1E4330",
           "similarity": 1.0
         },
         "ShipOwnership_UpdateMeshRefresh": {
           "recovered": true,
-          "expected_rva": "0x56E140",
-          "picked_rva": "0x56E140",
+          "expected_rva": "0x571380",
+          "picked_rva": "0x571380",
           "similarity": 1.0
         }
       }

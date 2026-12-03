@@ -10,6 +10,7 @@ from sdk.cli import common  # noqa: F401 - ensures repo root on sys.path
 from sdk.cli.commands.assets import (
     cmd_add_item,
     cmd_asset,
+    cmd_audio_to_wem,
     cmd_convert,
     cmd_exml_patch,
     cmd_export_asset,
@@ -19,9 +20,13 @@ from sdk.cli.commands.assets import (
     cmd_inspect_model,
     cmd_loctable,
     cmd_mbin,
+    cmd_patch_gen,
     cmd_preview_model,
     cmd_preview_nms_local,
     cmd_preview_pak,
+    cmd_replace,
+    cmd_replace_list,
+    cmd_replace_revert,
     cmd_scene_edit,
     cmd_scene_inspect,
     cmd_validate_assets,
@@ -37,8 +42,10 @@ from sdk.cli.commands.build import (
 from sdk.cli.commands.diagnostics import (
     cmd_conflicts,
     cmd_diff,
+    cmd_doctor,
     cmd_docs,
     cmd_find_refs,
+    cmd_health,
     cmd_inspect,
     cmd_mcp,
     cmd_ood,
@@ -59,6 +66,7 @@ from sdk.cli.commands.package import (
     cmd_merge,
     cmd_pack,
     cmd_pak,
+    cmd_unpack,
 )
 from sdk.cli.commands.project import (
     cmd_check,
@@ -70,6 +78,7 @@ from sdk.cli.commands.saves import (
     cmd_backup_saves,
     cmd_list_saves,
     cmd_restore_saves,
+    cmd_save,
 )
 from sdk.cli.commands.signing import (
     cmd_keygen,
@@ -104,6 +113,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("mod_dir")
     p_build.add_argument("--out", "-o", default=None)
     p_build.add_argument("--debug", action="store_true")
+    mode_grp = p_build.add_mutually_exclusive_group()
+    mode_grp.add_argument("--open", action="store_true", help="Include original src/*.luau and orion_mod.json so users can open & edit")
+    mode_grp.add_argument("--encrypt", action="store_true", help="Encrypt bytecode/*.luauc (ORNC) to protect from decompilation")
     p_build.set_defaults(fn=cmd_build)
 
     p_bdata = sub.add_parser("build-data")
@@ -131,6 +143,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_pak.add_argument("--out", default="extracted_pak")
     p_pak.add_argument("--limit", type=int, default=80)
     p_pak.set_defaults(fn=cmd_pak)
+
+    p_unpack = sub.add_parser("unpack", help="Unpack/decompile an unencrypted .orionmod into an editable Orion project")
+    p_unpack.add_argument("orionmod_file", help="Path to .orionmod package")
+    p_unpack.add_argument("--out", "-o", default=None, help="Output project directory")
+    p_unpack.set_defaults(fn=cmd_unpack)
 
     p_prev = sub.add_parser("preview-pak", help="Extract & decode a PCBANKS asset for Orion Studio preview")
     p_prev.add_argument("vpath")
@@ -269,6 +286,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_mbin.add_argument("--kind", default="diffuse", choices=("diffuse", "normal", "masks", "icon"))
     p_mbin.add_argument("--size", type=int, default=1024)
     p_mbin.set_defaults(fn=cmd_mbin)
+
+    p_a2w = sub.add_parser("audio-to-wem", help="Convert WAV/MP3/OGG/FLAC audio into NMS Wwise .WEM")
+    p_a2w.add_argument("input")
+    p_a2w.add_argument("-o", "--out", default=None)
+    p_a2w.add_argument("--codec", default="pcm", choices=("pcm", "adpcm"))
+    p_a2w.set_defaults(fn=cmd_audio_to_wem)
+
+    p_rep = sub.add_parser("replace", help="Replace any NMS asset (audio, DDS texture/decal, 3D model, MBIN) in a project")
+    p_rep.add_argument("project")
+    p_rep.add_argument("target_vpath")
+    p_rep.add_argument("source")
+    p_rep.add_argument("--tex-size", type=int, default=1024)
+    p_rep.add_argument("--codec", default="pcm", choices=("pcm", "adpcm"))
+    p_rep.set_defaults(fn=cmd_replace)
+
+    p_repl = sub.add_parser("replace-list", help="List active NMS asset replacements in a project")
+    p_repl.add_argument("project")
+    p_repl.set_defaults(fn=cmd_replace_list)
+
+    p_repr = sub.add_parser("replace-revert", help="Revert an NMS asset replacement in a project")
+    p_repr.add_argument("project")
+    p_repr.add_argument("target_vpath")
+    p_repr.set_defaults(fn=cmd_replace_revert)
 
     p_sh = sub.add_parser("compile-shader")
     p_sh.add_argument("input")
@@ -518,6 +558,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_vf.add_argument("package")
     p_vf.add_argument("--pubkey", "-p", default=None, help="Expected publisher .pub file or hex key")
     p_vf.set_defaults(fn=cmd_verify)
+
+    p_hl = sub.add_parser("health", help="Detect NMS installs (Steam/GOG/Game Pass) & check runtime/offsets health")
+    p_hl.add_argument("--game-dir", type=Path, default=None)
+    p_hl.set_defaults(fn=cmd_health)
+
+    p_dr = sub.add_parser("doctor", help="Run Mod Guard diagnostics (winmm/OrionCore, conflicts, and crash logs)")
+    p_dr.add_argument("--game-dir", type=Path, default=None)
+    p_dr.set_defaults(fn=cmd_doctor)
+
+    p_sv = sub.add_parser("save", help="Inspect, export, or import NMS .hg (LZ4) and orion.storage mod saves")
+    p_sv.add_argument("save_action", choices=("list", "inspect", "export-json", "import-json"))
+    p_sv.add_argument("target", nargs="?", default="")
+    p_sv.add_argument("--source", default="")
+    p_sv.add_argument("--out", default=None)
+    p_sv.set_defaults(fn=cmd_save)
+
+    p_pg = sub.add_parser("patch-gen", help="Generate structured .EXML/.MXML patch from JSON field overrides")
+    p_pg.add_argument("source", help="Source .MBIN or .MXML file")
+    p_pg.add_argument("ops", help="JSON file or inline JSON ({field: value} or [{name, value}])")
+    p_pg.add_argument("--out", "-o", required=True, help="Output .EXML/.MXML path")
+    p_pg.set_defaults(fn=cmd_patch_gen)
 
     return p
 

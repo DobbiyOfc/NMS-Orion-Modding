@@ -35,21 +35,31 @@ AI_QUICKSTART_GUIDE = """# Orion NLM SDK — AI Developer Guide (No Man's Sky Lu
 
 ## CRITICAL: THIS IS NOT ROBLOX STUDIO!
 Orion NLM runs inside **No Man's Sky (`NMS.exe`)** via `OrionCore.dll` using an embedded **Luau VM** (`@orion/v1`).
-**NEVER** use Roblox APIs — they do NOT exist and will crash with `attempt to index nil`:
+Orion uses a **Service-Oriented API** (`nms:GetService("...")`, `Vector3`, `Color3`, `Enum`) that *looks* similar to Roblox, **but Roblox globals and Instance trees DO NOT EXIST** and will crash with `attempt to index nil`:
 - NO `game`, `game:GetService(...)`, `workspace`, `script`, `Instance.new(...)`
-- NO `:FindFirstChild(...)`, `:WaitForChild(...)`, `:GetChildren()`, `:Connect(...)`
-- NO `Players.LocalPlayer`, `UserInputService`, `RunService.RenderStepped`, `TweenService`, `ReplicatedStorage`, `task.wait()`
+- NO `:FindFirstChild(...)`, `:WaitForChild(...)`, `:GetChildren()`, `:GetDescendants()`, `:Destroy()`, `:Clone()`
+- NO `Players`, `LocalPlayer`, `Humanoid`, `UserInputService`, `ReplicatedStorage`, `StarterGui`, `ScreenGui`, `TextLabel`, `RemoteEvent`, `UDim2`, `CFrame`
+- NO bare global `task` or `wait()` — use `local task = nms.task` (`task.spawn`, `task.wait`)
 
-### What to use instead in Orion (`@orion/v1`):
-| Roblox (WRONG) | Orion NLM (CORRECT) |
+### Roblox -> Orion NLM (`@orion/v1`) Translation Table:
+| Roblox (WRONG — WILL CRASH) | Orion NLM `@orion/v1` (CORRECT) |
 |---|---|
-| `game:GetService("RunService").RenderStepped` | `orion.scheduler.onFrame(function(dt, tick) ... end)` |
-| `task.spawn` / `task.wait(1)` | `orion.scheduler.spawn(function() orion.scheduler.wait(1) end)` |
-| `UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)` | `orion.input.isKeyDown(0xA0)` or `orion.input.isKeyDown(orion.input.Keys.SHIFT)` |
-| `UserInputService.InputBegan` | `orion.input.bindHotkey(orion.input.Keys.F8, function() ... end)` |
-| `Humanoid.WalkSpeed = 48` | `orion.player.setSpeed(48.0, 24.0, 28.0, 5.0)` / `orion.player.resetSpeed()` |
-| `print(...)` | `orion.runtime.log("INFO", "message")` |
-| `ScreenGui` / `TextLabel` | `orion.ui.registerLayer(...)` / `orion.overlay.drawText(...)` / `require("@orion/screen")` |
+| `game:GetService("RunService")` | `local nms = require("@orion/v1"); local RunService = nms:GetService("RunService")` |
+| `game:GetService("Players").LocalPlayer` | `local Player = nms:GetService("Player"); local Exosuit = nms:GetService("Exosuit")` |
+| `game:GetService("UserInputService")` | `local InputService = nms:GetService("InputService")` |
+| `UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)` | `InputService:IsKeyDown(nms.Enum.KeyCode.LeftShift)` |
+| `UserInputService.InputBegan:Connect(...)` | `InputService:BindAction("MyAction", nms.Enum.KeyCode.F8, fn)` or `InputService.InputBegan:Connect(...)` |
+| `Humanoid.WalkSpeed = 48` | `Exosuit:SetSpeedProfile(48, 24, 28, 5)` / `Exosuit:ResetAll()` |
+| `task.wait(1)` (global) | `local task = nms.task; task.wait(1)` |
+| `workspace` | `local World = nms:GetService("World")` |
+| `ScreenGui` / `TextLabel` | `HudService:BeginFrame()` / `DrawRect` / `DrawText` / `EndFrame()` or `require("@orion/screen")` |
+| `StarterGui:SetCore("SendNotification", ...)` | `HudService:Notify("Title", "Message", "info", 3.0)` |
+| `RemoteEvent` | `local sig = nms.Signal.new()` |
+
+### Available `@orion/v1` Services (`nms:GetService(name)` or `nms.<Name>`):
+`Player`, `Exosuit`, `Starship`, `Exocraft`, `World`, `Environment`, `RunService`, `InputService`,
+`SoundService`, `TweenService`, `HudService`, `SaveService`, `ShaderService`, `BuildingService`,
+`UniverseService`, `InventoryService`, `CollectionService`, `Debris`, `GameGlobals`.
 
 ---
 
@@ -72,16 +82,21 @@ Every Orion mod has:
 - `src/main.luau` (entrypoint returning a module table):
   ```lua
   --!strict
-  local orion = require("@orion/v1")
+  local nms = require("@orion/v1")
+  local HudService = nms:GetService("HudService")
+  local GameGlobals = nms:GetService("GameGlobals")
+
   local Mod = {}
 
   function Mod.onBoot()
-      orion.runtime.log("INFO", "MyMod booted")
+      nms.runtime.log("INFO", "MyMod booted")
+      HudService:Notify("MyMod", "Loaded (@orion/v1)", "success", 3.0)
   end
 
   function Mod.onUnload()
       -- Always restore modified globals / clean up state here
-      orion.globals.restoreAll()
+      GameGlobals:RestoreAll()
+      nms:Shutdown()
   end
 
   return Mod
@@ -90,52 +105,354 @@ Every Orion mod has:
 
 ---
 
-## How-To Recipes
+## How-To Recipes (`@orion/v1`)
 
-### 1. Player Speed / SuperSpeed (Flash Mode)
+### 1. Player Speed / SuperSpeed (Exosuit)
 ```lua
+local nms = require("@orion/v1")
+local Exosuit = nms:GetService("Exosuit")
+
 -- Set ground run, ground walk, jetpack max speed, jetpack fill rate
-orion.player.setSpeed(48.0, 24.0, 28.0, 5.0)
-local spd = orion.player.getSpeed() -- { valid, runSpeed, walkSpeed, jetpackMaxSpeed, jetpackFillRate }
-orion.player.resetSpeed()           -- restores original values
+Exosuit:SetSpeedProfile(48.0, 24.0, 28.0, 5.0)
+-- Or set individual properties:
+Exosuit.RunSpeed = 48.0
+Exosuit:EnableInfiniteSprint(true)
+-- Restore on unload:
+Exosuit:ResetAll()
 ```
 
 ### 2. Hotkeys & Per-Frame Input
 ```lua
-local VK_LSHIFT = 0xA0
-orion.input.bindHotkey(orion.input.Keys.F8, function()
-    orion.runtime.log("INFO", "F8 pressed!")
+local nms = require("@orion/v1")
+local InputService = nms:GetService("InputService")
+local RunService = nms:GetService("RunService")
+local Enum = nms.Enum
+
+InputService:BindAction("ToggleFeature", Enum.KeyCode.F8, function()
+    nms.runtime.log("INFO", "F8 pressed!")
 end)
-orion.scheduler.onFrame(function(dt: number, tick: number)
-    if orion.input.isKeyDown(VK_LSHIFT) then
+
+RunService.RenderStepped:Connect(function(dt: number)
+    if InputService:IsKeyDown(Enum.KeyCode.LeftShift) then
         -- active while Shift is held
     end
 end)
 ```
 
-### 3. Game Globals (`GcPlayerGlobals`, `GcSkyGlobals`, etc.)
+### 3. Vulkan 2D Overlay HUD (Zero .MBIN Required)
 ```lua
-orion.globals.set("player", "JetpackMaxSpeed", 25.0)
-local val = orion.globals.get("player", "JetpackMaxSpeed")
-local matches = orion.globals.search("Speed", 20)
-orion.globals.restoreAll() -- auto-called on unload too
+local nms = require("@orion/v1")
+local HudService = nms:GetService("HudService")
+local RunService = nms:GetService("RunService")
+local Color3 = nms.Color3
+
+local bg = Color3.fromHex("#13161E"):ToRGBA(0.88)
+local accent = Color3.fromHex("#38BDF8"):ToRGBA(1.0)
+
+HudService:SetOverlayVisible(true)
+RunService.RenderStepped:Connect(function(_dt: number)
+    HudService:BeginFrame()
+    HudService:DrawRect(32, 32, 300, 96, bg)
+    HudService:DrawText(46, 46, "ORION HUD", accent, 1.0)
+    HudService:EndFrame()
+end)
 ```
 
-### 4. Events, Telemetry & Notifications
+### 4. Environment Events, Player Snapshot & Persistent Save
 ```lua
-orion.events.on("LOCATION_CHANGE", function(ev)
-    orion.notifications.show("Orion", "Entered: " .. tostring(ev.location), 3.0, "info")
+local nms = require("@orion/v1")
+local Environment = nms:GetService("Environment")
+local Player = nms:GetService("Player")
+local SaveService = nms:GetService("SaveService")
+
+Environment.LocationChanged:Connect(function(loc: string)
+    nms:GetService("HudService"):Notify("Orion", "Entered: " .. tostring(loc), "info", 3.0)
 end)
-local p = orion.player.get()       -- health, shield, units, nanites, location, movementState
-local w = orion.world.get()        -- isLoaded, currentPlanet, currentSystem, biomeName
+
+local snap = Player:GetSnapshot()
+SaveService:Write("last_location", Player.Location)
 ```
 
 ### 5. Build, Check & Install Workflow
 1. Write/edit `src/*.luau` and `orion_mod.json`.
-2. Call `orion_check_mod` to validate manifest and Luau syntax/compilation.
+2. Call `orion_check_mod` to validate manifest, Luau bytecode compilation, AND anti-Roblox API lint.
 3. Call `orion_build_mod` to compile `.orionmod` (must include `bytecode/main.luauc`).
 4. Call `orion_install_mod` to deploy to `<NMS>\\GAMEDATA\\MODS`.
 """
+
+VALID_ORION_SERVICES: dict[str, str] = {
+    "Player": "Player stats, position, velocity, teleport, units/nanites, snapshot",
+    "Exosuit": "Walk/run/jetpack/swim speed, SetSpeedProfile, infinite sprint/jetpack",
+    "Starship": "Ship health, shield, hover/pulse/boost speeds, fuel, Summon",
+    "Exocraft": "Exocraft boost, mech jetpack, mining laser",
+    "World": "World info, Raycast, SpawnScene, ListEntities, Camera, Scanner",
+    "Environment": "ClockTime, Temperature, Biome, SetStorm, FreezeTime, LocationChanged/StormChanged",
+    "RunService": "Heartbeat, RenderStepped, Stepped, BindToRenderStep, IsInWorld",
+    "InputService": "BindAction, IsKeyDown, IsComboDown, InputBegan/InputEnded, BlockGameAction",
+    "SoundService": "PlayAsset, Play3D, PlayNativeSFX, MuteVanillaMusic, SetVolume",
+    "TweenService": "Create(target, TweenInfo, goals) -> Tween",
+    "HudService": "Notify, BeginFrame/DrawRect/DrawText/EndFrame, AddWaypoint, NguiLayer",
+    "SaveService": "Write(key, val), Read(key, default), GetMetadata, GetActiveMission",
+    "ShaderService": "SetUniform, GetUniform, ClearUniforms, GetRenderTargetInfo",
+    "BuildingService": "Base complexity/radius/powerline globals",
+    "UniverseService": "Galaxy, SystemId, PortalAddress, PlanetIndex, SetWantedLevel",
+    "InventoryService": "GetSlots, AddItem, RemoveItem, HasItem, UnlockRecipe",
+    "CollectionService": "AddTag, RemoveTag, HasTag, GetTagged, tag signals",
+    "Debris": "AddItem(item, lifetimeSec)",
+    "GameGlobals": "ListDomains, ListFields, Search, RestoreAll, GetDiff",
+}
+
+ROBLOX_SERVICE_SUGGESTIONS: dict[str, str] = {
+    "Players": "Player (singular) or Exosuit",
+    "UserInputService": "InputService",
+    "ContextActionService": "InputService",
+    "Workspace": "World",
+    "Lighting": "Environment",
+    "StarterGui": "HudService (or require('@orion/screen'))",
+    "StarterPlayer": "Player / Exosuit",
+    "ReplicatedStorage": "SaveService or nms.Signal.new() (Orion is local/single-player)",
+    "ServerStorage": "SaveService (Orion is local/single-player)",
+    "ServerScriptService": "src/*.luau modules (Orion has no client/server split)",
+    "HttpService": "Not available in offline Orion Luau sandbox",
+    "PathfindingService": "Not available in Orion NLM",
+    "PhysicsService": "Not available in Orion NLM",
+}
+
+_ROBLOX_CODE_RULES: list[tuple[str, str, str, str]] = [
+    (
+        "ROBLOX_GAME_GLOBAL",
+        "error",
+        r"(?<![.:])\bgame\s*[:.]",
+        "Roblox global 'game' does not exist in Orion NLM. Use `local nms = require(\"@orion/v1\")` and `nms:GetService(\"...\")`.",
+    ),
+    (
+        "ROBLOX_WORKSPACE",
+        "error",
+        r"(?<![.:])\bworkspace\b",
+        "Roblox global 'workspace' does not exist in Orion NLM. Use `local World = nms:GetService(\"World\")`.",
+    ),
+    (
+        "ROBLOX_SCRIPT_GLOBAL",
+        "error",
+        r"(?<![.:])\bscript\s*[:.]",
+        "Roblox 'script' Instance does not exist in Orion NLM. Use relative `require(\"./submodule\")`.",
+    ),
+    (
+        "ROBLOX_INSTANCE_NEW",
+        "error",
+        r"\bInstance\s*\.\s*new\b",
+        "Roblox 'Instance.new' does not exist in Orion NLM. Use `HudService` / `require(\"@orion/screen\")` for UI, or `World:SpawnScene(...)` for 3D scenes.",
+    ),
+    (
+        "ROBLOX_INSTANCE_METHOD",
+        "error",
+        r":\s*(?:FindFirstChild|FindFirstChildOfClass|FindFirstChildWhichIsA|WaitForChild|GetChildren|GetDescendants|IsA|Clone|Destroy)\s*\(",
+        "Roblox Instance tree methods (:FindFirstChild/:WaitForChild/:GetChildren/:Destroy) do not exist in Orion NLM.",
+    ),
+    (
+        "ROBLOX_PLAYER_HUMANOID",
+        "error",
+        r"(?<![.:])\b(?:Players|LocalPlayer|Humanoid|HumanoidRootPart|CharacterAdded)\b",
+        "Roblox Players/LocalPlayer/Humanoid do not exist in Orion NLM. Use `nms:GetService(\"Player\")` and `nms:GetService(\"Exosuit\")`.",
+    ),
+    (
+        "ROBLOX_INPUT_GLOBAL",
+        "error",
+        r"(?<![.:])\b(?:UserInputService|ContextActionService)\b",
+        "Roblox UserInputService/ContextActionService do not exist as globals. Use `local InputService = nms:GetService(\"InputService\")`.",
+    ),
+    (
+        "ROBLOX_SERVICES",
+        "error",
+        r"(?<![.:])\b(?:ReplicatedStorage|ServerStorage|ServerScriptService|StarterGui|StarterPack|StarterPlayer|Lighting)\b",
+        "Roblox service does not exist in Orion NLM. Check `orion_api_docs(module=\"services\")` for valid @orion/v1 services.",
+    ),
+    (
+        "ROBLOX_UI_TYPES",
+        "error",
+        r"(?<![.:])\b(?:ScreenGui|BillboardGui|SurfaceGui|TextLabel|TextButton|ImageLabel|ScrollingFrame)\b",
+        "Roblox GUI instances do not exist in Orion NLM. Use `HudService:DrawRect`/`DrawText` or `require(\"@orion/screen\")`.",
+    ),
+    (
+        "ROBLOX_REMOTES",
+        "error",
+        r"(?<![.:])\b(?:RemoteEvent|RemoteFunction|BindableEvent|BindableFunction)\b",
+        "Roblox Remote/Bindable events do not exist in Orion NLM. Use `nms.Signal.new()` for local events.",
+    ),
+    (
+        "ROBLOX_MATH_TYPES",
+        "error",
+        r"(?<![.:])\b(?:UDim2|UDim|CFrame|BrickColor)\b",
+        "Roblox UDim2/CFrame/BrickColor do not exist in Orion NLM. Use `nms.Vector3`, `nms.Color3`, and screen coordinates.",
+    ),
+    (
+        "DEPRECATED_ORION_DOT_API",
+        "error",
+        r"\borion\.(?:scheduler|player|input|globals|events|notifications|world)\.",
+        "Old/non-existent `orion.<module>` dot-API detected. Use `@orion/v1` services: `nms:GetService(\"RunService\"|\"Exosuit\"|\"InputService\"|\"GameGlobals\"|\"Environment\"|\"HudService\"|\"World\")`.",
+    ),
+    (
+        "ROBLOX_WAIT_GLOBAL",
+        "warning",
+        r"(?<![.:])\bwait\s*\(",
+        "Bare global `wait()` is a legacy Roblox pattern. Use `local task = nms.task; task.wait(...)`.",
+    ),
+]
+
+
+def _strip_luau_comments_and_strings(source: str) -> str:
+    """Replace Luau comments and string literals with spaces while preserving newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    while i < n:
+        ch = source[i]
+        if source.startswith("--[", i):
+            j = i + 3
+            while j < n and source[j] == "=":
+                j += 1
+            if j < n and source[j] == "[":
+                eq_count = j - (i + 3)
+                close_tok = "]" + ("=" * eq_count) + "]"
+                end = source.find(close_tok, j + 1)
+                end = n if end == -1 else end + len(close_tok)
+                out.append("\n" * source[i:end].count("\n"))
+                i = end
+                continue
+        if source.startswith("--", i):
+            end = source.find("\n", i)
+            if end == -1:
+                i = n
+            else:
+                out.append("\n")
+                i = end + 1
+            continue
+        if ch == "[" and i + 1 < n and source[i + 1] in ("[", "="):
+            j = i + 1
+            while j < n and source[j] == "=":
+                j += 1
+            if j < n and source[j] == "[":
+                eq_count = j - (i + 1)
+                close_tok = "]" + ("=" * eq_count) + "]"
+                end = source.find(close_tok, j + 1)
+                end = n if end == -1 else end + len(close_tok)
+                out.append(" " + ("\n" * source[i:end].count("\n")) + " ")
+                i = end
+                continue
+        if ch in ('"', "'", "`"):
+            quote = ch
+            j = i + 1
+            while j < n:
+                if source[j] == "\\":
+                    j += 2
+                    continue
+                if source[j] == "\n":
+                    out.append("\n")
+                if source[j] == quote:
+                    j += 1
+                    break
+                j += 1
+            out.append(" ")
+            i = j
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def lint_luau_source(source: str, rel_path: str = "script.luau") -> dict[str, Any]:
+    """Static guardrail linter catching Roblox APIs, invalid GetService names, and legacy patterns."""
+    errors: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+    stripped = _strip_luau_comments_and_strings(source)
+    stripped_lines = stripped.splitlines()
+    raw_lines = source.splitlines()
+
+    for line_no, s_line in enumerate(stripped_lines, 1):
+        snippet = raw_lines[line_no - 1].strip()[:140] if line_no <= len(raw_lines) else ""
+        for code, severity, pattern, message in _ROBLOX_CODE_RULES:
+            if re.search(pattern, s_line):
+                item = {"file": rel_path, "line": line_no, "code": code, "message": message, "snippet": snippet}
+                if severity == "error":
+                    errors.append(item)
+                else:
+                    warnings.append(item)
+
+        if re.search(r"(?<![.:])\btask\.(?:wait|spawn|delay|defer|cancel)\s*\(", s_line):
+            if not re.search(r"\blocal\s+task\b", stripped) and ".task" not in stripped:
+                warnings.append({
+                    "file": rel_path,
+                    "line": line_no,
+                    "code": "UNBOUND_TASK_GLOBAL",
+                    "message": "Global 'task' may be nil in Orion; bind `local task = nms.task` from `require(\"@orion/v1\")`.",
+                    "snippet": snippet,
+                })
+
+    for line_no, r_line in enumerate(raw_lines, 1):
+        code_part = r_line.split("--", 1)[0]
+        for m in re.finditer(r':\s*GetService\s*\(\s*["\']([^"\']+)["\']\s*\)', code_part):
+            svc = m.group(1)
+            if svc not in VALID_ORION_SERVICES and svc != "Ship":
+                hint = ROBLOX_SERVICE_SUGGESTIONS.get(svc)
+                msg = (
+                    f"Unknown Orion service '{svc}' in :GetService(\"{svc}\"). "
+                    + (f"Did you mean `{hint}`? " if hint else "")
+                    + f"Valid services: {', '.join(sorted(VALID_ORION_SERVICES.keys()))}."
+                )
+                errors.append({
+                    "file": rel_path,
+                    "line": line_no,
+                    "code": "INVALID_ORION_SERVICE",
+                    "message": msg,
+                    "snippet": r_line.strip()[:140],
+                })
+
+    norm_name = rel_path.replace("\\", "/").lower()
+    if norm_name.endswith("main.luau"):
+        if "@orion/v1" not in source and "require(" not in source:
+            warnings.append({
+                "file": rel_path,
+                "line": 1,
+                "code": "MISSING_ORION_REQUIRE",
+                "message": "Entrypoint main.luau should start with `local nms = require(\"@orion/v1\")`.",
+                "snippet": "",
+            })
+        if not re.search(r"\breturn\s+(?:\w+|\{)", stripped):
+            warnings.append({
+                "file": rel_path,
+                "line": max(1, len(raw_lines)),
+                "code": "MISSING_MODULE_RETURN",
+                "message": "Orion mod entrypoint must return a module table (e.g. `return Mod`) with `onBoot` / `onUnload`.",
+                "snippet": "",
+            })
+
+    return {
+        "passed": len(errors) == 0,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def lint_project_luau(project_dir: Path) -> dict[str, Any]:
+    """Lint all .luau files (excluding .orion/*.d.luau) in a project."""
+    all_errors: list[dict[str, Any]] = []
+    all_warnings: list[dict[str, Any]] = []
+    files_checked = 0
+    for luau_file in sorted(project_dir.rglob("*.luau")):
+        if ".orion" in luau_file.parts or luau_file.name.endswith(".d.luau"):
+            continue
+        files_checked += 1
+        rel = str(luau_file.relative_to(project_dir)).replace("\\", "/")
+        res = lint_luau_source(luau_file.read_text(encoding="utf-8", errors="replace"), rel)
+        all_errors.extend(res["errors"])
+        all_warnings.extend(res["warnings"])
+    return {
+        "passed": len(all_errors) == 0,
+        "files_checked": files_checked,
+        "errors": all_errors,
+        "warnings": all_warnings,
+    }
+
 
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -158,12 +475,12 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "orion_api_docs",
         "category": "READ",
-        "description": "Read the Orion NLM AI Quickstart Guide (NOT Roblox Studio!) or search @orion/v1 and orion.screen Luau type definitions. Call with module='guide' first when writing any mod.",
+        "description": "Read the Orion NLM AI Quickstart Guide (NOT Roblox Studio!), list all 19 @orion/v1 services, or search orion.v1.d.luau and orion.screen.d.luau. Call with module='guide' or module='services' before writing any Luau mod.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Optional keyword/symbol to search (e.g. 'orion.player', 'setSpeed', 'orion.ui', 'globals')."},
-                "module": {"type": "string", "enum": ["guide", "v1", "screen"], "description": "Doc/type source: 'guide' (AI Quickstart & Non-Roblox Guide), 'v1' (@orion/v1 API types), 'screen' (HUD helper types)."},
+                "query": {"type": "string", "description": "Optional keyword/symbol to search (e.g. 'Exosuit', 'SetSpeedProfile', 'HudService', 'InputService')."},
+                "module": {"type": "string", "enum": ["guide", "services", "v1", "screen", "all"], "description": "Doc/type source: 'guide' (AI Quickstart & Roblox->Orion Table), 'services' (compact index of all 19 @orion/v1 services), 'v1' (@orion/v1 types), 'screen' (HUD types), 'all' (search both v1 & screen)."},
             },
         },
     },
@@ -198,7 +515,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "orion_check_mod",
         "category": "READ",
-        "description": "Validate orion_mod.json manifest and run Luau syntax/compile checks.",
+        "description": "Validate orion_mod.json manifest, run Luau bytecode compile check, AND run the Anti-Roblox / Orion @orion/v1 API linter.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -321,7 +638,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "orion_manage_files",
         "category": "WRITE",
-        "description": "Organize project folders and files: list, mkdir, move, rename, copy, or delete files and directories.",
+        "description": "Organize project folders and files: list, mkdir, move, rename, copy, or delete (DANGER: deleting a folder requires confirm_danger=true).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -329,6 +646,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "path": {"type": "string", "description": "Source/target path (absolute or relative to active project)."},
                 "destination": {"type": "string", "description": "Destination path for move, rename, or copy."},
                 "recursive": {"type": "boolean", "description": "For list: recursively list all files and folders (default false)."},
+                "confirm_danger": {"type": "boolean", "description": "Required true when deleting a directory."},
             },
             "required": ["action", "path"],
         },
@@ -482,13 +800,121 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "orion_launch_game",
         "category": "BUILD",
-        "description": "Launch No Man's Sky via Steam, direct NMS.exe, or pyMHF (auto-configuring pymhf.local.toml for NMS.py mods with zero popup).",
+        "description": "Launch No Man's Sky (steam/direct/pymhf) or check running status. NOTE: Launches NMS.exe only — MCP CANNOT click Play or load a save slot.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "mode": {"type": "string", "enum": ["auto", "steam", "direct", "pymhf"], "description": "Launch mode (default: auto)."},
+                "mode": {"type": "string", "enum": ["auto", "steam", "direct", "pymhf", "status"], "description": "Launch mode or 'status' to check if NMS.exe is running (default: auto)."},
                 "game_dir": {"type": "string", "description": "Optional No Man's Sky installation root."},
                 "pymhf_mods_dir": {"type": "string", "description": "Optional custom mods folder when mode='pymhf'."},
+            },
+        },
+    },
+    {
+        "name": "orion_scene_tool",
+        "category": "BUILD",
+        "description": "Inspect or edit 3D models & NMS .SCENE.MBIN files: inspect submeshes/bones/animations, add locators/lights, edit transforms, attach/link/delete animations, or auto-rig.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["inspect-model", "scene-inspect", "scene-edit"], "description": "3D model or scene operation."},
+                "target": {"type": "string", "description": "Path to .SCENE.MBIN or 3D model (.glb/.fbx/.obj)."},
+                "mod_root": {"type": "string", "description": "Optional mod root directory."},
+                "add_locator": {"type": "string", "description": "Name of locator node to add (scene-edit)."},
+                "add_light": {"type": "string", "description": "Name of light node to add (scene-edit)."},
+                "set_transform": {"type": "string", "description": "Node name to update transform (scene-edit)."},
+                "parent": {"type": "string", "description": "Parent node name."},
+                "pos": {"type": "string", "description": "Position 'x,y,z'."},
+                "rot": {"type": "string", "description": "Rotation 'rx,ry,rz'."},
+                "scale": {"type": "string", "description": "Scale 'sx,sy,sz'."},
+                "attach_anim": {"type": "array", "items": {"type": "string"}, "description": "Animation .ANIM.MBIN or FBX/GLB path(s) to attach."},
+                "link_anim": {"type": "string", "description": "Link an existing animation path."},
+                "delete_anim": {"type": "string", "description": "Animation name to remove."},
+                "anim_name": {"type": "string", "description": "Animation clip name."},
+                "anim_type": {"type": "string", "description": "Animation type (default: Loop)."},
+                "speed": {"type": "number", "description": "Animation playback speed (default: 1.0)."},
+                "auto_rig": {"type": "boolean", "description": "Auto-rig skeletal/animation bindings."},
+            },
+            "required": ["action", "target"],
+        },
+    },
+    {
+        "name": "orion_project_assets",
+        "category": "BUILD",
+        "description": "Manage mod project assets: add/extract vanilla NMS assets from PCBANKS, check status, sync on NMS update, list/revert replacements, or validate asset references.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["add", "extract", "status", "build", "sync", "replace-list", "replace-revert", "validate-assets"], "description": "Asset management action."},
+                "project_dir": {"type": "string", "description": "Mod project directory (defaults to active project)."},
+                "vpaths": {"type": "array", "items": {"type": "string"}, "description": "NMS virtual paths (for add/extract/replace-revert)."},
+                "folder": {"type": "string", "description": "PCBANKS folder to add (for action='add')."},
+                "with_deps": {"type": "boolean", "description": "Include dependencies (default: true)."},
+                "game_dir": {"type": "string", "description": "Optional No Man's Sky installation root."},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "orion_config_tool",
+        "category": "WRITE",
+        "description": "Read or safely update Orion Studio JSON configs (orion_mod.json, .luaurc, orion_mcp.json, project.orionproj).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["read", "patch"], "description": "Read or merge-patch a JSON config."},
+                "config": {"type": "string", "enum": ["orion_mod.json", ".luaurc", "orion_mcp.json", "project.orionproj"], "description": "Target config file."},
+                "project_dir": {"type": "string", "description": "Mod project directory (defaults to active project)."},
+                "updates": {"type": "object", "description": "Key-value pairs to merge into the config (for action='patch')."},
+            },
+            "required": ["action", "config"],
+        },
+    },
+    {
+        "name": "orion_exml_tool",
+        "category": "BUILD",
+        "description": "Author NMS data/EXML mods: generate minimal 5.58+ EXML patches, patch-gen from JSON overrides, LocTable.MXML localization, or additive items.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["exml-patch", "patch-gen", "loctable", "add-item"], "description": "EXML/LocTable action."},
+                "project_dir": {"type": "string", "description": "Mod project directory (defaults to active project)."},
+                "source": {"type": "string", "description": "Source .MBIN/.MXML or original MXML path."},
+                "modified": {"type": "string", "description": "Modified MXML path (for exml-patch)."},
+                "output_path": {"type": "string", "description": "Output .EXML/.MXML path."},
+                "ops_json": {"type": "string", "description": "JSON string/file of field overrides (patch-gen) or LocTable entries (loctable)."},
+                "item_id": {"type": "string", "description": "Item ID (for add-item)."},
+                "item_name": {"type": "string", "description": "Display name (for add-item)."},
+                "item_desc": {"type": "string", "description": "Description (for add-item)."},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "orion_pack_export",
+        "category": "BUILD",
+        "description": "Package and export a complete mod: pack loose files into HGPAK v2 .pak, build-data, or export player-ready Standalone / ModManager bundle.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["pack", "build-data", "export"], "description": "Packaging/export action."},
+                "project_dir": {"type": "string", "description": "Mod project directory (defaults to active project)."},
+                "out_path": {"type": "string", "description": "Output .pak path (for pack)."},
+                "mode": {"type": "string", "enum": ["standalone", "manager"], "description": "Export mode (for export, default: standalone)."},
+            },
+            "required": ["action"],
+        },
+    },
+    {
+        "name": "orion_logs",
+        "category": "READ",
+        "description": "Read Orion Luau runtime logs, selftest telemetry, MCP activity logs, NMS game/crash logs, and run Orion Doctor/Health diagnostics.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "enum": ["all", "orion_luau", "selftest", "mcp_activity", "nms_crash", "doctor", "health"], "description": "Log/diagnostic source (default: all)."},
+                "tail_lines": {"type": "integer", "description": "Number of recent lines to return per log (default: 60)."},
+                "game_dir": {"type": "string", "description": "Optional No Man's Sky installation root."},
             },
         },
     },
@@ -507,6 +933,7 @@ class OrionMcpServer:
         allow_live_ipc: bool = False,
         enabled_tools: set[str] | None = None,
         server_name: str = SERVER_NAME,
+        notify_ui: bool = True,
     ) -> None:
         self.repo_root = repo_root.resolve()
         self.project_dir = project_dir.resolve() if project_dir else None
@@ -515,6 +942,7 @@ class OrionMcpServer:
         self.allow_live_ipc = allow_live_ipc
         self.enabled_tools = enabled_tools
         self.server_name = server_name
+        self.notify_ui = notify_ui
         self._load_project_mcp_config()
 
     def _load_project_mcp_config(self) -> None:
@@ -532,6 +960,8 @@ class OrionMcpServer:
                         self.read_only = True
                     if not self.allow_live_ipc and bool(data.get("allow_live_ipc", False)):
                         self.allow_live_ipc = True
+                    if "notify_ui" in data:
+                        self.notify_ui = bool(data["notify_ui"])
                     if self.game_dir is None and data.get("nms_game_dir"):
                         self.game_dir = Path(data["nms_game_dir"])
                     if self.project_dir is None and data.get("target_project_dir"):
@@ -593,9 +1023,42 @@ class OrionMcpServer:
             "stderr": proc.stderr.strip(),
         }
 
+    @staticmethod
+    def _activity_log_path() -> Path:
+        appdata = os.environ.get("APPDATA")
+        base = Path(appdata) / "OrionStudio" if appdata else Path(tempfile.gettempdir()) / "OrionStudio"
+        return base / "mcp_activity.jsonl"
+
+    def _emit_activity(self, tool_name: str, args: dict[str, Any], ok: bool, error: str = "") -> None:
+        if not self.notify_ui:
+            return
+        try:
+            import datetime
+            tool_meta = next((t for t in TOOL_DEFINITIONS if t["name"] == tool_name), {})
+            cat = tool_meta.get("category", "READ")
+            is_danger = (tool_name == "orion_manage_files" and str(args.get("action", "")).lower() in ("delete", "move"))
+            target_hint = args.get("path") or args.get("target") or args.get("config") or args.get("action") or args.get("mode") or ""
+            summary = f"{tool_name}" + (f" ({target_hint})" if target_hint else "")
+            entry = {
+                "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "tool": tool_name,
+                "category": "DANGER" if is_danger else cat,
+                "danger": is_danger,
+                "ok": ok,
+                "summary": summary[:160],
+                "error": error[:160] if error else "",
+            }
+            p = self._activity_log_path()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with p.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except Exception:
+            pass
+
     def _call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         allowed_names = {t["name"] for t in self._active_tools()}
         if name not in allowed_names:
+            self._emit_activity(name, args, ok=False, error="Tool disabled by policy")
             return {
                 "isError": True,
                 "content": [{"type": "text", "text": f"Tool '{name}' is disabled by current Orion MCP policy (read_only={self.read_only}, allow_live_ipc={self.allow_live_ipc})."}],
@@ -603,11 +1066,21 @@ class OrionMcpServer:
 
         try:
             result = self._dispatch_tool(name, args)
+            self._emit_activity(name, args, ok=True)
             if isinstance(result, dict) and "_mcp_content" in result:
                 return {"content": result["_mcp_content"]}
+            if isinstance(result, dict) and name in (
+                "orion_project_info", "orion_check_mod", "orion_build_mod",
+                "orion_create_mod", "orion_write_file", "orion_edit_file", "orion_multi_edit",
+            ):
+                result.setdefault(
+                    "orion_env_hint",
+                    "Orion Studio (No Man's Sky @orion/v1 — NOT Roblox). Use nms:GetService(...), never game/workspace/Instance.new.",
+                )
             text = json.dumps(result, indent=2, ensure_ascii=False) if isinstance(result, (dict, list)) else str(result)
             return {"content": [{"type": "text", "text": text}]}
         except Exception as exc:
+            self._emit_activity(name, args, ok=False, error=str(exc))
             return {"isError": True, "content": [{"type": "text", "text": f"Error in {name}: {exc}"}]}
 
     def _dispatch_tool(self, name: str, args: dict[str, Any]) -> Any:
@@ -615,12 +1088,26 @@ class OrionMcpServer:
             proj = self._resolve_project(args.get("project_dir"))
             manifest_path = proj / "orion_mod.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
+            luaurc_path = proj / ".luaurc"
+            luaurc = json.loads(luaurc_path.read_text(encoding="utf-8")) if luaurc_path.is_file() else None
             files = [
                 str(p.relative_to(proj)).replace("\\", "/")
                 for p in sorted(proj.rglob("*"))
                 if p.is_file() and ".git" not in p.parts
             ][:120]
-            return {"project_dir": str(proj), "manifest": manifest, "files": files}
+            backend = (
+                "orion-luau" if manifest_path.is_file() or any(f.endswith(".luau") for f in files)
+                else ("nmsmb-csharp" if any(f.endswith(".csproj") for f in files)
+                else ("nms-py" if any(f.endswith(".py") for f in files)
+                else ("amumss-lua" if any(f.endswith(".lua") for f in files) else "unknown")))
+            )
+            return {
+                "project_dir": str(proj),
+                "backend": backend,
+                "manifest": manifest,
+                "luaurc": luaurc,
+                "files": files,
+            }
 
         if name == "orion_list_projects":
             root = self.repo_root / "sdk" / "projects"
@@ -634,31 +1121,49 @@ class OrionMcpServer:
             return {"projects": items}
 
         if name == "orion_api_docs":
-            mod = args.get("module", "v1")
+            mod = str(args.get("module") or ("all" if args.get("query") else "v1")).lower()
             if mod == "guide":
                 return {"guide": AI_QUICKSTART_GUIDE}
-            fname = "orion.screen.d.luau" if mod == "screen" else "orion.v1.d.luau"
-            fpath = self.repo_root / "sdk" / "luau" / "types" / fname
-            if not fpath.is_file():
-                return {"error": f"Type file not found: {fpath}"}
-            lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+            if mod == "services":
+                return {
+                    "note": "Orion NLM @orion/v1 Services (No Man's Sky — NOT Roblox!). Access via `local nms = require(\"@orion/v1\"); local Svc = nms:GetService(\"Name\")`.",
+                    "services": VALID_ORION_SERVICES,
+                    "roblox_avoid": ROBLOX_SERVICE_SUGGESTIONS,
+                }
+            target_files = (
+                ["orion.v1.d.luau", "orion.screen.d.luau"]
+                if mod == "all"
+                else ["orion.screen.d.luau" if mod == "screen" else "orion.v1.d.luau"]
+            )
             query = (args.get("query") or "").strip().lower()
             if not query:
+                fpath = self.repo_root / "sdk" / "luau" / "types" / target_files[0]
+                if not fpath.is_file():
+                    return {"error": f"Type file not found: {fpath}"}
+                lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
                 return {
-                    "note": "Orion NLM SDK for No Man's Sky (NOT Roblox Studio). Use module='guide' for full AI Quickstart & recipes.",
+                    "note": "Orion NLM SDK for No Man's Sky (NOT Roblox Studio). Use module='guide' for AI Quickstart or module='services' for all 19 services.",
                     "file": str(fpath),
                     "total_lines": len(lines),
+                    "services": list(VALID_ORION_SERVICES.keys()),
                     "preview": "\n".join(lines[:240]),
                 }
-            matches = []
-            for idx, line in enumerate(lines, 1):
-                if query in line.lower():
-                    start = max(0, idx - 2)
-                    end = min(len(lines), idx + 4)
-                    matches.append({"line": idx, "snippet": "\n".join(lines[start:end])})
-                    if len(matches) >= 30:
-                        break
-            return {"file": str(fpath), "query": query, "matches": matches}
+            matches: list[dict[str, Any]] = []
+            for fname in target_files:
+                fpath = self.repo_root / "sdk" / "luau" / "types" / fname
+                if not fpath.is_file():
+                    continue
+                lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+                for idx, line in enumerate(lines, 1):
+                    if query in line.lower():
+                        start = max(0, idx - 2)
+                        end = min(len(lines), idx + 5)
+                        matches.append({"file": fname, "line": idx, "snippet": "\n".join(lines[start:end])})
+                        if len(matches) >= 30:
+                            break
+                if len(matches) >= 30:
+                    break
+            return {"module": mod, "query": query, "count": len(matches), "matches": matches}
 
         if name == "orion_pak_inspect":
             cli_args = ["pak", args["action"]]
@@ -680,14 +1185,35 @@ class OrionMcpServer:
 
         if name == "orion_check_mod":
             proj = self._resolve_project(args.get("project_dir"))
-            return self._run_cli(["check", str(proj)])
+            cli_res = self._run_cli(["check", str(proj)])
+            lint_res = lint_project_luau(proj)
+            passed = cli_res["exit_code"] == 0 and lint_res["passed"]
+            return {
+                "passed": passed,
+                "project_dir": str(proj),
+                "cli": cli_res,
+                "luau_lint": lint_res,
+            }
 
         if name == "orion_build_mod":
             proj = self._resolve_project(args.get("project_dir"))
+            lint_res = lint_project_luau(proj)
+            if not lint_res["passed"]:
+                return {
+                    "passed": False,
+                    "blocked_by": "luau_lint",
+                    "message": "Build blocked: Roblox or invalid Orion API usage detected. Fix the errors in `luau_lint.errors` first.",
+                    "luau_lint": lint_res,
+                }
             cli_args = ["build", str(proj)]
             if args.get("debug"):
                 cli_args.append("--debug")
-            return self._run_cli(cli_args)
+            cli_res = self._run_cli(cli_args)
+            return {
+                "passed": cli_res["exit_code"] == 0,
+                "cli": cli_res,
+                "luau_lint": lint_res,
+            }
 
         if name == "orion_convert_3d":
             cli_args = [
@@ -763,6 +1289,24 @@ class OrionMcpServer:
         if name == "orion_launch_game":
             return self._tool_launch_game(args)
 
+        if name == "orion_scene_tool":
+            return self._tool_scene_tool(args)
+
+        if name == "orion_project_assets":
+            return self._tool_project_assets(args)
+
+        if name == "orion_config_tool":
+            return self._tool_config_tool(args)
+
+        if name == "orion_exml_tool":
+            return self._tool_exml_tool(args)
+
+        if name == "orion_pack_export":
+            return self._tool_pack_export(args)
+
+        if name == "orion_logs":
+            return self._tool_logs(args)
+
         raise ValueError(f"Unknown tool: {name}")
 
     def _resolve_path(self, raw_path: str) -> Path:
@@ -791,14 +1335,25 @@ class OrionMcpServer:
         if backend == "orion-luau":
             (proj_dir / "src").mkdir(parents=True, exist_ok=True)
             (proj_dir / ".orion").mkdir(parents=True, exist_ok=True)
-            types_src = self.repo_root / "sdk" / "luau" / "types" / "orion.v1.d.luau"
-            types_dst = proj_dir / ".orion" / "orion.v1.d.luau"
-            if types_src.is_file():
-                shutil.copy2(types_src, types_dst)
-            else:
-                types_dst.write_text("declare orion: any\n", encoding="utf-8")
+            for d_name in ("orion.v1.d.luau", "orion.screen.d.luau"):
+                types_src = self.repo_root / "sdk" / "luau" / "types" / d_name
+                types_dst = proj_dir / ".orion" / d_name
+                if types_src.is_file():
+                    shutil.copy2(types_src, types_dst)
+                elif d_name == "orion.v1.d.luau":
+                    types_dst.write_text("declare orion: any\n", encoding="utf-8")
             (proj_dir / ".luaurc").write_text(
-                json.dumps({"languageMode": "strict", "aliases": {"orion": ".orion/orion.v1.d.luau"}}, indent=2),
+                json.dumps(
+                    {
+                        "languageMode": "strict",
+                        "aliases": {
+                            "orion": ".orion/orion.v1.d.luau",
+                            "orion/v1": ".orion/orion.v1.d.luau",
+                            "orion/screen": ".orion/orion.screen.d.luau",
+                        },
+                    },
+                    indent=2,
+                ),
                 encoding="utf-8",
             )
             (proj_dir / "orion_mod.json").write_text(
@@ -806,7 +1361,20 @@ class OrionMcpServer:
                 encoding="utf-8",
             )
             main_luau = (
-                "--!strict\nlocal orion = require(\"@orion/v1\")\n\nlocal Mod = {}\nfunction Mod.onBoot()\n    orion.runtime.log(\"INFO\", \"[" + mod_name + "] Booted\")\nend\nreturn Mod\n"
+                "--!strict\n"
+                "local nms = require(\"@orion/v1\")\n"
+                "local HudService = nms:GetService(\"HudService\")\n"
+                "local GameGlobals = nms:GetService(\"GameGlobals\")\n\n"
+                "local Mod = {}\n\n"
+                "function Mod.onBoot()\n"
+                f"    nms.runtime.log(\"INFO\", \"[{mod_name}] Booted (@orion/v1)\")\n"
+                f"    HudService:Notify(\"{mod_name}\", \"Loaded\", \"info\", 2.5)\n"
+                "end\n\n"
+                "function Mod.onUnload()\n"
+                "    GameGlobals:RestoreAll()\n"
+                "    nms:Shutdown()\n"
+                "end\n\n"
+                "return Mod\n"
             )
             (proj_dir / "src" / "main.luau").write_text(main_luau, encoding="utf-8")
             created.extend(["orion_mod.json", ".luaurc", "src/main.luau"])
@@ -863,12 +1431,34 @@ class OrionMcpServer:
         numbered = [f"{i}: {lines[i - 1]}" for i in range(start, end + 1)]
         return {"path": str(p), "total_lines": len(lines), "start_line": start, "end_line": end, "content": "\n".join(numbered)}
 
+    @staticmethod
+    def _luau_diagnostics(p: Path, content: str) -> dict[str, Any] | None:
+        if p.suffix.lower() != ".luau" or p.name.endswith(".d.luau"):
+            return None
+        return lint_luau_source(content, p.name)
+
+    @staticmethod
+    def _context_snippet(text: str, needle: str, radius: int = 2) -> str:
+        lines = text.splitlines()
+        pos = text.find(needle)
+        if pos == -1 or not lines:
+            return ""
+        start_line = text[:pos].count("\n") + 1
+        end_line = start_line + max(0, needle.count("\n"))
+        lo = max(1, start_line - radius)
+        hi = min(len(lines), end_line + radius)
+        return "\n".join(f"{i}: {lines[i - 1]}" for i in range(lo, hi + 1))
+
     def _tool_write_file(self, args: dict[str, Any]) -> dict[str, Any]:
         p = self._resolve_path(args["path"])
         p.parent.mkdir(parents=True, exist_ok=True)
         content = str(args["content"])
         p.write_text(content, encoding="utf-8")
-        return {"ok": True, "path": str(p), "bytes": len(content.encode("utf-8")), "lines": len(content.splitlines())}
+        res: dict[str, Any] = {"ok": True, "path": str(p), "bytes": len(content.encode("utf-8")), "lines": len(content.splitlines())}
+        diag = self._luau_diagnostics(p, content)
+        if diag is not None and (diag["errors"] or diag["warnings"]):
+            res["luau_diagnostics"] = diag
+        return res
 
     def _tool_edit_file(self, args: dict[str, Any]) -> dict[str, Any]:
         p = self._resolve_path(args["path"])
@@ -878,12 +1468,29 @@ class OrionMcpServer:
         target = str(args["target"])
         replacement = str(args["replacement"])
         if target not in text:
-            raise ValueError(f"Target text not found in {p.name}")
+            first_line = target.splitlines()[0].strip() if target.splitlines() else ""
+            hint_lines = [
+                f"{idx}: {ln.strip()}"
+                for idx, ln in enumerate(text.splitlines(), 1)
+                if first_line and first_line.lower() in ln.lower()
+            ][:3]
+            hint = f" Similar lines: {hint_lines}" if hint_lines else ""
+            raise ValueError(f"Target text not found in {p.name}.{hint}")
         replace_all = bool(args.get("replace_all", False))
         count = text.count(target) if replace_all else 1
         updated = text.replace(target, replacement) if replace_all else text.replace(target, replacement, 1)
         p.write_text(updated, encoding="utf-8")
-        return {"ok": True, "path": str(p), "replacements": count, "total_lines": len(updated.splitlines())}
+        res: dict[str, Any] = {
+            "ok": True,
+            "path": str(p),
+            "replacements": count,
+            "total_lines": len(updated.splitlines()),
+            "snippet": self._context_snippet(updated, replacement),
+        }
+        diag = self._luau_diagnostics(p, updated)
+        if diag is not None and (diag["errors"] or diag["warnings"]):
+            res["luau_diagnostics"] = diag
+        return res
 
     def _tool_manage_files(self, args: dict[str, Any]) -> dict[str, Any]:
         action = str(args["action"]).lower()
@@ -925,12 +1532,14 @@ class OrionMcpServer:
             if src == self.repo_root.resolve() or (self.project_dir and src == self.project_dir.resolve()):
                 raise ValueError(f"Refusing to delete root directory: {src}")
             if src.is_dir():
+                if not bool(args.get("confirm_danger", False)):
+                    raise PermissionError(f"DANGER: Deleting directory '{src.name}' requires confirm_danger=true.")
                 shutil.rmtree(src)
             elif src.is_file():
                 src.unlink()
             else:
                 raise FileNotFoundError(f"Path not found: {src}")
-            return {"ok": True, "deleted": str(src)}
+            return {"ok": True, "danger": True, "deleted": str(src)}
         raise ValueError(f"Unsupported action: {action}")
 
     def _tool_view_image(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -1001,7 +1610,14 @@ class OrionMcpServer:
                 backend = "orion-luau"
 
         if backend == "orion-luau":
-            return {"backend": backend, "result": self._run_cli(["check", str(proj)])}
+            cli_res = self._run_cli(["check", str(proj)])
+            lint_res = lint_project_luau(proj)
+            return {
+                "backend": backend,
+                "passed": cli_res["exit_code"] == 0 and lint_res["passed"],
+                "result": cli_res,
+                "luau_lint": lint_res,
+            }
         if backend == "nms-py":
             p1 = subprocess.run([sys.executable, "-m", "compileall", "-q", str(proj)], capture_output=True, text=True, timeout=60)
             p2 = subprocess.run([sys.executable, "-m", "unittest", "discover", "-v"], cwd=str(proj), capture_output=True, text=True, timeout=60)
@@ -1186,12 +1802,36 @@ class OrionMcpServer:
                 applied += 1
                 text = text.replace(target, replacement, 1)
         p.write_text(text, encoding="utf-8")
-        return {"ok": True, "path": str(p), "edits_applied": applied, "total_lines": len(text.splitlines())}
+        res: dict[str, Any] = {"ok": True, "path": str(p), "edits_applied": applied, "total_lines": len(text.splitlines())}
+        diag = self._luau_diagnostics(p, text)
+        if diag is not None and (diag["errors"] or diag["warnings"]):
+            res["luau_diagnostics"] = diag
+        return res
 
     def _tool_launch_game(self, args: dict[str, Any]) -> dict[str, Any]:
         mode = str(args.get("mode", "auto")).lower()
         game_dir = Path(args["game_dir"]).resolve() if args.get("game_dir") else self.game_dir
         appdata = Path(os.environ.get("APPDATA", ""))
+        manual_note = (
+            "IMPORTANT: Orion MCP launched the game process ONLY. "
+            "It CANNOT click 'Play' or load a save slot automatically — "
+            "the user must manually select and load a save in No Man's Sky before live runtime hooks and logs become active."
+        )
+        if mode == "status":
+            running = False
+            try:
+                chk = subprocess.run(["tasklist", "/FI", "IMAGENAME eq NMS.exe", "/NH"], capture_output=True, text=True, timeout=5)
+                running = "NMS.exe" in chk.stdout
+            except Exception:
+                pass
+            selftest = self.repo_root / "runtime" / "telemetry" / "orion_selftest.json"
+            return {
+                "ok": True,
+                "mode": "status",
+                "nms_running": running,
+                "selftest_available": selftest.is_file(),
+                "manual_action_required": manual_note,
+            }
         if mode == "pymhf":
             nmspy_dir = appdata / "OrionStudio" / "plugins" / "nms-py"
             mods_dir = Path(args["pymhf_mods_dir"]).resolve() if args.get("pymhf_mods_dir") else (nmspy_dir / "mods")
@@ -1210,15 +1850,181 @@ class OrionMcpServer:
             venv_py = nmspy_dir / ".venv" / "Scripts" / "python.exe"
             py_exe = str(venv_py) if venv_py.is_file() else sys.executable
             subprocess.Popen([py_exe, "-m", "pymhf", "run", "nmspy"], cwd=str(nmspy_dir), creationflags=subprocess.CREATE_NEW_CONSOLE)
-            return {"ok": True, "mode": "pymhf", "mod_dir": str(mods_dir)}
+            return {"ok": True, "mode": "pymhf", "mod_dir": str(mods_dir), "manual_action_required": manual_note}
         if mode in ("auto", "steam"):
             os.startfile("steam://rungameid/275850")  # type: ignore[attr-defined]
-            return {"ok": True, "mode": "steam", "uri": "steam://rungameid/275850"}
+            return {"ok": True, "mode": "steam", "uri": "steam://rungameid/275850", "manual_action_required": manual_note}
         if not game_dir or not (game_dir / "Binaries" / "NMS.exe").is_file():
             raise FileNotFoundError("NMS.exe not found; provide game_dir or use mode='steam'.")
         nms_exe = game_dir / "Binaries" / "NMS.exe"
         subprocess.Popen([str(nms_exe)], cwd=str(nms_exe.parent))
-        return {"ok": True, "mode": "direct", "exe": str(nms_exe)}
+        return {"ok": True, "mode": "direct", "exe": str(nms_exe), "manual_action_required": manual_note}
+
+    def _tool_scene_tool(self, args: dict[str, Any]) -> dict[str, Any]:
+        action = str(args["action"]).lower()
+        target = self._resolve_path(args["target"])
+        if not target.exists():
+            raise FileNotFoundError(f"Target not found: {target}")
+        if action == "inspect-model":
+            return self._run_cli(["inspect-model", str(target)])
+        if action == "scene-inspect":
+            cli_args = ["scene-inspect", str(target)]
+            if args.get("mod_root"):
+                cli_args.extend(["--mod-root", str(self._resolve_path(args["mod_root"]))])
+            return self._run_cli(cli_args)
+        if action == "scene-edit":
+            cli_args = ["scene-edit", str(target)]
+            if args.get("mod_root"):
+                cli_args.extend(["--mod-root", str(self._resolve_path(args["mod_root"]))])
+            str_flags = [
+                ("add_locator", "--add-locator"), ("add_light", "--add-light"),
+                ("set_transform", "--set-transform"), ("parent", "--parent"),
+                ("pos", "--pos"), ("rot", "--rot"), ("scale", "--scale"),
+                ("link_anim", "--link-anim"), ("delete_anim", "--delete-anim"),
+                ("anim_name", "--anim-name"), ("anim_type", "--anim-type"),
+            ]
+            for key, flag in str_flags:
+                if args.get(key):
+                    cli_args.extend([flag, str(args[key])])
+            for anim in (args.get("attach_anim") or []):
+                cli_args.extend(["--attach-anim", str(anim)])
+            if args.get("speed") is not None:
+                cli_args.extend(["--speed", str(args["speed"])])
+            if args.get("auto_rig"):
+                cli_args.append("--auto-rig")
+            return self._run_cli(cli_args)
+        raise ValueError(f"Unsupported scene action: {action}")
+
+    def _tool_project_assets(self, args: dict[str, Any]) -> dict[str, Any]:
+        action = str(args["action"]).lower()
+        proj = self._resolve_project(args.get("project_dir"))
+        game_dir = Path(args["game_dir"]).resolve() if args.get("game_dir") else self.game_dir
+        if action in ("add", "status", "build", "sync"):
+            cli_args = ["asset", action, str(proj)]
+            if action == "add":
+                for vp in (args.get("vpaths") or []):
+                    cli_args.append(str(vp))
+                if args.get("folder"):
+                    cli_args.extend(["--folder", str(args["folder"])])
+                if args.get("with_deps") is False:
+                    cli_args.append("--no-deps")
+            if game_dir:
+                cli_args.extend(["--game-dir", str(game_dir)])
+            return self._run_cli(cli_args)
+        if action == "extract":
+            vpaths = [str(v) for v in (args.get("vpaths") or [])]
+            if not vpaths:
+                raise ValueError("'vpaths' is required for action='extract'")
+            cli_args = ["extract-pak", *vpaths, "--out-dir", str(proj)]
+            if args.get("with_deps", True):
+                cli_args.append("--with-deps")
+            if game_dir:
+                cli_args.extend(["--game-dir", str(game_dir)])
+            return self._run_cli(cli_args)
+        if action == "replace-list":
+            return self._run_cli(["replace-list", str(proj)])
+        if action == "replace-revert":
+            vpaths = args.get("vpaths") or []
+            if not vpaths:
+                raise ValueError("'vpaths' is required for action='replace-revert'")
+            return self._run_cli(["replace-revert", str(proj), str(vpaths[0])])
+        if action == "validate-assets":
+            cli_args = ["validate-assets", str(proj)]
+            if game_dir:
+                cli_args.extend(["--game-dir", str(game_dir)])
+            return self._run_cli(cli_args)
+        raise ValueError(f"Unsupported asset action: {action}")
+
+    def _tool_config_tool(self, args: dict[str, Any]) -> dict[str, Any]:
+        action = str(args["action"]).lower()
+        cfg_name = str(args["config"])
+        proj = self._resolve_project(args.get("project_dir"))
+        cfg_path = (self.repo_root / "sdk" / "mcp" / cfg_name) if (cfg_name == "orion_mcp.json" and not (proj / cfg_name).exists() and not self.project_dir) else (proj / cfg_name)
+        if action == "read":
+            data = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+            return {"path": str(cfg_path), "exists": cfg_path.is_file(), "data": data}
+        if action == "patch":
+            updates = args.get("updates")
+            if not isinstance(updates, dict) or not updates:
+                raise ValueError("'updates' object is required for action='patch'")
+            current = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.is_file() else {}
+            current.update(updates)
+            cfg_path.parent.mkdir(parents=True, exist_ok=True)
+            cfg_path.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            return {"ok": True, "path": str(cfg_path), "data": current}
+        raise ValueError(f"Unsupported config action: {action}")
+
+    def _tool_exml_tool(self, args: dict[str, Any]) -> dict[str, Any]:
+        action = str(args["action"]).lower()
+        proj = self._resolve_project(args.get("project_dir"))
+        if action == "exml-patch":
+            orig = self._resolve_path(args["source"])
+            mod = self._resolve_path(args["modified"])
+            out = self._resolve_path(args["output_path"])
+            return self._run_cli(["exml-patch", str(orig), str(mod), "--out", str(out), "--project-dir", str(proj)])
+        if action == "patch-gen":
+            src = self._resolve_path(args["source"])
+            out = self._resolve_path(args["output_path"])
+            ops = str(args["ops_json"])
+            return self._run_cli(["patch-gen", str(src), ops, "--out", str(out)])
+        if action == "loctable":
+            return self._run_cli(["loctable", str(proj), str(args["ops_json"])])
+        if action == "add-item":
+            return self._run_cli([
+                "add-item", str(proj), str(args["item_id"]),
+                "--name", str(args["item_name"]),
+                "--desc", str(args.get("item_desc") or "Custom item added via Orion"),
+            ])
+        raise ValueError(f"Unsupported exml action: {action}")
+
+    def _tool_pack_export(self, args: dict[str, Any]) -> dict[str, Any]:
+        action = str(args["action"]).lower()
+        proj = self._resolve_project(args.get("project_dir"))
+        if action == "pack":
+            out_pak = self._resolve_path(args["out_path"]) if args.get("out_path") else (proj / f"{proj.name}.pak")
+            return self._run_cli(["pack", str(proj), str(out_pak)])
+        if action == "build-data":
+            return self._run_cli(["build-data", str(proj)])
+        if action == "export":
+            mode = str(args.get("mode") or "standalone")
+            return self._run_cli(["export", str(proj), "--mode", mode])
+        raise ValueError(f"Unsupported pack/export action: {action}")
+
+    def _tool_logs(self, args: dict[str, Any]) -> dict[str, Any]:
+        source = str(args.get("source", "all")).lower()
+        tail = max(1, min(500, int(args.get("tail_lines") or 60)))
+        game_dir = Path(args["game_dir"]).resolve() if args.get("game_dir") else self.game_dir
+        out: dict[str, Any] = {}
+
+        def _tail_file(p: Path) -> dict[str, Any]:
+            if not p.is_file():
+                return {"exists": False, "path": str(p)}
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            return {"exists": True, "path": str(p), "total_lines": len(lines), "lines": lines[-tail:]}
+
+        if source in ("all", "orion_luau"):
+            out["orion_luau_log"] = _tail_file(self.repo_root / "runtime" / "telemetry" / "orion_luau.log")
+        if source in ("all", "selftest"):
+            st = self.repo_root / "runtime" / "telemetry" / "orion_selftest.json"
+            out["orion_selftest"] = json.loads(st.read_text(encoding="utf-8")) if st.is_file() else {"exists": False, "path": str(st)}
+        if source in ("all", "mcp_activity"):
+            out["mcp_activity"] = _tail_file(self._activity_log_path())
+        if source in ("all", "nms_crash"):
+            appdata = Path(os.environ.get("APPDATA", ""))
+            nms_appdata = appdata / "HelloGames" / "NMS"
+            crash_logs: list[dict[str, Any]] = []
+            for search_root in [nms_appdata, Path(tempfile.gettempdir())]:
+                if search_root.is_dir():
+                    for f in sorted(search_root.glob("*NMS*crash*.txt"), key=lambda x: x.stat().st_mtime, reverse=True)[:3]:
+                        crash_logs.append(_tail_file(f))
+            out["nms_crash_logs"] = crash_logs
+        if source == "doctor":
+            cli_args = ["doctor"] + (["--game-dir", str(game_dir)] if game_dir else [])
+            out["doctor"] = self._run_cli(cli_args)
+        if source == "health":
+            cli_args = ["health"] + (["--game-dir", str(game_dir)] if game_dir else [])
+            out["health"] = self._run_cli(cli_args)
+        return out
 
     def _list_resources(self) -> list[dict[str, Any]]:
         resources = [
@@ -1263,6 +2069,56 @@ class OrionMcpServer:
             return {"contents": [{"uri": uri, "mimeType": "application/json", "text": p.read_text(encoding="utf-8", errors="replace")}]}
         raise FileNotFoundError(f"Unknown resource URI: {uri}")
 
+    def _list_prompts(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "name": "create-orion-mod",
+                "description": "Strict @orion/v1 No Man's Sky Luau mod authoring workflow (prevents Roblox API confusion).",
+                "arguments": [
+                    {"name": "goal", "description": "What the mod should do in No Man's Sky.", "required": True},
+                ],
+            },
+            {
+                "name": "port-from-roblox",
+                "description": "Translate Roblox-style Luau mental models into valid @orion/v1 Orion NLM services.",
+                "arguments": [],
+            },
+        ]
+
+    def _get_prompt(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if name == "create-orion-mod":
+            goal = str(arguments.get("goal") or "Create an Orion NLM mod")
+            return {
+                "description": "Author an Orion NLM mod using @orion/v1 (No Man's Sky, NOT Roblox Studio).",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": {
+                            "type": "text",
+                            "text": (
+                                f"Goal: {goal}\n\n"
+                                "MANDATORY RULES:\n"
+                                "1. This is No Man's Sky (Orion NLM @orion/v1), NOT Roblox Studio.\n"
+                                "2. NEVER use `game`, `workspace`, `script`, `Instance.new`, `Players`, `FindFirstChild`, `WaitForChild`, `ScreenGui`, `UDim2`, or `CFrame`.\n"
+                                "3. Start `src/main.luau` with `local nms = require(\"@orion/v1\")` and get services via `nms:GetService(\"...\")`.\n"
+                                "4. Call `orion_api_docs(module=\"services\")` or `orion_api_docs(module=\"guide\")` first, then `orion_check_mod` before `orion_build_mod`."
+                            ),
+                        },
+                    }
+                ],
+            }
+        if name == "port-from-roblox":
+            return {
+                "description": "Reference mapping from Roblox Luau APIs to Orion NLM @orion/v1.",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": {"type": "text", "text": AI_QUICKSTART_GUIDE},
+                    }
+                ],
+            }
+        raise ValueError(f"Unknown prompt: {name}")
+
     def handle_request(self, req: dict[str, Any]) -> dict[str, Any] | None:
         req_id = req.get("id")
         method = req.get("method", "")
@@ -1280,13 +2136,14 @@ class OrionMcpServer:
                     "capabilities": {
                         "tools": {"listChanged": False},
                         "resources": {"subscribe": False, "listChanged": False},
+                        "prompts": {"listChanged": False},
                     },
                     "serverInfo": {"name": self.server_name, "version": SERVER_VERSION},
                     "instructions": (
                         "CRITICAL: Orion NLM SDK is for No Man's Sky (NMS.exe), NOT Roblox Studio. "
-                        "Never use game:GetService, workspace, FindFirstChild, Instance.new, or Roblox globals. "
-                        "Always start mods with `local orion = require(\"@orion/v1\")` and return a table with `onBoot()`/`onUnload()`. "
-                        "Call `orion_api_docs(module=\"guide\")` or read `orion://guide/ai-quickstart` before writing Luau mod code."
+                        "Although Orion uses Service-Oriented Luau (`nms:GetService(...)`), Roblox globals (`game`, `workspace`, `script`, `Instance.new`, `Players`, `UserInputService`, `ReplicatedStorage`, `:FindFirstChild`, `:WaitForChild`, `ScreenGui`, `UDim2`, `CFrame`) DO NOT EXIST. "
+                        "Always start mods with `local nms = require(\"@orion/v1\")`, access services via `nms:GetService(\"Player\"|\"Exosuit\"|\"RunService\"|\"InputService\"|\"HudService\"|\"Environment\"|\"World\"|\"GameGlobals\"|...)`, bind `local task = nms.task`, and return a table with `onBoot()`/`onUnload()`. "
+                        "Call `orion_api_docs(module=\"guide\")` or `orion_api_docs(module=\"services\")` before writing Luau mod code, and always run `orion_check_mod`."
                     ),
                 },
             }
@@ -1311,6 +2168,16 @@ class OrionMcpServer:
             except Exception as exc:
                 return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32002, "message": str(exc)}}
 
+        if method == "prompts/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": self._list_prompts()}}
+
+        if method == "prompts/get":
+            try:
+                res = self._get_prompt(params.get("name", ""), params.get("arguments") or {})
+                return {"jsonrpc": "2.0", "id": req_id, "result": res}
+            except Exception as exc:
+                return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": str(exc)}}
+
         if method == "shutdown":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
@@ -1323,7 +2190,7 @@ class OrionMcpServer:
             line_bytes = stdin.readline()
             if not line_bytes:
                 break
-            line = line_bytes.decode("utf-8", errors="replace").strip()
+            line = line_bytes.decode("utf-8-sig", errors="replace").strip()
             if not line:
                 continue
 
@@ -1407,6 +2274,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--game-dir", type=Path, default=None, help="No Man's Sky installation directory")
     parser.add_argument("--read-only", action="store_true", help="Disable build/convert/write tools")
     parser.add_argument("--allow-live-ipc", action="store_true", help="Enable live NMS.exe OrionCore.dll IPC tool")
+    parser.add_argument("--no-notify", action="store_true", help="Disable writing mcp_activity.jsonl visual notifications")
     parser.add_argument("--server-name", default=SERVER_NAME, help="Reported MCP server name")
     args = parser.parse_args(argv)
 
@@ -1417,6 +2285,7 @@ def main(argv: list[str] | None = None) -> int:
         read_only=args.read_only,
         allow_live_ipc=args.allow_live_ipc,
         server_name=args.server_name,
+        notify_ui=not args.no_notify,
     )
     return server.serve_stdio()
 

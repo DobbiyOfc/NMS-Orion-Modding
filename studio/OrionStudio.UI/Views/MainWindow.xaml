@@ -88,6 +88,7 @@
                                 <MenuItem Header="PROJECT" Style="{StaticResource OrionDropdownSectionHeader}" />
                                 <MenuItem Header="New Mod Project..." Command="{Binding Backstage.RequestNewProjectCommand}" Style="{StaticResource OrionDropdownItem}" BorderBrush="#4ADE80" InputGestureText="Ctrl+N" />
                                 <MenuItem Header="Open Project..." Click="OnOpenProjectMenuClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#38BDF8" />
+                                <MenuItem Header="Open / Unpack .orionmod..." Click="OnOpenOrionModMenuClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#F59E0B" InputGestureText=".orionmod" />
                                 <MenuItem Header="Open 3D / DDS / NMS File..." Click="OnOpenAnyAssetMenuClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#C084FC" InputGestureText="3D/DDS" />
                                 <Separator Style="{StaticResource OrionDropdownSeparator}" />
                                 <MenuItem Header="FILES &amp; WORKSPACE" Style="{StaticResource OrionDropdownSectionHeader}" />

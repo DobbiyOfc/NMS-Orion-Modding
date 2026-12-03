@@ -1446,6 +1446,9 @@ static void EnsureWndProcAttached() {
     if (g_orig_wndproc) return;
     HWND hw = FindWindowW(nullptr, L"No Man's Sky");
     if (!hw) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hw, &pid);
+    if (pid != GetCurrentProcessId()) return;
     g_hwnd = hw;
     RECT rc{};
     if (GetClientRect(g_hwnd, &rc) && rc.right > 0 && rc.bottom > 0) {

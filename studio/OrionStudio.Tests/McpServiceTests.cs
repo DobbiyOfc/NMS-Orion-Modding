@@ -26,6 +26,10 @@ public class McpServiceTests
         var vscodeJson = mcp.GenerateClientJson("vscode", cfg);
         Assert.Contains("\"servers\"", vscodeJson);
         Assert.Contains("\"type\": \"stdio\"", vscodeJson);
+
+        var traeJson = mcp.GenerateClientJson("trae", cfg);
+        Assert.Contains("\"mcpServers\"", traeJson);
+        Assert.Contains("orion_trae_mcp.cmd", traeJson);
     }
 
     [Fact]
@@ -48,7 +52,7 @@ public class McpServiceTests
 
             var res = await mcp.TestHandshakeAsync(cfg);
             Assert.True(res.Success, res.RawOutput);
-            Assert.Equal(25, res.ToolCount);
+            Assert.Equal(31, res.ToolCount);
         }
         finally
         {

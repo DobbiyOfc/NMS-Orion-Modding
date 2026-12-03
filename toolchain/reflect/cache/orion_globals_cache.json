@@ -4,8 +4,8 @@
     "aispaceship": {
       "alias": "aispaceship",
       "class_name": "GcAISpaceshipGlobals",
-      "rva": "0x536B820",
-      "xref_rva": "0x295C3E3",
+      "rva": "0x5370930",
+      "xref_rva": "0x2960403",
       "confidence": 98,
       "fields": {
         "AbandonedSystemShipSpawnProbablity": {
@@ -2269,8 +2269,8 @@
     "atlas": {
       "alias": "atlas",
       "class_name": "GcAtlasGlobals",
-      "rva": "0x5055D10",
-      "xref_rva": "0x294A5E4",
+      "rva": "0x505ADD0",
+      "xref_rva": "0x294E604",
       "confidence": 98,
       "fields": {
         "TimeoutSecConnection": {
@@ -2296,8 +2296,8 @@
     "audio": {
       "alias": "audio",
       "class_name": "GcAudioGlobals",
-      "rva": "0x5055F00",
-      "xref_rva": "0x294A694",
+      "rva": "0x505AFC0",
+      "xref_rva": "0x294E6B4",
       "confidence": 98,
       "fields": {
         "ArmFoleySpeedMultiplier": {
@@ -2659,8 +2659,8 @@
     "buildableship": {
       "alias": "buildableship",
       "class_name": "GcBuildableShipGlobals",
-      "rva": "0x5057920",
-      "xref_rva": "0x294A853",
+      "rva": "0x505C9E0",
+      "xref_rva": "0x294E873",
       "confidence": 98,
       "fields": {
         "ComplexityLimitWarning": {
@@ -2686,8 +2686,8 @@
     "building": {
       "alias": "building",
       "class_name": "GcBuildingGlobals",
-      "rva": "0x5361750",
-      "xref_rva": "0x294AA53",
+      "rva": "0x5366860",
+      "xref_rva": "0x294EA73",
       "confidence": 98,
       "fields": {
         "HoverFadeTime": {
@@ -3823,8 +3823,8 @@
     "camera": {
       "alias": "camera",
       "class_name": "GcCameraGlobals",
-      "rva": "0x5048220",
-      "xref_rva": "0x29396D3",
+      "rva": "0x504D2E0",
+      "xref_rva": "0x293D6F3",
       "confidence": 98,
       "fields": {
         "FoVSpring": {
@@ -5494,8 +5494,8 @@
     "character": {
       "alias": "character",
       "class_name": "GcCharacterGlobals",
-      "rva": "0x5043D50",
-      "xref_rva": "0x2913F03",
+      "rva": "0x5048E10",
+      "xref_rva": "0x2917EB3",
       "confidence": 98,
       "fields": {
         "AimPitchAnimScale": {
@@ -6535,24 +6535,24 @@
     "creature": {
       "alias": "creature",
       "class_name": "GcCreatureGlobals",
-      "rva": "0x535F290",
-      "xref_rva": "0x29141B3",
+      "rva": "0x53643A0",
+      "xref_rva": "0x2918163",
       "confidence": 98,
       "fields": {}
     },
     "debugeditor": {
       "alias": "debugeditor",
       "class_name": "GcDebugEditorGlobals",
-      "rva": "0x5042F80",
-      "xref_rva": "0x28F8F84",
+      "rva": "0x5048040",
+      "xref_rva": "0x28FCF34",
       "confidence": 98,
       "fields": {}
     },
     "effects": {
       "alias": "effects",
       "class_name": "GcEffectsGlobals",
-      "rva": "0x503A370",
-      "xref_rva": "0x28E6EC3",
+      "rva": "0x503F430",
+      "xref_rva": "0x28EAE73",
       "confidence": 98,
       "fields": {
         "ClickToPlayCameraOffset": {
@@ -6572,8 +6572,8 @@
     "environment": {
       "alias": "environment",
       "class_name": "GcEnvironmentGlobals",
-      "rva": "0x53434B0",
-      "xref_rva": "0x28E70C3",
+      "rva": "0x5348570",
+      "xref_rva": "0x28EB073",
       "confidence": 98,
       "fields": {
         "WindOffset": {
@@ -7325,8 +7325,8 @@
     "fishing": {
       "alias": "fishing",
       "class_name": "GcFishingGlobals",
-      "rva": "0x503D790",
-      "xref_rva": "0x28E72C3",
+      "rva": "0x5042850",
+      "xref_rva": "0x28EB273",
       "confidence": 98,
       "fields": {
         "BaitCookingValueMin": {
@@ -7754,8 +7754,8 @@
     "fleet": {
       "alias": "fleet",
       "class_name": "GcFleetGlobals",
-      "rva": "0x5343C00",
-      "xref_rva": "0x28E74C3",
+      "rva": "0x5348CC0",
+      "xref_rva": "0x28EB473",
       "confidence": 98,
       "fields": {
         "CameraPauseAfterStartingExpedition": {
@@ -8279,8 +8279,8 @@
     "freighterbase": {
       "alias": "freighterbase",
       "class_name": "GcFreighterBaseGlobals",
-      "rva": "0x53305E0",
-      "xref_rva": "0x28B7C94",
+      "rva": "0x53356A0",
+      "xref_rva": "0x28BBC44",
       "confidence": 98,
       "fields": {
         "MaxTotalNPCCount": {
@@ -8312,8 +8312,8 @@
     "galaxy": {
       "alias": "galaxy",
       "class_name": "GcGalaxyGlobals",
-      "rva": "0x5330680",
-      "xref_rva": "0x28B7E53",
+      "rva": "0x5335740",
+      "xref_rva": "0x28BBE03",
       "confidence": 98,
       "fields": {
         "ClickToSelectIconScale": {
@@ -8969,8 +8969,8 @@
     "gameplay": {
       "alias": "gameplay",
       "class_name": "GcGameplayGlobals",
-      "rva": "0x53417F0",
-      "xref_rva": "0x28B8053",
+      "rva": "0x53468B0",
+      "xref_rva": "0x28BC003",
       "confidence": 98,
       "fields": {
         "BinocTimeBeforeScan": {
@@ -12278,16 +12278,16 @@
     "gametable": {
       "alias": "gametable",
       "class_name": "GcGameTableGlobals",
-      "rva": "0x532CE50",
-      "xref_rva": "0x28A0F69",
+      "rva": "0x5331F10",
+      "xref_rva": "0x28A4F19",
       "confidence": 98,
       "fields": {}
     },
     "graphics": {
       "alias": "graphics",
       "class_name": "GcGraphicsGlobals",
-      "rva": "0x532F290",
-      "xref_rva": "0x289ECB3",
+      "rva": "0x5334350",
+      "xref_rva": "0x28A2C63",
       "confidence": 98,
       "fields": {
         "AllowPartialCascadeRender": {
@@ -13939,8 +13939,8 @@
     "gravitygun": {
       "alias": "gravitygun",
       "class_name": "GcGravityGunGlobals",
-      "rva": "0x5316DF0",
-      "xref_rva": "0x2873DF4",
+      "rva": "0x531BEB0",
+      "xref_rva": "0x2877DA4",
       "confidence": 98,
       "fields": {
         "AngularEjectionPowerFractionOfPower": {
@@ -14230,8 +14230,8 @@
     "multiplayer": {
       "alias": "multiplayer",
       "class_name": "GcMultiplayerGlobals",
-      "rva": "0x50297A0",
-      "xref_rva": "0x2873FB3",
+      "rva": "0x502E860",
+      "xref_rva": "0x2877F63",
       "confidence": 98,
       "fields": {
         "AbandonedEntityWaitPeriod": {
@@ -14659,8 +14659,8 @@
     "navigation": {
       "alias": "navigation",
       "class_name": "GcNavigationGlobals",
-      "rva": "0x5316F30",
-      "xref_rva": "0x28741B3",
+      "rva": "0x531BFF0",
+      "xref_rva": "0x2878163",
       "confidence": 98,
       "fields": {
         "MaxAsyncTileBuildsInFlight": {
@@ -14680,16 +14680,16 @@
     "placement": {
       "alias": "placement",
       "class_name": "GcPlacementGlobals",
-      "rva": "0x502B7E0",
-      "xref_rva": "0x28742A4",
+      "rva": "0x50308A0",
+      "xref_rva": "0x2878254",
       "confidence": 98,
       "fields": {}
     },
     "player": {
       "alias": "player",
       "class_name": "GcPlayerGlobals",
-      "rva": "0x532B290",
-      "xref_rva": "0x2874463",
+      "rva": "0x5330350",
+      "xref_rva": "0x2878413",
       "confidence": 98,
       "fields": {
         "JetpackMaxSpeed": {
@@ -19683,40 +19683,40 @@
     "richpresence": {
       "alias": "richpresence",
       "class_name": "GcRichPresenceGlobals",
-      "rva": "0x5021470",
-      "xref_rva": "0x28620A4",
+      "rva": "0x5026530",
+      "xref_rva": "0x2866054",
       "confidence": 98,
       "fields": {}
     },
     "robot": {
       "alias": "robot",
       "class_name": "GcRobotGlobals",
-      "rva": "0x5315C00",
-      "xref_rva": "0x2862263",
+      "rva": "0x531ACC0",
+      "xref_rva": "0x2866213",
       "confidence": 98,
       "fields": {}
     },
     "scratchpad": {
       "alias": "scratchpad",
       "class_name": "GcScratchpadGlobals",
-      "rva": "0x501AB80",
-      "xref_rva": "0x2843A94",
+      "rva": "0x501FC40",
+      "xref_rva": "0x2847A44",
       "confidence": 98,
       "fields": {}
     },
     "settlement": {
       "alias": "settlement",
       "class_name": "GcSettlementGlobals",
-      "rva": "0x5308980",
-      "xref_rva": "0x2843C53",
+      "rva": "0x530DA40",
+      "xref_rva": "0x2847C03",
       "confidence": 98,
       "fields": {}
     },
     "simulation": {
       "alias": "simulation",
       "class_name": "GcSimulationGlobals",
-      "rva": "0x501D060",
-      "xref_rva": "0x2843E53",
+      "rva": "0x5022120",
+      "xref_rva": "0x2847E03",
       "confidence": 98,
       "fields": {
         "GasGiantFadeDistanceEnd": {
@@ -19766,16 +19766,16 @@
     "sky": {
       "alias": "sky",
       "class_name": "GcSkyGlobals",
-      "rva": "0x5313E20",
-      "xref_rva": "0x2844053",
+      "rva": "0x5318EE0",
+      "xref_rva": "0x2848003",
       "confidence": 98,
       "fields": {}
     },
     "solargeneration": {
       "alias": "solargeneration",
       "class_name": "GcSolarGenerationGlobals",
-      "rva": "0x52F6D60",
-      "xref_rva": "0x2811383",
+      "rva": "0x52FBE20",
+      "xref_rva": "0x2815333",
       "confidence": 98,
       "fields": {
         "AsteroidCreatureRichSystemProbability": {
@@ -19825,8 +19825,8 @@
     "spaceship": {
       "alias": "spaceship",
       "class_name": "GcSpaceshipGlobals",
-      "rva": "0x5306A90",
-      "xref_rva": "0x2811583",
+      "rva": "0x530BB50",
+      "xref_rva": "0x2815533",
       "confidence": 98,
       "fields": {
         "LandingMaxSpeed": {
@@ -23428,8 +23428,8 @@
     "terrain": {
       "alias": "terrain",
       "class_name": "GcTerrainGlobals",
-      "rva": "0x5016E60",
-      "xref_rva": "0x27D4AB3",
+      "rva": "0x501BF20",
+      "xref_rva": "0x27D8A63",
       "confidence": 98,
       "fields": {
         "DebugFlattenAllTerrain": {
@@ -23749,8 +23749,8 @@
     "ui": {
       "alias": "ui",
       "class_name": "GcUIGlobals",
-      "rva": "0x52ECA80",
-      "xref_rva": "0x27D4CB3",
+      "rva": "0x52F1B40",
+      "xref_rva": "0x27D8C63",
       "confidence": 98,
       "fields": {
         "MouseSensitivity": {
@@ -30214,8 +30214,8 @@
     "vehicle": {
       "alias": "vehicle",
       "class_name": "GcVehicleGlobals",
-      "rva": "0x52CBE40",
-      "xref_rva": "0x27C26A3",
+      "rva": "0x52D0F00",
+      "xref_rva": "0x27C6653",
       "confidence": 98,
       "fields": {
         "AIMechFlamethrowerFireInterval": {

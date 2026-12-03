@@ -395,7 +395,16 @@ def cmd_exml_patch(args: argparse.Namespace) -> int:
 def cmd_loctable(args: argparse.Namespace) -> int:
     from toolchain.platform.exml_diff import generate_loctable_mxml
 
-    entries = json.loads(Path(args.entries_json).read_text(encoding="utf-8"))
+    raw_arg = str(args.entries_json).strip()
+    if raw_arg.startswith("{") or raw_arg.startswith("["):
+        entries = json.loads(raw_arg)
+    else:
+        entries = json.loads(Path(raw_arg).read_text(encoding="utf-8"))
+    if isinstance(entries, dict):
+        entries = [
+            {"Id": k, **(v if isinstance(v, dict) else {"English": str(v)})}
+            for k, v in entries.items()
+        ]
     out_path = Path(args.project_dir).resolve() / "LocTable.MXML"
     res_path = generate_loctable_mxml(entries, out_path)
     print(json.dumps({"ok": True, "loctable": str(res_path)}, ensure_ascii=False))
@@ -867,4 +876,305 @@ def cmd_preview_nms_local(args: argparse.Namespace) -> int:
         "mesh_json_path": str(mesh_json_path),
         "embedded_texture_count": len(mat_png),
     }))
+    return 0
+
+
+def _find_audio_tool(exe_name: str) -> Optional[Path]:
+    import shutil
+    local_bin = common.ROOT / "toolchain" / "audio" / exe_name
+    if local_bin.is_file():
+        return local_bin
+    found = shutil.which(exe_name)
+    return Path(found) if found else None
+
+
+def _encode_wav_to_wem_builtin(wav_path: Path, out_wem: Path) -> None:
+    import struct
+    raw = wav_path.read_bytes()
+    if len(raw) < 44 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+        raise ValueError(f"Invalid WAV file (missing RIFF/WAVE header): {wav_path}")
+
+    fmt_tag = channels = bits = 0
+    sample_rate = 0
+    data_off = -1
+    data_size = 0
+    pos = 12
+    while pos + 8 <= len(raw):
+        cid = raw[pos:pos + 4]
+        csz = struct.unpack_from("<I", raw, pos + 4)[0]
+        payload = pos + 8
+        if payload + csz > len(raw):
+            break
+        if cid == b"fmt " and csz >= 16:
+            fmt_tag, channels, sample_rate, _, _, bits = struct.unpack_from("<HHIIHH", raw, payload)
+            if fmt_tag == 0xFFFE and csz >= 40:
+                fmt_tag = struct.unpack_from("<H", raw, payload + 24)[0]
+        elif cid == b"data":
+            data_off = payload
+            data_size = csz
+        pos = payload + csz + (csz & 1)
+
+    if channels == 0 or sample_rate == 0 or data_off < 0 or data_size <= 0:
+        raise ValueError("WAV missing valid fmt or data chunk")
+    if fmt_tag != 1 or bits != 16:
+        raise ValueError(f"Built-in fallback requires 16-bit PCM WAV (got tag={fmt_tag}, bits={bits}). Build wav2wem.exe or install ffmpeg.")
+
+    block_align = channels * 2
+    avg_bytes = sample_rate * block_align
+    out_wem.parent.mkdir(parents=True, exist_ok=True)
+    with out_wem.open("wb") as f:
+        f.write(b"RIFF" + struct.pack("<I", 36 + data_size) + b"WAVE")
+        f.write(b"fmt " + struct.pack("<IHHIIHH", 16, 1, channels, sample_rate, avg_bytes, block_align, 16))
+        f.write(b"data" + struct.pack("<I", data_size))
+        f.write(raw[data_off:data_off + data_size])
+
+
+def convert_audio_to_wem(input_path: Path, output_path: Optional[Path] = None, codec: str = "pcm") -> Path:
+    import os, shutil, subprocess, tempfile
+    if not input_path.is_file():
+        raise FileNotFoundError(f"Audio file not found: {input_path}")
+    out_wem = output_path or input_path.with_suffix(".wem")
+    out_wem.parent.mkdir(parents=True, exist_ok=True)
+
+    ext = input_path.suffix.lower()
+    if ext == ".wem":
+        shutil.copy2(input_path, out_wem)
+        return out_wem
+
+    ffmpeg = _find_audio_tool("ffmpeg.exe")
+    wav2wem = _find_audio_tool("wav2wem.exe")
+
+    source_wav = input_path
+    tmp_wav: Optional[Path] = None
+    if ext != ".wav" or ffmpeg is not None:
+        if ffmpeg is None and ext != ".wav":
+            raise RuntimeError(f"ffmpeg.exe is required to decode {ext} files. Provide a .wav or install ffmpeg.")
+        if ffmpeg is not None:
+            fd, tmp_name = tempfile.mkstemp(prefix="orion_48k_", suffix=".wav")
+            os.close(fd)
+            tmp_wav = Path(tmp_name)
+            r_ff = subprocess.run(
+                [str(ffmpeg), "-y", "-i", str(input_path), "-ar", "48000", "-acodec", "pcm_s16le", str(tmp_wav)],
+                capture_output=True, text=True,
+            )
+            if r_ff.returncode == 0 and tmp_wav.is_file():
+                source_wav = tmp_wav
+
+    try:
+        if wav2wem is not None:
+            r_w = subprocess.run(
+                [str(wav2wem), str(source_wav), "-o", str(out_wem), "--codec", codec],
+                capture_output=True, text=True,
+            )
+            if r_w.returncode != 0 or not out_wem.is_file():
+                raise RuntimeError(f"wav2wem failed: {r_w.stderr or r_w.stdout}")
+        else:
+            _encode_wav_to_wem_builtin(source_wav, out_wem)
+    finally:
+        if tmp_wav is not None and tmp_wav.is_file():
+            try:
+                tmp_wav.unlink()
+            except OSError:
+                pass
+    return out_wem
+
+
+def cmd_audio_to_wem(args: argparse.Namespace) -> int:
+    in_p = Path(args.input).resolve()
+    out_p = Path(args.out).resolve() if getattr(args, "out", None) else in_p.with_suffix(".wem")
+    res_p = convert_audio_to_wem(in_p, out_p, codec=getattr(args, "codec", "pcm") or "pcm")
+    print(json.dumps({"ok": True, "input": str(in_p), "output": str(res_p), "size_bytes": res_p.stat().st_size}))
+    return 0
+
+
+def _detect_replace_kind(target_vpath: str) -> str:
+    vp = target_vpath.replace("\\", "/").strip().lstrip("/").lower()
+    if vp.endswith(".wem") or vp.endswith(".bnk"):
+        return "Audio"
+    if vp.endswith(".dds"):
+        return "TextureOrDecal"
+    if vp.endswith(".scene.mbin") or vp.endswith(".geometry.mbin.pc") or vp.endswith(".material.mbin"):
+        return "Model3D"
+    return "DataOrMbin"
+
+
+def replace_nms_asset(
+    project_dir: Path,
+    target_vpath: str,
+    source_file: Path,
+    tex_size: int = 1024,
+    codec: str = "pcm",
+) -> dict[str, Any]:
+    import datetime, shutil, tempfile
+    if not project_dir.is_dir():
+        raise FileNotFoundError(f"Project directory not found: {project_dir}")
+    if not source_file.is_file():
+        raise FileNotFoundError(f"Source file not found: {source_file}")
+
+    norm_vpath = target_vpath.replace("\\", "/").strip().lstrip("/")
+    if not norm_vpath:
+        raise ValueError("target_vpath is required")
+
+    dest_path = project_dir / Path(*norm_vpath.split("/"))
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    kind = _detect_replace_kind(norm_vpath)
+    src_ext = source_file.suffix.lower()
+
+    if kind == "Audio":
+        if src_ext in (".wem", ".bnk"):
+            shutil.copy2(source_file, dest_path)
+        else:
+            convert_audio_to_wem(source_file, dest_path, codec=codec)
+    elif kind == "TextureOrDecal":
+        if src_ext == ".dds":
+            shutil.copy2(source_file, dest_path)
+        else:
+            from toolchain.platform.procedural_3d import compile_pbr_textures_for_nms
+            up = norm_vpath.upper()
+            dds_kind = "normal" if ("NORMAL" in up or "_N." in up) else ("masks" if ("MASKS" in up or "_M." in up) else "diffuse")
+            tex_map = compile_pbr_textures_for_nms(
+                dest_path.parent,
+                dest_path.stem,
+                diffuse_src=str(source_file) if dds_kind == "diffuse" else None,
+                normal_src=str(source_file) if dds_kind == "normal" else None,
+                masks_src=str(source_file) if dds_kind == "masks" else None,
+                size=tex_size,
+            )
+            generated = tex_map.get(dds_kind)
+            if not generated or not Path(generated).is_file():
+                raise RuntimeError("Texture conversion to .DDS failed")
+            if Path(generated).resolve() != dest_path.resolve():
+                shutil.move(str(generated), str(dest_path))
+    elif kind == "Model3D":
+        if src_ext in (".mbin", ".pc"):
+            shutil.copy2(source_file, dest_path)
+        else:
+            from toolchain.platform.model_converter import convert_to_nms_mod
+            with tempfile.TemporaryDirectory(prefix="orion_sdk_replace3d_") as td:
+                stage = Path(td)
+                slug = dest_path.name.split(".")[0] or "CUSTOM_MODEL"
+                convert_to_nms_mod(
+                    source_file,
+                    slug,
+                    stage,
+                    display_name=slug,
+                    texture_size=tex_size,
+                    make_buildable=False,
+                )
+                stage_tex = stage / "TEXTURES"
+                if stage_tex.is_dir():
+                    shutil.copytree(stage_tex, project_dir / "TEXTURES", dirs_exist_ok=True)
+                scene_files = list(stage.rglob("*.SCENE.MBIN"))
+                if not scene_files:
+                    raise RuntimeError("3D conversion produced no .SCENE.MBIN")
+                stage_scene = scene_files[0]
+                shutil.copy2(stage_scene, dest_path)
+                for comp in stage_scene.parent.rglob("*"):
+                    if comp.is_file() and comp != stage_scene:
+                        rel = comp.relative_to(stage_scene.parent)
+                        dst_comp = dest_path.parent / rel
+                        dst_comp.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(comp, dst_comp)
+    else:
+        if src_ext in (".exml", ".mxml") and norm_vpath.lower().endswith(".mbin"):
+            from toolchain.mbin.mxml import from_mxml_file
+            from toolchain.mbin.schema_extractor import SchemaRegistry
+            from toolchain.mbin.writer import MBINWriter
+            reg = SchemaRegistry.load_or_extract()
+            doc = from_mxml_file(source_file, reg)
+            MBINWriter(reg).write_file(doc, dest_path)
+        else:
+            shutil.copy2(source_file, dest_path)
+
+    reg_path = project_dir / "orion_replacements.json"
+    entries: list[dict[str, Any]] = []
+    if reg_path.is_file():
+        try:
+            entries = json.loads(reg_path.read_text(encoding="utf-8"))
+        except Exception:
+            entries = []
+    entries = [e for e in entries if str(e.get("target_vpath", "")).lower() != norm_vpath.lower()]
+    entries.append({
+        "target_vpath": norm_vpath,
+        "source_file": source_file.name,
+        "kind": kind,
+        "updated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    })
+    reg_path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+    return {"ok": True, "target_vpath": norm_vpath, "kind": kind, "output_path": str(dest_path)}
+
+
+def cmd_replace(args: argparse.Namespace) -> int:
+    res = replace_nms_asset(
+        Path(args.project).resolve(),
+        args.target_vpath,
+        Path(args.source).resolve(),
+        tex_size=int(getattr(args, "tex_size", 1024) or 1024),
+        codec=getattr(args, "codec", "pcm") or "pcm",
+    )
+    print(json.dumps(res, indent=2))
+    return 0
+
+
+def cmd_replace_list(args: argparse.Namespace) -> int:
+    reg_path = Path(args.project).resolve() / "orion_replacements.json"
+    entries = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    print(json.dumps({"ok": True, "count": len(entries), "replacements": entries}, indent=2))
+    return 0
+
+
+def cmd_replace_revert(args: argparse.Namespace) -> int:
+    proj = Path(args.project).resolve()
+    norm_vpath = args.target_vpath.replace("\\", "/").strip().lstrip("/")
+    dest_path = proj / Path(*norm_vpath.split("/"))
+    if dest_path.is_file():
+        dest_path.unlink()
+    reg_path = proj / "orion_replacements.json"
+    if reg_path.is_file():
+        entries = json.loads(reg_path.read_text(encoding="utf-8"))
+        entries = [e for e in entries if str(e.get("target_vpath", "")).lower() != norm_vpath.lower()]
+        reg_path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+    print(json.dumps({"ok": True, "reverted": norm_vpath}))
+    return 0
+
+
+def cmd_patch_gen(args: argparse.Namespace) -> int:
+    import xml.etree.ElementTree as ET
+
+    src = Path(args.source).resolve()
+    ops_raw = Path(args.ops).read_text(encoding="utf-8") if Path(args.ops).is_file() else args.ops
+    ops_data = json.loads(ops_raw)
+    if isinstance(ops_data, dict):
+        ops = [{"name": k, "value": v} for k, v in ops_data.items()]
+    elif isinstance(ops_data, list):
+        ops = ops_data
+    else:
+        raise ValueError("ops must be a JSON object {field: value} or list [{name, value}]")
+
+    if src.suffix.lower() == ".mbin":
+        from toolchain.mbin.mxml import to_mxml
+        from toolchain.mbin.reader import MBINReader
+        from toolchain.mbin.schema_extractor import SchemaRegistry
+        reg = SchemaRegistry.load_or_extract()
+        mxml_text = to_mxml(MBINReader(reg).read_file(src), reg)
+    else:
+        mxml_text = src.read_text(encoding="utf-8")
+
+    root_el = ET.fromstring(mxml_text)
+    applied = 0
+    for op in ops:
+        fname = str(op.get("name") or op.get("field") or "")
+        fval = str(op.get("value", ""))
+        if not fname:
+            continue
+        for prop in root_el.iter("Property"):
+            if prop.attrib.get("name") == fname and "value" in prop.attrib:
+                prop.attrib["value"] = fval
+                applied += 1
+
+    out_p = Path(args.out).resolve()
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_xml = '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root_el, encoding="unicode")
+    out_p.write_text(out_xml, encoding="utf-8")
+    print(json.dumps({"ok": True, "applied_overrides": applied, "output": str(out_p)}))
     return 0

@@ -1,8 +1,8 @@
-# Orion NLM — Comprehensive EXE Score (`build_6B06F3B5`)
+# Orion NLM — Comprehensive EXE Score (`build_6B0DAD3A`)
 
-- **EXE:** `I:\SteamLibrary\steamapps\common\No Man's Sky\Binaries\NMS.exe` (85.41 MB)
-- **PE Timestamp:** `0x6B06F3B5` | **Image Size:** `0x781F000` | **`.text` Hash:** `0xF5EFAE58C818E94C`
-- **Overall New Score:** **100.0%** (completed in 30.65s)
+- **EXE:** `I:\SteamLibrary\steamapps\common\No Man's Sky\Binaries\NMS.exe` (85.43 MB)
+- **PE Timestamp:** `0x6B0DAD3A` | **Image Size:** `0x7825000` | **`.text` Hash:** `0x7C930434F6CFE635`
+- **Overall New Score:** **100.0%** (completed in 30.72s)
 
 ## Pillar Breakdown
 
@@ -19,13 +19,13 @@
 
 | Symbol | RVA |
 |---|---|
-| `NGuiLayer_Ctor` | `0x1CEC60` |
-| `NGuiFindElementRec` | `0x1E33B0` |
-| `TkHashedNGuiElement` | `0x1CFBA0` |
-| `NGuiElement_Render` | `0x1E2340` |
-| `TkAlloc` | `0x2C928D0` |
-| `InputMgrUpdate` | `0x2CB15E0` |
-| `InputMgrHelperCall` | `0x1CBA30` |
-| `glfwSetInputMode` | `0x195E180` |
-| `glfwSetCursorPos` | `0x195E700` |
-| `GetWindowHolder` | `0x1D0FD0` |
+| `NGuiLayer_Ctor` | `0x1CED60` |
+| `NGuiFindElementRec` | `0x1E34B0` |
+| `TkHashedNGuiElement` | `0x1CFCA0` |
+| `NGuiElement_Render` | `0x1E2440` |
+| `TkAlloc` | `0x2C96970` |
+| `InputMgrUpdate` | `0x2CB5680` |
+| `InputMgrHelperCall` | `0x1CBB30` |
+| `glfwSetInputMode` | `0x1961DC0` |
+| `glfwSetCursorPos` | `0x1962340` |
+| `GetWindowHolder` | `0x1D10D0` |

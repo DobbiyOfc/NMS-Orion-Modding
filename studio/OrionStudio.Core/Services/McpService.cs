@@ -42,6 +42,9 @@ public sealed class McpProjectConfig
     [JsonPropertyName("allow_live_ipc")]
     public bool AllowLiveIpc { get; set; }
 
+    [JsonPropertyName("notify_ui")]
+    public bool NotifyUi { get; set; } = true;
+
     [JsonPropertyName("enabled_tools")]
     public List<string> EnabledTools { get; set; } = [];
 }
@@ -102,7 +105,13 @@ public sealed class McpService
         new() { Id = "orion_grep_search", Category = "READ", Description = "Fast regex/text code search across project files.", IsEnabled = true },
         new() { Id = "orion_find_files", Category = "READ", Description = "Find files and folders by glob/pattern across project.", IsEnabled = true },
         new() { Id = "orion_multi_edit", Category = "WRITE", Description = "Atomically apply multiple targeted edits to a file.", IsEnabled = true },
-        new() { Id = "orion_launch_game", Category = "BUILD", Description = "Launch No Man's Sky via Steam, NMS.exe, or pyMHF.", IsEnabled = true },
+        new() { Id = "orion_launch_game", Category = "BUILD", Description = "Launch No Man's Sky via Steam, NMS.exe, or pyMHF (or check status).", IsEnabled = true },
+        new() { Id = "orion_scene_tool", Category = "BUILD", Description = "Inspect/edit 3D models & .SCENE.MBIN (locators, lights, transforms, animations).", IsEnabled = true },
+        new() { Id = "orion_project_assets", Category = "BUILD", Description = "Add/extract vanilla PCBANKS assets, sync updates, list/revert replacements, validate.", IsEnabled = true },
+        new() { Id = "orion_config_tool", Category = "WRITE", Description = "Read or merge-patch orion_mod.json, .luaurc, orion_mcp.json, project.orionproj.", IsEnabled = true },
+        new() { Id = "orion_exml_tool", Category = "BUILD", Description = "Generate 5.58+ EXML patches, patch-gen, LocTable.MXML, and additive items.", IsEnabled = true },
+        new() { Id = "orion_pack_export", Category = "BUILD", Description = "Pack HGPAK v2 .pak, build-data, or export Standalone/ModManager bundles.", IsEnabled = true },
+        new() { Id = "orion_logs", Category = "READ", Description = "Read orion_luau.log, selftest, mcp_activity, NMS crash logs, doctor & health.", IsEnabled = true },
         new() { Id = "orion_live_inspect", Category = "LIVE_IPC", Description = "Query live OrionCore.dll runtime or send console commands.", IsEnabled = false },
     ];
 
@@ -171,6 +180,7 @@ public sealed class McpService
         return client.ToLowerInvariant() switch
         {
             "antigravity" => Path.Combine(userProfile, ".gemini", "antigravity", "mcp_config.json"),
+            "trae" => Path.Combine(appData, "Trae", "User", "mcp.json"),
             "claude" => Path.Combine(appData, "Claude", "claude_desktop_config.json"),
             "cursor" => Path.Combine(userProfile, ".cursor", "mcp.json"),
             "vscode" => Path.Combine(projRoot, ".vscode", "mcp.json"),
@@ -178,29 +188,90 @@ public sealed class McpService
         };
     }
 
+    public string EnsureSpaceFreeLauncher(McpProjectConfig? config = null, bool bakeProjectAndGameDir = false)
+    {
+        var baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OrionStudio");
+        try
+        {
+            Directory.CreateDirectory(baseDir);
+        }
+        catch
+        {
+            baseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OrionStudio");
+            Directory.CreateDirectory(baseDir);
+        }
+
+        var cmdName = bakeProjectAndGameDir ? "orion_trae_mcp.cmd" : "orion_mcp.cmd";
+        var cmdPath = Path.Combine(baseDir, cmdName);
+        var sb = new StringBuilder();
+        sb.AppendLine("@echo off");
+        sb.AppendLine($"set \"PYTHONPATH={_cli.RepoRoot}\"");
+        var extra = new StringBuilder();
+        if (bakeProjectAndGameDir && config is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
+                extra.Append($" --project \"{config.TargetProjectDir}\"");
+            if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
+                extra.Append($" --game-dir \"{config.NmsGameDir}\"");
+        }
+        sb.AppendLine($"\"{GetPythonExecutable()}\" \"{GetServerScriptPath()}\"{extra} %*");
+        File.WriteAllText(cmdPath, sb.ToString(), Encoding.ASCII);
+        return cmdPath;
+    }
+
     public string GenerateClientJson(string client, McpProjectConfig config)
     {
         var serverName = string.IsNullOrWhiteSpace(config.ServerName) ? "orion-studio" : config.ServerName.Trim();
-        var args = new List<string> { GetServerScriptPath() };
+        var isTrae = client.Equals("trae", StringComparison.OrdinalIgnoreCase);
+        var pyExe = GetPythonExecutable();
+        var scriptPath = GetServerScriptPath();
+        var useShim = isTrae || pyExe.Contains(' ') || scriptPath.Contains(' ');
 
-        if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
+        var args = new List<string>();
+        string command;
+        if (useShim)
         {
-            args.Add("--project");
-            args.Add(config.TargetProjectDir);
+            command = EnsureSpaceFreeLauncher(config, bakeProjectAndGameDir: isTrae);
+            if (!isTrae)
+            {
+                if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
+                {
+                    args.Add("--project");
+                    args.Add(config.TargetProjectDir);
+                }
+                if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
+                {
+                    args.Add("--game-dir");
+                    args.Add(config.NmsGameDir);
+                }
+            }
         }
-        if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
+        else
         {
-            args.Add("--game-dir");
-            args.Add(config.NmsGameDir);
+            command = pyExe;
+            args.Add(scriptPath);
+            if (!string.IsNullOrWhiteSpace(config.TargetProjectDir))
+            {
+                args.Add("--project");
+                args.Add(config.TargetProjectDir);
+            }
+            if (!string.IsNullOrWhiteSpace(config.NmsGameDir))
+            {
+                args.Add("--game-dir");
+                args.Add(config.NmsGameDir);
+            }
         }
+
         if (config.ReadOnly)
             args.Add("--read-only");
         if (config.AllowLiveIpc)
             args.Add("--allow-live-ipc");
+        if (!config.NotifyUi)
+            args.Add("--no-notify");
 
         var entry = new JsonObject
         {
-            ["command"] = GetPythonExecutable(),
+            ["command"] = command,
             ["args"] = new JsonArray(args.Select(a => JsonValue.Create(a)).ToArray()),
             ["env"] = new JsonObject { ["PYTHONPATH"] = _cli.RepoRoot }
         };

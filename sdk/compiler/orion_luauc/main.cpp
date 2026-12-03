@@ -114,13 +114,25 @@ static std::string InjectSha256Tree(const std::string& raw_manifest,
 
 int main(int argc, char** argv) {
     if (argc < 3) {
-        std::cerr << "Usage: orion_luauc <mod_project_dir> <output.orionmod> [--debug]\n";
+        std::cerr << "Usage: orion_luauc <mod_project_dir> <output.orionmod> [--debug] [--open | --encrypt]\n";
         return 1;
     }
 
     fs::path mod_dir = argv[1];
     fs::path out_file = argv[2];
-    bool debug_mode = (argc >= 4 && std::string(argv[3]) == "--debug");
+    bool debug_mode = false;
+    bool open_mode = false;
+    bool encrypt_mode = false;
+    for (int i = 3; i < argc; ++i) {
+        std::string flag = argv[i];
+        if (flag == "--debug") debug_mode = true;
+        else if (flag == "--open") open_mode = true;
+        else if (flag == "--encrypt") encrypt_mode = true;
+    }
+    if (open_mode && encrypt_mode) {
+        std::cerr << "[orion_luauc] Cannot combine --open and --encrypt.\n";
+        return 1;
+    }
 
     fs::path manifest_path = mod_dir / "orion_mod.json";
     if (!fs::exists(manifest_path)) {
@@ -154,9 +166,17 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Check optional package_mode in orion_mod.json when no explicit flag was passed
+    if (!open_mode && !encrypt_mode) {
+        if (manifest_raw.find("\"package_mode\"") != std::string::npos) {
+            if (manifest_raw.find("\"encrypted\"") != std::string::npos) encrypt_mode = true;
+            else if (manifest_raw.find("\"open\"") != std::string::npos) open_mode = true;
+        }
+    }
+
     Luau::CompileOptions opts;
-    opts.optimizationLevel = debug_mode ? 1 : 2;
-    opts.debugLevel = debug_mode ? 2 : 0; // Strip local names & line info in closed release builds!
+    opts.optimizationLevel = (debug_mode && !encrypt_mode) ? 1 : 2;
+    opts.debugLevel = (debug_mode && !encrypt_mode) ? 2 : 0; // Strip local names & line info in closed/encrypted builds!
     opts.coverageLevel = 0;
 
     std::vector<ZipEntry> entries;
@@ -204,9 +224,25 @@ int main(int argc, char** argv) {
 
         std::string zip_rel = "bytecode/" + mod_name + ".luauc";
         std::vector<uint8_t> bytes(bytecode.begin(), bytecode.end());
+        if (encrypt_mode) {
+            std::vector<uint8_t> encrypted;
+            if (!orion::luau::EncryptBytecode(bytes, parsed.id, encrypted)) {
+                std::cerr << "[orion_luauc] Failed encrypting module " << rel << "\n";
+                return 5;
+            }
+            bytes = std::move(encrypted);
+        }
         std::string hash = orion::luau::ComputeSha256Hex(bytes.data(), bytes.size());
         sha_tree.push_back({zip_rel, hash});
         entries.push_back(ZipEntry{zip_rel, std::move(bytes)});
+
+        if (open_mode) {
+            std::string src_zip_rel = "src/" + rel;
+            std::vector<uint8_t> src_bytes(source.begin(), source.end());
+            std::string src_hash = orion::luau::ComputeSha256Hex(src_bytes.data(), src_bytes.size());
+            sha_tree.push_back({src_zip_rel, src_hash});
+            entries.push_back(ZipEntry{src_zip_rel, std::move(src_bytes)});
+        }
         ++compiled_count;
     }
 
@@ -240,6 +276,12 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (open_mode) {
+        std::vector<uint8_t> mod_json_bytes(manifest_raw.begin(), manifest_raw.end());
+        sha_tree.push_back({"orion_mod.json", orion::luau::ComputeSha256Hex(mod_json_bytes.data(), mod_json_bytes.size())});
+        entries.push_back(ZipEntry{"orion_mod.json", std::move(mod_json_bytes)});
+    }
+
     // 3. Embed manifest.json with SHA-256 integrity tree
     std::string final_manifest = InjectSha256Tree(manifest_raw, sha_tree);
     entries.insert(entries.begin(), ZipEntry{
@@ -253,7 +295,8 @@ int main(int argc, char** argv) {
         return 6;
     }
 
-    std::cout << "[orion_luauc] Built closed package: " << out_file.string()
+    const char* mode_label = encrypt_mode ? "encrypted" : (open_mode ? "open/editable" : "closed");
+    std::cout << "[orion_luauc] Built " << mode_label << " package: " << out_file.string()
               << " (" << compiled_count << " bytecode modules, " << sha_tree.size() << " verified entries)\n";
     return 0;
 }

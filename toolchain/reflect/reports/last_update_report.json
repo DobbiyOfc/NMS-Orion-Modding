@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-01T09:46:57",
-  "build_id": "build_6B06F3B5",
-  "pe_timestamp": "0x6B06F3B5",
-  "image_size": "0x781F000",
-  "text_hash": "0xF5EFAE58C818E94C",
+  "generated_at": "2026-12-02T09:54:56",
+  "build_id": "build_6B0DAD3A",
+  "pe_timestamp": "0x6B0DAD3A",
+  "image_size": "0x7825000",
+  "text_hash": "0x7C930434F6CFE635",
   "compatibility_pct": 100.0,
   "domains": {
     "Player State": "VERIFIED",
@@ -21,9 +21,50 @@
   "hooks_disabled_safely": [],
   "historical_diff": {
     "old_timestamp": "0x6B06F3B5",
-    "new_timestamp": "0x6B06F3B5",
-    "rvas_unchanged": 10,
-    "rva_changes": {},
+    "new_timestamp": "0x6B0DAD3A",
+    "rvas_unchanged": 0,
+    "rva_changes": {
+      "AwardNanites": {
+        "old": "0x5ACBF0",
+        "new": "0x5AFE30"
+      },
+      "AwardUnits": {
+        "old": "0x5ACB40",
+        "new": "0x5AFD80"
+      },
+      "FrontendUpdateRender": {
+        "old": "0x90C1E0",
+        "new": "0x90F740"
+      },
+      "IsBlockedFromShipPurchase": {
+        "old": "0x5C2D00",
+        "new": "0x5C5F40"
+      },
+      "IsOnPlanet": {
+        "old": "0x2C7980",
+        "new": "0x2C7DE0"
+      },
+      "NGuiLoadFromMetadata": {
+        "old": "0x1E4230",
+        "new": "0x1E4330"
+      },
+      "SaveToData": {
+        "old": "0x586810",
+        "new": "0x589A50"
+      },
+      "ShipOwnership_UpdateMeshRefresh": {
+        "old": "0x56E140",
+        "new": "0x571380"
+      },
+      "SimpleInteract_DoAction": {
+        "old": "0x1092260",
+        "new": "0x10957C0"
+      },
+      "gApplication": {
+        "old": "0x6F71768",
+        "new": "0x6F76958"
+      }
+    },
     "offset_changes": {}
   }
 }

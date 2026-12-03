@@ -194,6 +194,10 @@ public sealed partial class ProjectService
 
     public async Task<OrionProject> OpenProjectAsync(string fileOrDirPath, CancellationToken ct = default)
     {
+        if (File.Exists(fileOrDirPath) && Path.GetExtension(fileOrDirPath).Equals(".orionmod", StringComparison.OrdinalIgnoreCase))
+        {
+            fileOrDirPath = await UnpackOrionModAsync(fileOrDirPath, ct);
+        }
         var dir = Directory.Exists(fileOrDirPath) ? fileOrDirPath : Path.GetDirectoryName(fileOrDirPath)!;
         var orionProjPath = Path.Combine(dir, "project.orionproj");
         OrionProject proj;
@@ -272,6 +276,180 @@ public sealed partial class ProjectService
         proj.LastOpenedUtc = DateTime.UtcNow;
         RegisterRecent(proj);
         return proj;
+    }
+
+    public async Task<string> UnpackOrionModAsync(string orionModPath, CancellationToken ct = default)
+    {
+        using var zf = System.IO.Compression.ZipFile.OpenRead(orionModPath);
+        var manifestEntry = zf.GetEntry("manifest.json")
+            ?? throw new InvalidOperationException("Invalid .orionmod archive: missing manifest.json.");
+
+        foreach (var entry in zf.Entries)
+        {
+            if (entry.FullName.StartsWith("bytecode/", StringComparison.OrdinalIgnoreCase)
+                && entry.FullName.EndsWith(".luauc", StringComparison.OrdinalIgnoreCase)
+                && entry.Length >= 4)
+            {
+                using var es = entry.Open();
+                var hdr = new byte[4];
+                if (es.Read(hdr, 0, 4) == 4 && hdr[0] == 'O' && hdr[1] == 'R' && hdr[2] == 'N' && hdr[3] == 'C')
+                {
+                    throw new InvalidOperationException(
+                        "This .orionmod package is encrypted/protected (ORNC) and cannot be unpacked or decompiled.");
+                }
+            }
+        }
+
+        string manifestJson;
+        using (var ms = new StreamReader(manifestEntry.Open()))
+            manifestJson = await ms.ReadToEndAsync(ct);
+
+        using var doc = JsonDocument.Parse(manifestJson);
+        var root = doc.RootElement;
+        var modId = root.TryGetProperty("id", out var idEl) && !string.IsNullOrWhiteSpace(idEl.GetString())
+            ? idEl.GetString()!
+            : Path.GetFileNameWithoutExtension(orionModPath);
+        var entryName = root.TryGetProperty("entry", out var entEl) && !string.IsNullOrWhiteSpace(entEl.GetString())
+            ? entEl.GetString()!
+            : "main";
+
+        var outDir = Path.Combine(Path.GetDirectoryName(orionModPath)!, $"{modId}_unpacked");
+        Directory.CreateDirectory(outDir);
+
+        var modJsonEntry = zf.GetEntry("orion_mod.json");
+        if (modJsonEntry is not null)
+        {
+            using var s = modJsonEntry.Open();
+            using var fs = File.Create(Path.Combine(outDir, "orion_mod.json"));
+            await s.CopyToAsync(fs, ct);
+        }
+        else
+        {
+            var dict = new Dictionary<string, JsonElement>();
+            foreach (var prop in root.EnumerateObject())
+            {
+                if (prop.Name != "sha256_tree")
+                    dict[prop.Name] = prop.Value.Clone();
+            }
+            var cleanJson = JsonSerializer.Serialize(dict, new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(Path.Combine(outDir, "orion_mod.json"), cleanJson + Environment.NewLine, ct);
+        }
+
+        bool hasEmbeddedSources = false;
+        foreach (var entry in zf.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name)) continue;
+            if (entry.FullName.StartsWith("assets/", StringComparison.OrdinalIgnoreCase)
+                || (entry.FullName.StartsWith("src/", StringComparison.OrdinalIgnoreCase) && entry.FullName.EndsWith(".luau", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (entry.FullName.StartsWith("src/", StringComparison.OrdinalIgnoreCase))
+                    hasEmbeddedSources = true;
+                var dest = Path.GetFullPath(Path.Combine(outDir, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+                if (!dest.StartsWith(Path.GetFullPath(outDir), StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                using var s = entry.Open();
+                using var fs = File.Create(dest);
+                await s.CopyToAsync(fs, ct);
+            }
+        }
+
+        if (!hasEmbeddedSources)
+        {
+            var bcDir = Path.Combine(outDir, "bytecode_extracted");
+            var srcDir = Path.Combine(outDir, "src");
+            Directory.CreateDirectory(bcDir);
+            Directory.CreateDirectory(srcDir);
+            foreach (var entry in zf.Entries)
+            {
+                if (!entry.FullName.StartsWith("bytecode/", StringComparison.OrdinalIgnoreCase)
+                    || !entry.FullName.EndsWith(".luauc", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var relMod = entry.FullName["bytecode/".Length..^".luauc".Length];
+                byte[] raw;
+                using (var s = entry.Open())
+                using (var ms = new MemoryStream())
+                {
+                    await s.CopyToAsync(ms, ct);
+                    raw = ms.ToArray();
+                }
+                var bcOut = Path.Combine(bcDir, relMod.Replace('/', Path.DirectorySeparatorChar) + ".luauc");
+                Directory.CreateDirectory(Path.GetDirectoryName(bcOut)!);
+                await File.WriteAllBytesAsync(bcOut, raw, ct);
+
+                var stub = BuildLuaucInspectionStub(raw, relMod, entryName);
+                var srcOut = Path.Combine(srcDir, relMod.Replace('/', Path.DirectorySeparatorChar) + ".luau");
+                Directory.CreateDirectory(Path.GetDirectoryName(srcOut)!);
+                await File.WriteAllTextAsync(srcOut, stub, ct);
+            }
+        }
+
+        return outDir;
+    }
+
+    private static string BuildLuaucInspectionStub(byte[] data, string modName, string entryName)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("--!nocheck");
+        sb.AppendLine($"-- Unpacked from compiled Luau bytecode: bytecode/{modName}.luauc ({data.Length} bytes)");
+        sb.AppendLine("-- NOTE: Built without --open, so original source comments/locals were stripped.");
+        if (data.Length >= 3)
+        {
+            int ver = data[0];
+            int typesVer = ver >= 4 ? data[1] : 0;
+            int pos = ver >= 4 ? 2 : 1;
+            sb.AppendLine($"-- Luau bytecode version: {ver} (types_ver={typesVer})");
+            static int ReadVarint(byte[] b, ref int p)
+            {
+                int res = 0, shift = 0;
+                while (p < b.Length)
+                {
+                    byte cur = b[p++];
+                    res |= (cur & 0x7F) << shift;
+                    if ((cur & 0x80) == 0) break;
+                    shift += 7;
+                }
+                return res;
+            }
+            var strings = new List<string>();
+            try
+            {
+                int strCount = ReadVarint(data, ref pos);
+                for (int i = 0; i < Math.Min(strCount, 4096) && pos < data.Length; i++)
+                {
+                    int slen = ReadVarint(data, ref pos);
+                    if (slen < 0 || pos + slen > data.Length) break;
+                    var s = System.Text.Encoding.UTF8.GetString(data, pos, slen).Replace("\r", "").Replace("\n", "\\n");
+                    pos += slen;
+                    if (!string.IsNullOrEmpty(s)) strings.Add(s);
+                }
+            }
+            catch { }
+            if (strings.Count > 0)
+            {
+                sb.AppendLine($"-- Recovered string constants ({strings.Count}):");
+                foreach (var s in strings.Take(120))
+                    sb.AppendLine($"--   \"{s}\"");
+                if (strings.Count > 120)
+                    sb.AppendLine($"--   ... ({strings.Count - 120} more)");
+            }
+        }
+        sb.AppendLine();
+        if (string.Equals(modName, entryName, StringComparison.OrdinalIgnoreCase))
+        {
+            sb.AppendLine("local nms = require(\"@orion/v1\")");
+            sb.AppendLine("local Mod = {}");
+            sb.AppendLine();
+            sb.AppendLine("function Mod.onBoot()");
+            sb.AppendLine("end");
+            sb.AppendLine();
+            sb.AppendLine("return Mod");
+        }
+        else
+        {
+            sb.AppendLine("local Module = {}");
+            sb.AppendLine("return Module");
+        }
+        return sb.ToString();
     }
 
     public (bool Created, string ManifestPath) EnsureOrionManifestForPath(string fullPath, OrionProject? activeProject = null)

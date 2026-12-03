@@ -1,6 +1,7 @@
 #include "native/luau/OrionLuauHost.h"
 #include "native/luau/OrionLuauJson.h"
 #include "native/luau/host/OrionLuauInternal.h"
+#include "native/diagnostics/ModHealthReport.h"
 
 #include <algorithm>
 #include <cctype>
@@ -32,6 +33,11 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
         return false;
     }
     const std::string mod_id = pkg.manifest.id;
+    if (orion::diagnostics::ModHealthRegistry::Instance().IsQuarantined(mod_id)) {
+        out_error = "Mod '" + mod_id + "' is quarantined due to previous failure (see mod_health_report.json)";
+        api_->Log("WARN", mod_id, out_error);
+        return false;
+    }
     UnloadMod(mod_id);
 
     auto inst = std::make_unique<LuauModInstance>();
@@ -81,6 +87,8 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
 
     if (status != LUA_OK) {
         out_error = lua_tostring(L, -1) ? lua_tostring(L, -1) : "Unknown Luau boot error";
+        orion::diagnostics::ModHealthRegistry::Instance().QuarantineMod(
+            mod_id, "BOOT_ERROR", out_error, inst->package.manifest.entry);
         DestroyModInstance(inst);
         return false;
     }
@@ -187,7 +195,13 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
         }
     }
 
-    CallModLifecycle(inst.get(), "onBoot", 50.0);
+    if (!CallModLifecycle(inst.get(), "onBoot", 50.0)) {
+        orion::diagnostics::ModHealthRegistry::Instance().RecordModDegraded(
+            mod_id, "ON_BOOT_ERROR", "onBoot lifecycle callback failed", "onBoot");
+    } else {
+        orion::diagnostics::ModHealthRegistry::Instance().RecordModHealthy(mod_id);
+    }
+    orion::diagnostics::ModHealthRegistry::Instance().FlushReport();
 
     if (!inst->package.manifest.is_closed_package) {
         hot_reload_.WatchMod(mod_id, inst->package.source_path);

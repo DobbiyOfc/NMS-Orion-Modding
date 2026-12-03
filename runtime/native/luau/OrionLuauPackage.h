@@ -17,6 +17,7 @@
 
 #include "native/luau/OrionStrictJson.h"
 #include "native/luau/Ed25519Verify.h"
+#include "native/luau/OrionBytecodeCrypto.h"
 
 namespace orion::luau {
 
@@ -639,7 +640,16 @@ inline bool LoadClosedOrionMod(const std::filesystem::path& path, LoadedPackage&
     for (auto& [rel, bytes] : entries) {
         if (rel.rfind("bytecode/", 0) == 0 && rel.size() > 15 && rel.substr(rel.size() - 6) == ".luauc") {
             std::string mod_name = rel.substr(9, rel.size() - 9 - 6);
-            out.bytecode_modules[mod_name] = std::string(bytes.begin(), bytes.end());
+            if (IsEncryptedBytecode(bytes)) {
+                std::string plain_bc;
+                if (!DecryptBytecode(bytes, out.manifest.id, plain_bc)) {
+                    err = "Failed to decrypt protected bytecode module: " + rel;
+                    return false;
+                }
+                out.bytecode_modules[mod_name] = std::move(plain_bc);
+            } else {
+                out.bytecode_modules[mod_name] = std::string(bytes.begin(), bytes.end());
+            }
         } else if (declared_exts.count(rel) > 0) {
             out.native_extension_binaries[rel] = std::move(bytes);
         } else if (rel.rfind("assets/", 0) == 0) {

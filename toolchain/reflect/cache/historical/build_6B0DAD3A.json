@@ -1,0 +1,489 @@
+{
+  "schema_version": "5.0.0",
+  "build_id": "build_6B0DAD3A",
+  "exe_size": 89581640,
+  "image_size": 125980672,
+  "timestamp_hex": "0x6B0DAD3A",
+  "text_hash": "0x7C930434F6CFE635",
+  "compatibility_pct": 100.0,
+  "rvas": {
+    "AwardNanites": "0x5AFE30",
+    "AwardUnits": "0x5AFD80",
+    "FrontendUpdateRender": "0x90F740",
+    "IsBlockedFromShipPurchase": "0x5C5F40",
+    "IsOnPlanet": "0x2C7DE0",
+    "NGuiLoadFromMetadata": "0x1E4330",
+    "SaveToData": "0x589A50",
+    "ShipOwnership_UpdateMeshRefresh": "0x571380",
+    "SimpleInteract_DoAction": "0x10957C0",
+    "gApplication": "0x6F76958"
+  },
+  "rva_confidence": {
+    "AwardNanites": {
+      "target": "AwardNanites",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "AwardUnits": {
+      "target": "AwardUnits",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "FrontendUpdateRender": {
+      "target": "FrontendUpdateRender",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "IsBlockedFromShipPurchase": {
+      "target": "IsBlockedFromShipPurchase",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "IsOnPlanet": {
+      "target": "IsOnPlanet",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "NGuiLoadFromMetadata": {
+      "target": "NGuiLoadFromMetadata",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "SaveToData": {
+      "target": "SaveToData",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "ShipOwnership_UpdateMeshRefresh": {
+      "target": "ShipOwnership_UpdateMeshRefresh",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "SimpleInteract_DoAction": {
+      "target": "SimpleInteract_DoAction",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "unique_aob": 45.0,
+        "semantic_match": 25.0,
+        "call_graph_context": 20.0,
+        "historical_continuity": 10.0
+      }
+    },
+    "gApplication": {
+      "target": "gApplication",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 50.0,
+        "call_graph_context": 30.0,
+        "struct_invariant": 20.0
+      }
+    }
+  },
+  "rva_signatures": {
+    "AwardNanites": {
+      "args": [
+        "ptr",
+        "i64",
+        "i64",
+        "i64"
+      ],
+      "return_type": "f32",
+      "kind": "action",
+      "instr_count": 52
+    },
+    "AwardUnits": {
+      "args": [
+        "ptr",
+        "i64",
+        "i64",
+        "i64"
+      ],
+      "return_type": "f32",
+      "kind": "action",
+      "instr_count": 37
+    },
+    "FrontendUpdateRender": {
+      "args": [
+        "ptr",
+        "f32"
+      ],
+      "return_type": "f32",
+      "kind": "action",
+      "instr_count": 58
+    },
+    "IsBlockedFromShipPurchase": {
+      "args": [
+        "ptr"
+      ],
+      "return_type": "i64",
+      "kind": "action",
+      "instr_count": 61
+    },
+    "IsOnPlanet": {
+      "args": [
+        "ptr"
+      ],
+      "return_type": "i64",
+      "kind": "action",
+      "instr_count": 8
+    },
+    "NGuiLoadFromMetadata": {
+      "args": [
+        "ptr",
+        "i64",
+        "i64",
+        "i64"
+      ],
+      "return_type": "i64",
+      "kind": "action",
+      "instr_count": 68
+    },
+    "SaveToData": {
+      "args": [
+        "ptr",
+        "i64",
+        "i64"
+      ],
+      "return_type": "i64",
+      "kind": "action",
+      "instr_count": 48
+    },
+    "ShipOwnership_UpdateMeshRefresh": {
+      "args": [
+        "ptr"
+      ],
+      "return_type": "f32",
+      "kind": "action",
+      "instr_count": 54
+    },
+    "SimpleInteract_DoAction": {
+      "args": [
+        "ptr"
+      ],
+      "return_type": "f32",
+      "kind": "action",
+      "instr_count": 52
+    }
+  },
+  "signature_checks": {
+    "AwardNanites": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "AwardUnits": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "FrontendUpdateRender": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "IsBlockedFromShipPurchase": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "IsOnPlanet": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "NGuiLoadFromMetadata": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "SaveToData": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "ShipOwnership_UpdateMeshRefresh": {
+      "passed": true,
+      "reason": "ok"
+    },
+    "SimpleInteract_DoAction": {
+      "passed": true,
+      "reason": "ok"
+    }
+  },
+  "offsets": {
+    "gapp_player_env": "0x57A810",
+    "gapp_player_state": "0xB980",
+    "pe_base_temp": "0x140",
+    "pe_cur_rad": "0x628",
+    "pe_cur_temp": "0x610",
+    "pe_cur_tox": "0x61C",
+    "pe_location": "0x474",
+    "pe_planet_idx": "0x2BC",
+    "ps_health": "0x894",
+    "ps_location": "0x848",
+    "ps_nanites": "0x8A0",
+    "ps_shield": "0x890",
+    "ps_ship_health": "0x898",
+    "ps_specials": "0x8A4",
+    "ps_units": "0x89C",
+    "ship_refresh_flag": "0xA9F0"
+  },
+  "offset_confidence": {
+    "gapp_player_env": {
+      "target": "gapp_player_env",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "gapp_player_state": {
+      "target": "gapp_player_state",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_base_temp": {
+      "target": "pe_base_temp",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_cur_rad": {
+      "target": "pe_cur_rad",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_cur_temp": {
+      "target": "pe_cur_temp",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_cur_tox": {
+      "target": "pe_cur_tox",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_location": {
+      "target": "pe_location",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "pe_planet_idx": {
+      "target": "pe_planet_idx",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    },
+    "ps_health": {
+      "target": "ps_health",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_location": {
+      "target": "ps_location",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_nanites": {
+      "target": "ps_nanites",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_shield": {
+      "target": "ps_shield",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_ship_health": {
+      "target": "ps_ship_health",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_specials": {
+      "target": "ps_specials",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ps_units": {
+      "target": "ps_units",
+      "score": 100.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "save_to_data_cross_evidence": 30.0
+      }
+    },
+    "ship_refresh_flag": {
+      "target": "ship_refresh_flag",
+      "score": 95.0,
+      "tier": "VERIFIED",
+      "allow_hook": true,
+      "allow_read": true,
+      "evidences": {
+        "operand_analysis": 40.0,
+        "struct_invariant": 30.0,
+        "caller_or_prologue_evidence": 25.0
+      }
+    }
+  },
+  "ui_categories": {}
+}

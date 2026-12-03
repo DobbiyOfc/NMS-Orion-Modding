@@ -121,13 +121,95 @@ public:
         return hits;
     }
 
+    void RegisterClassAlias(const std::string& old_name, const std::string& new_name) {
+        if (!old_name.empty() && !new_name.empty()) {
+            class_aliases_[ToLower(old_name)] = new_name;
+        }
+    }
+
+    void RegisterFieldAlias(const std::string& old_name, const std::string& new_name) {
+        if (!old_name.empty() && !new_name.empty()) {
+            field_aliases_[ToLower(old_name)] = new_name;
+        }
+    }
+
+    bool ResolveClassWithFallback(const std::string& requested, std::string& out_resolved) const {
+        if (requested.empty()) return false;
+        if (classes_.count(requested) > 0) {
+            out_resolved = requested;
+            return true;
+        }
+        auto ait = class_aliases_.find(ToLower(requested));
+        if (ait != class_aliases_.end() && classes_.count(ait->second) > 0) {
+            out_resolved = ait->second;
+            return true;
+        }
+        // Normalize cTk/cGc prefix and case-insensitive match
+        auto strip_prefix = [](const std::string& s) {
+            std::string l = ToLower(s);
+            if (l.size() >= 3 && l[0] == 'c' && (l.substr(1, 2) == "gc" || l.substr(1, 2) == "tk")) {
+                return l.substr(1);
+            }
+            return l;
+        };
+        const std::string norm_req = strip_prefix(requested);
+        for (const auto& [cls, _] : classes_) {
+            if (strip_prefix(cls) == norm_req) {
+                out_resolved = cls;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool ResolveFieldWithFallback(const std::string& requested,
+                                  const std::vector<std::string>& available_fields,
+                                  std::string& out_resolved) const {
+        if (requested.empty()) return false;
+        for (const auto& f : available_fields) {
+            if (f == requested) {
+                out_resolved = f;
+                return true;
+            }
+        }
+        auto ait = field_aliases_.find(ToLower(requested));
+        if (ait != field_aliases_.end()) {
+            const std::string target_alias = ToLower(ait->second);
+            for (const auto& f : available_fields) {
+                if (ToLower(f) == target_alias) {
+                    out_resolved = f;
+                    return true;
+                }
+            }
+        }
+        auto norm = [](const std::string& s) {
+            std::string l = ToLower(s);
+            if (l.size() > 1 && l[0] == 'm' && (l[1] == '_' || std::isupper(static_cast<unsigned char>(s[1])))) {
+                l = (l[1] == '_') ? l.substr(2) : l.substr(1);
+            }
+            return l;
+        };
+        const std::string norm_req = norm(requested);
+        for (const auto& f : available_fields) {
+            if (norm(f) == norm_req) {
+                out_resolved = f;
+                return true;
+            }
+        }
+        return false;
+    }
+
     uint64_t GetVTableRva(const std::string& class_name) const {
-        auto it = classes_.find(class_name);
+        std::string resolved;
+        if (!ResolveClassWithFallback(class_name, resolved)) return 0;
+        auto it = classes_.find(resolved);
         return it != classes_.end() ? it->second.vtable_rva : 0;
     }
 
     uint64_t GetMethodRva(const std::string& class_name, int slot_idx) const {
-        auto it = methods_.find(class_name);
+        std::string resolved;
+        if (!ResolveClassWithFallback(class_name, resolved)) return 0;
+        auto it = methods_.find(resolved);
         if (it == methods_.end()) return 0;
         for (const auto& m : it->second) {
             if (m.vtable_slot == slot_idx) return m.rva;
@@ -425,6 +507,8 @@ private:
     std::unordered_set<std::string> domains_;
     std::unordered_map<std::string, RttiClassMeta> classes_;
     std::unordered_map<std::string, std::vector<RttiMethodMeta>> methods_;
+    std::unordered_map<std::string, std::string> class_aliases_;
+    std::unordered_map<std::string, std::string> field_aliases_;
 
     // Active Slot Prober state
     std::unordered_map<std::string, ProbeObservation> probes_;

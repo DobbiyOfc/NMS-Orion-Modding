@@ -1,22 +1,22 @@
 {
   "schema_version": "5.0.0",
-  "build_id": "build_6B06F3B5",
-  "exe_size": 89563720,
-  "image_size": 125956096,
-  "timestamp_hex": "0x6B06F3B5",
-  "text_hash": "0xF5EFAE58C818E94C",
+  "build_id": "build_6B0DAD3A",
+  "exe_size": 89581640,
+  "image_size": 125980672,
+  "timestamp_hex": "0x6B0DAD3A",
+  "text_hash": "0x7C930434F6CFE635",
   "compatibility_pct": 100.0,
   "rvas": {
-    "AwardNanites": "0x5ACBF0",
-    "AwardUnits": "0x5ACB40",
-    "FrontendUpdateRender": "0x90C1E0",
-    "IsBlockedFromShipPurchase": "0x5C2D00",
-    "IsOnPlanet": "0x2C7980",
-    "NGuiLoadFromMetadata": "0x1E4230",
-    "SaveToData": "0x586810",
-    "ShipOwnership_UpdateMeshRefresh": "0x56E140",
-    "SimpleInteract_DoAction": "0x1092260",
-    "gApplication": "0x6F71768"
+    "AwardNanites": "0x5AFE30",
+    "AwardUnits": "0x5AFD80",
+    "FrontendUpdateRender": "0x90F740",
+    "IsBlockedFromShipPurchase": "0x5C5F40",
+    "IsOnPlanet": "0x2C7DE0",
+    "NGuiLoadFromMetadata": "0x1E4330",
+    "SaveToData": "0x589A50",
+    "ShipOwnership_UpdateMeshRefresh": "0x571380",
+    "SimpleInteract_DoAction": "0x10957C0",
+    "gApplication": "0x6F76958"
   },
   "rva_confidence": {
     "AwardNanites": {

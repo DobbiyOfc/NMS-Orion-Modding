@@ -343,6 +343,15 @@ public:
             candidates.push_back(dd / "orion_offsets.ini");
         }
 
+        if (auto fb = GetLocalAppDataFallbackDir(); !fb.empty()) {
+            if (live_pe_timestamp != 0) {
+                std::ostringstream ts_name;
+                ts_name << "orion_offsets_0x" << std::uppercase << std::hex << live_pe_timestamp << ".ini";
+                candidates.push_back(fb / ts_name.str());
+            }
+            candidates.push_back(fb / "orion_offsets.ini");
+        }
+
         std::error_code ec;
         for (const auto& cand : candidates) {
             if (std::filesystem::exists(cand, ec)) {
@@ -369,10 +378,21 @@ public:
         }
 
         std::string mods_dir = ResolvePreferredModsDir();
-        if (mods_dir.empty()) return false;
-        std::filesystem::path out_path = std::filesystem::path(mods_dir) / "orion_offsets.ini";
-
-        std::ofstream out(out_path, std::ios::trunc);
+        std::filesystem::path out_path;
+        std::ofstream out;
+        if (!mods_dir.empty()) {
+            out_path = std::filesystem::path(mods_dir) / "orion_offsets.ini";
+            out.open(out_path, std::ios::trunc);
+        }
+        if (!out.is_open()) {
+            auto fb = GetLocalAppDataFallbackDir();
+            if (!fb.empty()) {
+                std::error_code ec;
+                std::filesystem::create_directories(fb, ec);
+                out_path = fb / "orion_offsets.ini";
+                out.open(out_path, std::ios::trunc);
+            }
+        }
         if (!out.is_open()) return false;
 
         std::string ver = GetLiveExeVersion();
@@ -527,6 +547,13 @@ public:
 
 private:
     OffsetsConfig() = default;
+
+    static std::filesystem::path GetLocalAppDataFallbackDir() {
+        char buf[MAX_PATH]{};
+        DWORD len = GetEnvironmentVariableA("LOCALAPPDATA", buf, MAX_PATH);
+        if (len == 0 || len >= MAX_PATH) return {};
+        return std::filesystem::path(buf) / "OrionNLM";
+    }
 
     bool loaded_ = false;
     bool exact_match_ = true;

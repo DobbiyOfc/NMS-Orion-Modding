@@ -109,6 +109,9 @@ public sealed class OrionModManifest
     [JsonPropertyName("native_extensions")]
     public List<string> NativeExtensions { get; set; } = [];
 
+    [JsonPropertyName("package_mode")]
+    public string? PackageMode { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtraFields { get; set; }
 }

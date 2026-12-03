@@ -1,8 +1,11 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using Microsoft.Win32;
+using OrionStudio.Core.Models;
 using OrionStudio.Core.Services;
 using OrionStudio.Core.ViewModels;
 using OrionStudio.UI.Views.Dialogs;
@@ -14,6 +17,8 @@ public partial class MainWindow : Window
     private readonly MainWindowViewModel _vm;
     private readonly AssetInspectorService _inspector;
     private readonly OrionCliService _cli;
+    private readonly DispatcherTimer _mcpActivityTimer;
+    private long _mcpActivityOffset;
 
     public MainWindow(MainWindowViewModel vm, AssetInspectorService inspector, OrionCliService cli)
     {
@@ -56,6 +61,60 @@ public partial class MainWindow : Window
             if (settings is not null && !settings.Current.OnboardingCompleted)
                 ShowSetupWizard(settings);
         };
+
+        var actPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "OrionStudio",
+            "mcp_activity.jsonl");
+        if (File.Exists(actPath))
+            _mcpActivityOffset = new FileInfo(actPath).Length;
+
+        _mcpActivityTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
+        _mcpActivityTimer.Tick += (_, _) => PollMcpActivity(actPath);
+        _mcpActivityTimer.Start();
+        Closed += (_, _) => _mcpActivityTimer.Stop();
+    }
+
+    private void PollMcpActivity(string actPath)
+    {
+        if (!_vm.Backstage.McpNotifyUi || !File.Exists(actPath)) return;
+        try
+        {
+            var len = new FileInfo(actPath).Length;
+            if (len < _mcpActivityOffset) _mcpActivityOffset = 0;
+            if (len == _mcpActivityOffset) return;
+
+            using var fs = new FileStream(actPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            fs.Seek(_mcpActivityOffset, SeekOrigin.Begin);
+            using var sr = new StreamReader(fs);
+            string? line;
+            while ((line = sr.ReadLine()) is not null)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                try
+                {
+                    using var doc = JsonDocument.Parse(line);
+                    var root = doc.RootElement;
+                    var summary = root.TryGetProperty("summary", out var s) ? s.GetString() : "MCP action";
+                    var ok = !root.TryGetProperty("ok", out var o) || o.GetBoolean();
+                    var danger = root.TryGetProperty("danger", out var d) && d.GetBoolean();
+                    var prefix = danger ? "[DANGER] AI" : (ok ? "AI" : "AI (Error)");
+                    _vm.ShowToast($"{prefix}: {summary}");
+                    _vm.Workspace.AppendLog(
+                        ok ? (danger ? LogSeverity.Warning : LogSeverity.Debug) : LogSeverity.Error,
+                        $"[MCP {prefix}] {summary}");
+                }
+                catch
+                {
+                    // Ignore malformed line
+                }
+            }
+            _mcpActivityOffset = fs.Position;
+        }
+        catch
+        {
+            // Ignore transient file lock
+        }
     }
 
     private void ShowSetupWizard(StudioSettingsService? settings = null)
@@ -334,6 +393,24 @@ public partial class MainWindow : Window
         };
         if (dlg.ShowDialog() == true)
             await _vm.Backstage.OpenProjectPathAsync(dlg.FolderName);
+    }
+
+    private async void OnOpenOrionModMenuClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Orion Mod Packages|*.orionmod|All Files|*.*",
+            Title = "Open / Unpack .orionmod Package for Editing"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            await _vm.Backstage.OpenProjectPathAsync(dlg.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Cannot Open .orionmod", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void OnOpenAnyAssetMenuClick(object sender, RoutedEventArgs e)

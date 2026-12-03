@@ -177,3 +177,139 @@ def cmd_export(args: argparse.Namespace) -> int:
     finally:
         tmp_pkg.unlink(missing_ok=True)
     return 0
+
+
+def _read_varint(buf: bytes, pos: int) -> tuple[int, int]:
+    result = 0
+    shift = 0
+    while pos < len(buf):
+        b = buf[pos]
+        pos += 1
+        result |= (b & 0x7F) << shift
+        if (b & 0x80) == 0:
+            break
+        shift += 7
+    return result, pos
+
+
+def _disassemble_luauc_stub(data: bytes, mod_name: str, entry_name: str) -> str:
+    """Parse Luau bytecode header & string table to emit an editable Luau inspection stub."""
+    lines = [
+        f"--!nocheck",
+        f"-- Unpacked from compiled Luau bytecode: bytecode/{mod_name}.luauc ({len(data)} bytes)",
+        "-- NOTE: This .orionmod was built without --open, so original source comments/locals were stripped.",
+    ]
+    strings: list[str] = []
+    if len(data) >= 3:
+        ver = data[0]
+        types_ver = data[1] if ver >= 4 else 0
+        pos = 2 if ver >= 4 else 1
+        lines.append(f"-- Luau bytecode version: {ver} (types_ver={types_ver})")
+        try:
+            str_count, pos = _read_varint(data, pos)
+            for _ in range(min(str_count, 4096)):
+                slen, pos = _read_varint(data, pos)
+                raw = data[pos : pos + slen]
+                pos += slen
+                s = raw.decode("utf-8", errors="replace").replace("\n", "\\n").replace("\r", "")
+                if s:
+                    strings.append(s)
+        except Exception:
+            pass
+    if strings:
+        lines.append(f"-- Recovered string constants ({len(strings)}):")
+        for s in strings[:120]:
+            lines.append(f"--   {s!r}")
+        if len(strings) > 120:
+            lines.append(f"--   ... ({len(strings) - 120} more)")
+    lines.append("")
+    if mod_name == entry_name:
+        lines.extend([
+            "local nms = require(\"@orion/v1\")",
+            "local Mod = {}",
+            "",
+            "function Mod.onBoot()",
+            "end",
+            "",
+            "return Mod",
+        ])
+    else:
+        lines.extend([
+            "local Module = {}",
+            "return Module",
+        ])
+    return "\n".join(lines) + "\n"
+
+
+def cmd_unpack(args: argparse.Namespace) -> int:
+    """Unpack an unencrypted .orionmod into an editable Orion Studio project folder."""
+    pkg_path = Path(args.orionmod_file).resolve()
+    if not pkg_path.exists():
+        print(f"[orion unpack] File not found: {pkg_path}", file=sys.stderr)
+        return 1
+
+    with zipfile.ZipFile(pkg_path, "r") as zf:
+        names = zf.namelist()
+        if "manifest.json" not in names:
+            print("[orion unpack] Invalid .orionmod: missing manifest.json", file=sys.stderr)
+            return 1
+
+        for n in names:
+            if n.startswith("bytecode/") and n.endswith(".luauc"):
+                if zf.read(n)[:4] == b"ORNC":
+                    print(
+                        "[orion unpack] ERROR: This .orionmod package is encrypted/protected (ORNC) and cannot be unpacked or decompiled.",
+                        file=sys.stderr,
+                    )
+                    return 2
+
+        manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+        mod_id = manifest.get("id") or pkg_path.stem
+        out_dir = Path(args.out).resolve() if args.out else (pkg_path.parent / f"{mod_id}_unpacked")
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        # Write orion_mod.json
+        if "orion_mod.json" in names:
+            (out_dir / "orion_mod.json").write_bytes(zf.read("orion_mod.json"))
+        else:
+            clean_manifest = {k: v for k, v in manifest.items() if k != "sha256_tree"}
+            (out_dir / "orion_mod.json").write_text(json.dumps(clean_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+        src_entries = [n for n in names if n.startswith("src/") and n.endswith(".luau")]
+        extracted_assets = 0
+        extracted_sources = 0
+
+        for n in names:
+            if n.endswith("/"):
+                continue
+            if n.startswith("assets/"):
+                target = out_dir / n
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(n))
+                extracted_assets += 1
+            elif n.startswith("src/") and n.endswith(".luau"):
+                target = out_dir / n
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(n))
+                extracted_sources += 1
+
+        if extracted_sources == 0:
+            entry_name = manifest.get("entry", "main")
+            bc_dir = out_dir / "bytecode_extracted"
+            bc_dir.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                if n.startswith("bytecode/") and n.endswith(".luauc"):
+                    rel_mod = n[len("bytecode/") : -len(".luauc")]
+                    raw_bc = zf.read(n)
+                    bc_out = bc_dir / f"{rel_mod}.luauc"
+                    bc_out.parent.mkdir(parents=True, exist_ok=True)
+                    bc_out.write_bytes(raw_bc)
+
+                    luau_out = out_dir / "src" / f"{rel_mod}.luau"
+                    luau_out.parent.mkdir(parents=True, exist_ok=True)
+                    luau_out.write_text(_disassemble_luauc_stub(raw_bc, rel_mod, entry_name), encoding="utf-8")
+                    extracted_sources += 1
+
+    mode = "original sources" if src_entries else "bytecode inspection stubs"
+    print(f"[orion unpack] Unpacked '{mod_id}' to {out_dir} ({extracted_sources} Luau files [{mode}], {extracted_assets} assets)")
+    return 0

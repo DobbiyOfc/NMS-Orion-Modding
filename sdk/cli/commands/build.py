@@ -26,8 +26,12 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 1
     out_file = Path(args.out).resolve() if args.out else (root_dir / "mods" / f"{manifest['id']}.orionmod")
     cmd = [str(luauc_exe), str(mod_dir), str(out_file)]
-    if args.debug:
+    if getattr(args, "debug", False):
         cmd.append("--debug")
+    if getattr(args, "open", False):
+        cmd.append("--open")
+    if getattr(args, "encrypt", False):
+        cmd.append("--encrypt")
     return subprocess.run(cmd).returncode
 
 

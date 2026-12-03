@@ -66,6 +66,7 @@ public sealed partial class BackstageViewModel : ObservableObject
     [ObservableProperty] private string _mcpTargetProjectDir = string.Empty;
     [ObservableProperty] private bool _mcpReadOnly;
     [ObservableProperty] private bool _mcpAllowLiveIpc;
+    [ObservableProperty] private bool _mcpNotifyUi = true;
     [ObservableProperty] private string _mcpSelectedClient = "antigravity";
     [ObservableProperty] private string _mcpClientConfigPath = string.Empty;
     [ObservableProperty] private string _mcpGeneratedJson = string.Empty;
@@ -79,6 +80,7 @@ public sealed partial class BackstageViewModel : ObservableObject
     public bool IsSettingsPage => SelectedPage == BackstagePage.Settings;
 
     public bool IsClientAntigravity => McpSelectedClient == "antigravity";
+    public bool IsClientTrae => McpSelectedClient == "trae";
     public bool IsClientClaude => McpSelectedClient == "claude";
     public bool IsClientCursor => McpSelectedClient == "cursor";
     public bool IsClientVscode => McpSelectedClient == "vscode";
@@ -151,10 +153,12 @@ public sealed partial class BackstageViewModel : ObservableObject
     partial void OnMcpTargetProjectDirChanged(string value) => RefreshMcpPreview();
     partial void OnMcpReadOnlyChanged(bool value) => RefreshMcpPreview();
     partial void OnMcpAllowLiveIpcChanged(bool value) => RefreshMcpPreview();
+    partial void OnMcpNotifyUiChanged(bool value) => RefreshMcpPreview();
     partial void OnNmsGameDirChanged(string value) => RefreshMcpPreview();
     partial void OnMcpSelectedClientChanged(string value)
     {
         OnPropertyChanged(nameof(IsClientAntigravity));
+        OnPropertyChanged(nameof(IsClientTrae));
         OnPropertyChanged(nameof(IsClientClaude));
         OnPropertyChanged(nameof(IsClientCursor));
         OnPropertyChanged(nameof(IsClientVscode));
@@ -503,6 +507,7 @@ public sealed partial class BackstageViewModel : ObservableObject
         McpTargetProjectDir = cfg.TargetProjectDir;
         McpReadOnly = cfg.ReadOnly;
         McpAllowLiveIpc = cfg.AllowLiveIpc;
+        McpNotifyUi = cfg.NotifyUi;
 
         McpTools.Clear();
         var enabledSet = cfg.EnabledTools.Count > 0 ? new HashSet<string>(cfg.EnabledTools) : null;
@@ -523,6 +528,7 @@ public sealed partial class BackstageViewModel : ObservableObject
         NmsGameDir = NmsGameDir.Trim(),
         ReadOnly = McpReadOnly,
         AllowLiveIpc = McpAllowLiveIpc,
+        NotifyUi = McpNotifyUi,
         EnabledTools = McpTools.Where(t => t.IsEnabled).Select(t => t.Id).ToList()
     };
 

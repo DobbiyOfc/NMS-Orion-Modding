@@ -27,6 +27,7 @@
 #include "native/luau/OrionStrictJson.h"
 #include "native/luau/host/OrionLuauInternal.h"
 #include "native/reflection/OrionOffsetsConfig.h"
+#include "native/diagnostics/ModHealthReport.h"
 
 namespace fs = std::filesystem;
 
@@ -1552,6 +1553,51 @@ int main(int argc, char** argv) {
         orion::core::RemoveDetour(entry, nullptr);
         ORION_TEST_ASSERT(fn_detoured() == expected_ptr);
         VirtualFree(fn_mem, 0, MEM_RELEASE);
+    }
+
+    // -------------------------------------------------------------------------
+    // TEST 23: ModHealthRegistry Update Detection, Quarantine & RTTI Fallback
+    // -------------------------------------------------------------------------
+    std::cout << "[TEST 23] ModHealthRegistry update detection, quarantine & RTTI fallback...\n";
+    {
+        auto& hr = orion::diagnostics::ModHealthRegistry::Instance();
+        hr.Reset();
+        const fs::path health_dir = tmp_root / "health_test";
+        orion::diagnostics::ExecutableFingerprint fp1{0x11111111u, 0x200000u, 0xABCDEF01ULL, true};
+        ORION_TEST_ASSERT(!hr.BeginSession(health_dir.string(), fp1, "5.0.0.1"));
+        ORION_TEST_ASSERT(!hr.IsNmsUpdated());
+
+        hr.QuarantineMod("broken_mod", "BOOT_ERROR", "syntax error at line 1", "main.luau");
+        hr.RecordModHealthy("good_mod");
+        hr.FlushReport();
+        ORION_TEST_ASSERT(hr.IsQuarantined("broken_mod"));
+        ORION_TEST_ASSERT(fs::exists(health_dir / "mod_health_report.json"));
+        ORION_TEST_ASSERT(fs::exists(health_dir / "quarantined_mods.json"));
+
+        // Re-enter same NMS version -> quarantine persists
+        ORION_TEST_ASSERT(!hr.BeginSession(health_dir.string(), fp1, "5.0.0.1"));
+        ORION_TEST_ASSERT(hr.IsQuarantined("broken_mod"));
+
+        // NMS updates (different PE timestamp & hash) -> nms_updated=true & quarantine cleared
+        orion::diagnostics::ExecutableFingerprint fp2{0x22222222u, 0x210000u, 0xABCDEF02ULL, true};
+        ORION_TEST_ASSERT(hr.BeginSession(health_dir.string(), fp2, "5.0.0.2"));
+        ORION_TEST_ASSERT(hr.IsNmsUpdated());
+        ORION_TEST_ASSERT(!hr.IsQuarantined("broken_mod"));
+        hr.Reset();
+
+        // RTTI class & field fallback
+        orion::luau::OrionLuauRtti rtti;
+        rtti.RegisterSyntheticClass("player", "cGcPlayerState", 0x123400, 10, {{2, 0x567800}});
+        rtti.RegisterClassAlias("cGcPlayerStateLegacy", "cGcPlayerState");
+        ORION_TEST_ASSERT(rtti.GetVTableRva("cGcPlayerStateLegacy") == 0x123400);
+        ORION_TEST_ASSERT(rtti.GetMethodRva("GcPlayerState", 2) == 0x567800);
+
+        rtti.RegisterFieldAlias("mHealthOld", "miHealth");
+        std::string resolved_field;
+        ORION_TEST_ASSERT(rtti.ResolveFieldWithFallback("mHealthOld", {"miHealth", "miShield"}, resolved_field));
+        ORION_TEST_ASSERT(resolved_field == "miHealth");
+        ORION_TEST_ASSERT(rtti.ResolveFieldWithFallback("m_Shield", {"miHealth", "Shield"}, resolved_field));
+        ORION_TEST_ASSERT(resolved_field == "Shield");
     }
 
     fs::remove_all(tmp_root);

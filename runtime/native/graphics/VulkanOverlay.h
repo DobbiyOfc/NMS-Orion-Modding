@@ -120,15 +120,34 @@ public:
 
     uint32_t EndFrame() noexcept {
         uint32_t count = 0;
+        bool changed = false;
         {
             std::lock_guard<std::mutex> lk(mtx_);
-            active_ = staging_;
+            if (active_.size() != staging_.size()) {
+                changed = true;
+            } else {
+                for (size_t i = 0; i < active_.size(); ++i) {
+                    const auto& a = active_[i];
+                    const auto& b = staging_[i];
+                    if (a.kind != b.kind || a.x != b.x || a.y != b.y ||
+                        a.w != b.w || a.h != b.h || a.rgba != b.rgba ||
+                        std::strncmp(a.text, b.text, sizeof(a.text)) != 0) {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            if (changed) {
+                active_ = staging_;
+            }
             count = static_cast<uint32_t>(active_.size());
         }
         if (count > 0 && visible_.load()) {
             EnsureOverlayWindow();
         }
-        revision_.fetch_add(1, std::memory_order_release);
+        if (changed) {
+            revision_.fetch_add(1, std::memory_order_release);
+        }
         return count;
     }
 
@@ -288,6 +307,7 @@ private:
     static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_NCHITTEST) return HTTRANSPARENT;
         if (msg == WM_ERASEBKGND) return 1;
+        if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
 
@@ -567,7 +587,10 @@ private:
                     bf.AlphaFormat = AC_SRC_ALPHA;
 
                     UpdateLayeredWindow(hwnd, screen_dc, &ptDst, &sz, canvas_dc, &ptSrc, 0, &bf, ULW_ALPHA);
-                    SetWindowPos(hwnd, HWND_TOPMOST, dst_x, dst_y, gw, gh, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    if (!window_shown) {
+                        SetWindowPos(hwnd, HWND_TOPMOST, dst_x, dst_y, gw, gh,
+                                     SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE);
+                    }
                     window_shown = true;
                     last_bounds = cur_bounds;
                     last_rev = cur_rev;

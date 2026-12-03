@@ -666,7 +666,8 @@
                                 <TextBox Text="{Binding McpTargetProjectDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" Margin="0,0,0,10" />
 
                                 <CheckBox Content="Read-Only Mode (block builds &amp; writes)" IsChecked="{Binding McpReadOnly}" Foreground="#D4D8E0" Margin="0,0,0,6" />
-                                <CheckBox Content="Allow Live NMS Runtime IPC" IsChecked="{Binding McpAllowLiveIpc}" Foreground="#D4D8E0" />
+                                <CheckBox Content="Allow Live NMS Runtime IPC" IsChecked="{Binding McpAllowLiveIpc}" Foreground="#D4D8E0" Margin="0,0,0,6" />
+                                <CheckBox Content="Show AI activity notifications (toast + log)" IsChecked="{Binding McpNotifyUi}" Foreground="#D4D8E0" />
                             </StackPanel>
                         </Border>
 
@@ -701,6 +702,7 @@
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                     <Button Content="Antigravity" Command="{Binding SelectMcpClientCommand}" CommandParameter="antigravity" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Content="Trae" Command="{Binding SelectMcpClientCommand}" CommandParameter="trae" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
                                     <Button Content="Claude" Command="{Binding SelectMcpClientCommand}" CommandParameter="claude" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
                                     <Button Content="Cursor" Command="{Binding SelectMcpClientCommand}" CommandParameter="cursor" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
                                     <Button Content="VS Code" Command="{Binding SelectMcpClientCommand}" CommandParameter="vscode" Style="{StaticResource OrionFlatButton}" Padding="8,3" FontSize="11" Margin="0,0,4,0" />
