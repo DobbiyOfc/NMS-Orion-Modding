@@ -243,28 +243,45 @@ int l_audio_play(lua_State* L) {
     lua_pushinteger(L, mod->host->Api()->PlaySound2D(safe_path.string().c_str(), vol, loop));
     return 1;
 }
+template <typename TMod>
+inline std::filesystem::path ResolveExternalPackageAssetsDir(const TMod* mod) {
+    if (!mod) return {};
+    auto parent = mod->package.source_path.parent_path();
+    if (parent.empty()) return {};
+    auto by_id = parent / (mod->package.manifest.id + "_assets");
+    std::error_code ec;
+    if (std::filesystem::exists(by_id, ec) && std::filesystem::is_directory(by_id, ec)) {
+        return by_id;
+    }
+    return {};
+}
+
 int l_audio_playAsset(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
     float vol = static_cast<float>(luaL_optnumber(L, 2, 1.0));
     bool loop = lua_toboolean(L, 3) != 0;
+    std::filesystem::path p;
     if (mod->package.manifest.is_closed_package) {
         if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
             (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
             luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
         }
         auto it = mod->package.assets.find(rel);
-        if (it == mod->package.assets.end() || it->second.empty()) {
+        if (it != mod->package.assets.end() && !it->second.empty()) {
+            lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemory(
+                it->second.data(), static_cast<uint32_t>(it->second.size()), vol, loop));
+            return 1;
+        }
+        auto ext_dir = ResolveExternalPackageAssetsDir(mod);
+        if (ext_dir.empty() || !ResolveSafeRelativeAssetPath(ext_dir, rel, p)) {
             lua_pushinteger(L, 0);
             return 1;
         }
-        lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemory(
-            it->second.data(), static_cast<uint32_t>(it->second.size()), vol, loop));
-        return 1;
-    }
-    std::filesystem::path p;
-    if (!ResolveSafeRelativeAssetPath(mod->package.source_path / "assets", rel, p)) {
-        luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+    } else {
+        if (!ResolveSafeRelativeAssetPath(mod->package.source_path / "assets", rel, p)) {
+            luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+        }
     }
     if (!std::filesystem::exists(p)) { lua_pushinteger(L, 0); return 1; }
     std::ifstream f(p, std::ios::binary | std::ios::ate);
@@ -1069,6 +1086,16 @@ int l_assets_list(lua_State* L) {
         for (const auto& [k, _] : mod->package.assets) {
             lua_pushlstring(L, k.data(), k.size());
             lua_rawseti(L, -2, idx++);
+        }
+        auto ext_dir = ResolveExternalPackageAssetsDir(mod);
+        std::error_code ec;
+        if (!ext_dir.empty() && std::filesystem::exists(ext_dir, ec)) {
+            for (const auto& ent : std::filesystem::recursive_directory_iterator(ext_dir, ec)) {
+                if (!ent.is_regular_file(ec)) continue;
+                auto rel = std::filesystem::relative(ent.path(), ext_dir, ec).generic_string();
+                lua_pushlstring(L, rel.data(), rel.size());
+                lua_rawseti(L, -2, idx++);
+            }
         }
     } else {
         auto dir = ResolveDevAssetsDir(mod->package.source_path);
