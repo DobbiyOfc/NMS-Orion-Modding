@@ -22,18 +22,28 @@ class TestOrionDiscover(unittest.TestCase):
         exe = get_nms_exe_path()
         if not exe.exists():
             self.skipTest("NMS.exe not present on this machine")
+        import json
+        from pathlib import Path
+
+        cache_path = Path(__file__).resolve().parents[1] / "toolchain" / "reflect" / "cache" / "current" / "orion_reflect_cache.json"
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        if cache.get("exe_size") and exe.stat().st_size != int(cache["exe_size"]):
+            self.skipTest("Local NMS.exe build differs from current reflect cache")
+        award_units_rva = int(cache["rvas"]["AwardUnits"], 16)
+        is_on_planet_rva = int(cache["rvas"]["IsOnPlanet"], 16)
+
         disc = OrionDiscover(exe)
-        # Verify .pdata function bounds on non-leaf AwardUnits (0x5ACB40)
-        fb = disc.function_at(0x5ACB40)
+        # Verify .pdata function bounds on non-leaf AwardUnits
+        fb = disc.function_at(award_units_rva)
         self.assertIsNotNone(fb)
         assert fb is not None
-        self.assertEqual(fb.begin_rva, 0x5ACB40)
+        self.assertEqual(fb.begin_rva, award_units_rva)
 
-        # Verify caller gApplication derivation + 1-hit AOB generation on IsOnPlanet (0x2C7980)
-        callers = disc.find_callers(0x2C7980, limit=10)
+        # Verify caller gApplication derivation + 1-hit AOB generation on IsOnPlanet
+        callers = disc.find_callers(is_on_planet_rva, limit=10)
         self.assertTrue(any(c.gapp_rva != 0 and c.member_offset != 0 for c in callers))
 
-        sig, hits = disc.generate_unique_aob(0x2C7980)
+        sig, hits = disc.generate_unique_aob(is_on_planet_rva)
         self.assertEqual(hits, 1)
         self.assertTrue(len(sig.split()) >= 16)
 

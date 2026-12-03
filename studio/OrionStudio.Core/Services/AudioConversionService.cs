@@ -30,9 +30,9 @@ public sealed class AudioConversionService
         _vgmstreamPath = LocateToolchainBinary("vgmstream-cli.exe") ?? LocateExecutable("vgmstream-cli.exe");
         _ffmpegPath = LocateToolchainBinary("ffmpeg.exe") ?? LocateExecutable("ffmpeg.exe");
         
-        if (!string.IsNullOrEmpty(customWav2Wem) && File.Exists(customWav2Wem))
+        if (!string.IsNullOrEmpty(customWav2Wem))
         {
-            _wav2wemPath = customWav2Wem;
+            _wav2wemPath = File.Exists(customWav2Wem) ? customWav2Wem : null;
         }
         else
         {

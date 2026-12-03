@@ -89,7 +89,16 @@ class TestAdaptiveEngine(unittest.TestCase):
             self.assertEqual(rep["domains"]["Player State"], "VERIFIED")
             self.assertEqual(rep["domains"]["Ship Ownership Hook"], "VERIFIED")
 
-            # Verify semantic recovery ranks the true IsOnPlanet (0x2C7980) among decoys
+            # Verify semantic recovery ranks the true IsOnPlanet among decoys
+            import json
+            current_cache = json.loads(Path(out["current_json"]).read_text(encoding="utf-8"))
+            rvas = current_cache["rvas"]
+            is_on_planet_rva = int(rvas["IsOnPlanet"], 16)
+            decoy_rvas = [
+                int(v, 16)
+                for k, v in rvas.items()
+                if k != "IsOnPlanet" and isinstance(v, str) and v.startswith("0x")
+            ][:3]
             db = KnowledgeDatabase(td_path / "knowledge.db")
             ref_fp = db.get_latest_fingerprint("IsOnPlanet")
             self.assertIsNotNone(ref_fp)
@@ -97,12 +106,12 @@ class TestAdaptiveEngine(unittest.TestCase):
             resolver = AdaptiveResolver(analyzer, db)
             rec = resolver.recover_symbol_from_candidates(
                 "IsOnPlanet",
-                [0x5ACB40, 0x56E140, 0x2C7980, 0x90C1E0],
+                decoy_rvas + [is_on_planet_rva],
                 ref_fp,  # type: ignore[arg-type]
             )
             self.assertIsNotNone(rec)
             assert rec is not None
-            self.assertEqual(rec.rva, 0x2C7980)
+            self.assertEqual(rec.rva, is_on_planet_rva)
             self.assertGreaterEqual(rec.semantic_similarity or 0.0, 0.95)
             self.assertTrue(rec.confidence.allow_hook)
 

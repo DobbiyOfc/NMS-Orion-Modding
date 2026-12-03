@@ -2,7 +2,7 @@
 
 - **EXE:** `I:\SteamLibrary\steamapps\common\No Man's Sky\Binaries\NMS.exe` (85.43 MB)
 - **PE Timestamp:** `0x6B0DAD3A` | **Image Size:** `0x7825000` | **`.text` Hash:** `0x7C930434F6CFE635`
-- **Overall New Score:** **100.0%** (completed in 30.72s)
+- **Overall New Score:** **100.0%** (completed in 30.76s)
 
 ## Pillar Breakdown
 

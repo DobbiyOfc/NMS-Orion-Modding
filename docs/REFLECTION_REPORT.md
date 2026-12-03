@@ -1,12 +1,12 @@
 # Orion Reflection & Field Verification Report
 
-Auto-generated from `toolchain/reflect/reports/comprehensive_exe_score.json` (`build_6B06F3B5`).
+Auto-generated from `toolchain/reflect/reports/comprehensive_exe_score.json` (`build_6B0DAD3A`).
 
 ## Executable Target
 
-- **PE Timestamp:** `0x6B06F3B5`
-- **Image Size:** `0x781F000` (`85.41 MB`)
-- **`.text` Hash:** `0xF5EFAE58C818E94C`
+- **PE Timestamp:** `0x6B0DAD3A`
+- **Image Size:** `0x7825000` (`85.43 MB`)
+- **`.text` Hash:** `0x7C930434F6CFE635`
 - **Overall Score:** **100.0%**
 
 ## Pillar Summary
