@@ -887,7 +887,7 @@ using fn_LoadFromMetadata    = void(*)(void* layer, const char* filename, bool u
 using fn_NGuiElementRender   = void(*)(void* element);
 using fn_FindElementRec      = void*(*)(void* layer, cTkHashedNGuiElement* hashedId, int32_t elemType);
 using fn_HashedNGuiElement   = uint64_t(*)(cTkHashedNGuiElement* out, TkID0x10* id, int32_t elemType);
-using fn_InputMgrUpdate      = void(*)(void* self, void* arg2);
+using fn_InputMgrUpdate      = uintptr_t(*)(void* self, void* arg2, void* arg3, void* arg4);
 using fn_FrontendUpdate      = void(*)(void* self, float dt);
 using fn_SimpleDoAction      = void(*)(void* self);
 using fn_GetWindowHolder     = uint8_t*(*)();
@@ -1656,6 +1656,8 @@ static void Hook_NGuiElementRender(void* element) {
 // ============================================================================
 static std::atomic<bool>    g_prev_modal_applied{false};
 static std::atomic<int32_t> g_last_input_flags{-1};
+static std::atomic<int32_t> g_last_modal_cursor_mode{-1};
+static std::atomic<bool>    g_input_cursor_hook_allowed{false};
 
 static void Hook_FrontendUpdateRender(void* self, float dt) {
     orion::diagnostics::OrionCrashGuard::Instance().PollBootHealthy();
@@ -1685,7 +1687,13 @@ static bool IsModalInputActive() {
     return true;
 }
 
-static void Hook_InputMgrUpdate(void* self, void* arg2) {
+static uintptr_t Hook_InputMgrUpdate(void* self, void* arg2, void* arg3, void* arg4) {
+    // Fast-path: when no Orion modal UI is open or pending cleanup, pass through untouched
+    // so gamepad/XInput/GLFW input state and registers are never disturbed.
+    if (!g_modal_open.load(std::memory_order_relaxed) && !g_prev_modal_applied.load(std::memory_order_relaxed)) {
+        return orig_InputUpdate(self, arg2, arg3, arg4);
+    }
+
     bool in_world = IsInWorldActive();
     bool native_menu_open = (g_last_frontend_state.load(std::memory_order_relaxed) == 4);
     bool want_modal = g_modal_open.load(std::memory_order_relaxed) && in_world && !native_menu_open;
@@ -1701,9 +1709,9 @@ static void Hook_InputMgrUpdate(void* self, void* arg2) {
         }
     }
 
-    orig_InputUpdate(self, arg2);
+    uintptr_t ret = orig_InputUpdate(self, arg2, arg3, arg4);
 
-    if (!p_GetWindowHolder || !p_GlfwSetInputMode || !p_GlfwSetCursorPos) return;
+    if (!p_GetWindowHolder || !p_GlfwSetInputMode || !p_GlfwSetCursorPos) return ret;
     struct InputPostCtx { bool in_world; bool native_menu_open; bool want_modal; bool prev_modal; void* self; };
     InputPostCtx ictx{in_world, native_menu_open, want_modal, prev_modal, self};
     orion::diagnostics::SehRunGuarded([](void* raw) {
@@ -1721,10 +1729,14 @@ static void Hook_InputMgrUpdate(void* self, void* arg2) {
             double cy = static_cast<double>(g_win_h.load(std::memory_order_relaxed)) * 0.5;
             p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
             p_GlfwSetCursorPos(glfw_win, cx, cy);
+            g_last_modal_cursor_mode.store(modal_cursor_mode, std::memory_order_relaxed);
             g_prev_modal_applied.store(true, std::memory_order_relaxed);
             LogLayerEvent("[NATIVE_CURSOR] Unlocked mouse cursor + centered for modal UI");
         } else if (c->want_modal && c->prev_modal) {
-            p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
+            if (modal_cursor_mode != g_last_modal_cursor_mode.load(std::memory_order_relaxed)) {
+                p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, modal_cursor_mode);
+                g_last_modal_cursor_mode.store(modal_cursor_mode, std::memory_order_relaxed);
+            }
         } else if (!c->want_modal && c->prev_modal) {
             if (c->in_world && !c->native_menu_open) {
                 if (c->self) {
@@ -1735,9 +1747,19 @@ static void Hook_InputMgrUpdate(void* self, void* arg2) {
                 p_GlfwSetInputMode(glfw_win, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
                 LogLayerEvent("[NATIVE_CURSOR] Restored GLFW_CURSOR_DISABLED");
             }
+            g_last_modal_cursor_mode.store(-1, std::memory_order_relaxed);
             g_prev_modal_applied.store(false, std::memory_order_relaxed);
         }
     }, &ictx);
+    return ret;
+}
+
+static void EnsureInputMgrDetourInstalled() {
+    if (!g_input_cursor_hook_allowed.load(std::memory_order_relaxed)) return;
+    if (g_hookInputUpdate.installed) return;
+    if (!g_nms_base_cached || !g_rva_input_mgr_update || !g_rva_input_mgr_helper_call) return;
+    InstallInputMgrDetour(g_nms_base_cached, reinterpret_cast<void*>(&Hook_InputMgrUpdate),
+                          g_hookInputUpdate, reinterpret_cast<void**>(&orig_InputUpdate));
 }
 
 static std::atomic<bool> g_mod_guard_crash_launched{false};
@@ -1987,10 +2009,10 @@ __declspec(dllexport) bool Orion_Init(uintptr_t nms_base) {
             return false;
         }
     }
-    if (ext_cfg.IsHookEnabled("input_cursor", true) && g_rva_input_mgr_update && g_rva_input_mgr_helper_call) {
-        InstallInputMgrDetour(nms_base, reinterpret_cast<void*>(&Hook_InputMgrUpdate),
-                              g_hookInputUpdate, reinterpret_cast<void**>(&orig_InputUpdate));
-    }
+    g_nms_base_cached = nms_base;
+    g_input_cursor_hook_allowed.store(
+        ext_cfg.IsHookEnabled("input_cursor", true) && g_rva_input_mgr_update && g_rva_input_mgr_helper_call,
+        std::memory_order_relaxed);
     if (ext_cfg.IsHookEnabled("frontend_tracker", true) && g_rva_frontend_update_render) {
         InstallDetour(nms_base + g_rva_frontend_update_render, reinterpret_cast<void*>(&Hook_FrontendUpdateRender), 14,
                       g_hookFrontendUpd, reinterpret_cast<void**>(&orig_FrontendUpd));
@@ -2109,6 +2131,9 @@ __declspec(dllexport) void Orion_SetLayerVisible(const char* name, bool visible)
             }
         }
         modal_now = AnyModalLayerVisibleLocked();
+        if (modal_now) {
+            EnsureInputMgrDetourInstalled();
+        }
     }
     g_modal_open.store(modal_now, std::memory_order_release);
 }
@@ -2580,6 +2605,9 @@ __declspec(dllexport) void Orion_SetCursorCapture(const char* owner_id, bool cap
         g_cursor_owners.erase(key);
     }
     bool modal = AnyModalLayerVisibleLocked();
+    if (modal) {
+        EnsureInputMgrDetourInstalled();
+    }
     g_modal_open.store(modal, std::memory_order_relaxed);
     if (!modal) {
         g_mouse_lmb_down.store(false, std::memory_order_relaxed);
