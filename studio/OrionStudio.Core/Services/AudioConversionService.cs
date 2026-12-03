@@ -10,6 +10,49 @@ namespace OrionStudio.Core.Services;
 
 public sealed record AudioConversionResult(bool Success, string Message, string? OutputPath);
 
+public sealed record WemTargetOptions(
+    int? TargetChannels = null,
+    int? TargetSampleRate = null,
+    ushort? TargetFormatTag = null,
+    bool PreserveLoopPoints = false,
+    uint LoopStartSample = 0,
+    uint LoopEndSample = 0);
+
+public sealed record WemAudioSpec(
+    bool IsValidRiff,
+    int Channels,
+    int SampleRate,
+    ushort FormatTag,
+    ushort BitsPerSample,
+    uint ChannelMask,
+    uint AvgBytesPerSec,
+    uint DataSize,
+    double DurationSeconds,
+    bool HasLoopPoints,
+    uint LoopStartSample,
+    uint LoopEndSample,
+    string FormatName)
+{
+    public string ChannelLabel => Channels switch
+    {
+        1 => "Mono (1ch)",
+        2 => "Stereo (2ch)",
+        4 => "Quad (4ch)",
+        6 => "5.1 Surround (6ch)",
+        8 => "7.1 Surround (8ch)",
+        _ => $"{Channels}ch"
+    };
+
+    public string DurationFormatted
+    {
+        get
+        {
+            var sec = Math.Max(0, (int)Math.Round(DurationSeconds));
+            return $"{sec / 60:00}:{sec % 60:00}";
+        }
+    }
+}
+
 public sealed class AudioConversionService
 {
     private readonly string? _vgmstreamPath;
@@ -146,9 +189,150 @@ public sealed class AudioConversionService
     }
 
     /// <summary>
-    /// Converte qualquer áudio (.wav, .mp3, .ogg, .flac) para .WEM (Wwise Vorbis NMS).
+    /// Inspeciona o cabeçalho RIFF/WAVE de um arquivo .WEM ou .WAV sem depender de ferramentas externas.
+    /// Detecta canais (Mono/Stereo/5.1), taxa de amostragem, formato Wwise, duração e pontos de loop (chunk smpl).
     /// </summary>
-    public async Task<AudioConversionResult> ConvertAudioToWemAsync(string inputPath, string? outputPath = null, int quality = 4, CancellationToken ct = default)
+    public static WemAudioSpec InspectWemOrWavHeader(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            return new WemAudioSpec(false, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, "Missing");
+
+        byte[] raw;
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            // Lê até 64 KB do início para parsear headers RIFF (ou o arquivo todo se menor)
+            int toRead = (int)Math.Min(fs.Length, 65536);
+            raw = new byte[toRead];
+            int totalRead = 0;
+            while (totalRead < toRead)
+            {
+                int r = fs.Read(raw, totalRead, toRead - totalRead);
+                if (r <= 0) break;
+                totalRead += r;
+            }
+            if (totalRead < toRead)
+                Array.Resize(ref raw, totalRead);
+        }
+        catch
+        {
+            return new WemAudioSpec(false, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, "Unreadable");
+        }
+
+        return InspectWemOrWavHeaderBytes(raw);
+    }
+
+    public static WemAudioSpec InspectWemOrWavHeaderBytes(ReadOnlySpan<byte> raw)
+    {
+        if (raw.Length < 12 ||
+            raw[0] != 'R' || raw[1] != 'I' || raw[2] != 'F' || raw[3] != 'F' ||
+            raw[8] != 'W' || raw[9] != 'A' || raw[10] != 'V' || raw[11] != 'E')
+        {
+            return new WemAudioSpec(false, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, "Invalid RIFF");
+        }
+
+        ushort fmtTag = 0, channels = 0, bitsPerSample = 0;
+        uint sampleRate = 0, avgBytesPerSec = 0, channelMask = 0, dataSize = 0;
+        bool hasLoop = false;
+        uint loopStart = 0, loopEnd = 0;
+
+        int pos = 12;
+        while (pos + 8 <= raw.Length)
+        {
+            uint chunkSize = BitConverter.ToUInt32(raw.Slice(pos + 4, 4));
+            int payload = pos + 8;
+            bool inBounds = payload + chunkSize <= raw.Length;
+
+            if (raw[pos] == 'f' && raw[pos + 1] == 'm' && raw[pos + 2] == 't' && raw[pos + 3] == ' ' && inBounds && chunkSize >= 16)
+            {
+                fmtTag = BitConverter.ToUInt16(raw.Slice(payload, 2));
+                channels = BitConverter.ToUInt16(raw.Slice(payload + 2, 2));
+                sampleRate = BitConverter.ToUInt32(raw.Slice(payload + 4, 4));
+                avgBytesPerSec = BitConverter.ToUInt32(raw.Slice(payload + 8, 4));
+                bitsPerSample = BitConverter.ToUInt16(raw.Slice(payload + 14, 2));
+
+                if (fmtTag == 0xFFFE && chunkSize >= 40)
+                {
+                    channelMask = BitConverter.ToUInt32(raw.Slice(payload + 20, 4));
+                    fmtTag = BitConverter.ToUInt16(raw.Slice(payload + 24, 2));
+                }
+                else if (chunkSize >= 24)
+                {
+                    // Wwise fmt estendido frequentemente guarda dwChannelMask no offset +20
+                    channelMask = BitConverter.ToUInt32(raw.Slice(payload + 20, 4));
+                }
+            }
+            else if (raw[pos] == 'd' && raw[pos + 1] == 'a' && raw[pos + 2] == 't' && raw[pos + 3] == 'a')
+            {
+                dataSize = chunkSize;
+                // Para arquivos grandes lidos parcialmente, podemos parar após achar data se já temos fmt
+                if (channels > 0 && !inBounds)
+                    break;
+            }
+            else if (raw[pos] == 's' && raw[pos + 1] == 'm' && raw[pos + 2] == 'p' && raw[pos + 3] == 'l' && inBounds && chunkSize >= 60)
+            {
+                uint numLoops = BitConverter.ToUInt32(raw.Slice(payload + 28, 4));
+                if (numLoops > 0)
+                {
+                    hasLoop = true;
+                    loopStart = BitConverter.ToUInt32(raw.Slice(payload + 44, 4));
+                    loopEnd = BitConverter.ToUInt32(raw.Slice(payload + 48, 4));
+                }
+            }
+
+            if (!inBounds) break;
+            long next = payload + (long)chunkSize + (chunkSize & 1L);
+            if (next > raw.Length || next <= pos) break;
+            pos = (int)next;
+        }
+
+        double durationSec = (avgBytesPerSec > 0 && dataSize > 0)
+            ? dataSize / (double)avgBytesPerSec
+            : 0.0;
+
+        string fmtName = fmtTag switch
+        {
+            0x0001 => "PCM",
+            0x0002 => "Wwise IMA ADPCM",
+            0x0003 => "IEEE Float PCM",
+            0x0069 => "Xbox ADPCM",
+            0x0161 or 0x0162 => "WMAv2 / Pro",
+            0x8311 => "Wwise Opus",
+            0xAAC0 => "Wwise AAC",
+            0xFFFF => "Wwise Vorbis",
+            _ => $"Wwise (0x{fmtTag:X4})"
+        };
+
+        bool valid = channels > 0 && sampleRate > 0 && dataSize > 0;
+        return new WemAudioSpec(
+            valid,
+            channels,
+            (int)sampleRate,
+            fmtTag,
+            bitsPerSample,
+            channelMask,
+            avgBytesPerSec,
+            dataSize,
+            durationSec,
+            hasLoop,
+            loopStart,
+            loopEnd,
+            fmtName);
+    }
+
+    /// <summary>
+    /// Converte qualquer áudio (.wav, .mp3, .ogg, .flac) para .WEM (Wwise NMS),
+    /// ajustando automaticamente canais (Mono/Stereo/5.1) e sample rate quando targetOptions é informado.
+    /// </summary>
+    public Task<AudioConversionResult> ConvertAudioToWemAsync(string inputPath, string? outputPath = null, int quality = 4, CancellationToken ct = default)
+        => ConvertAudioToWemAsync(inputPath, outputPath, quality, targetOptions: null, ct);
+
+    public async Task<AudioConversionResult> ConvertAudioToWemAsync(
+        string inputPath,
+        string? outputPath,
+        int quality,
+        WemTargetOptions? targetOptions,
+        CancellationToken ct = default)
     {
         if (!File.Exists(inputPath))
             return new AudioConversionResult(false, $"Arquivo de entrada não encontrado: {inputPath}", null);
@@ -163,23 +347,27 @@ public sealed class AudioConversionService
             outWem = Path.ChangeExtension(inputPath, ".wem");
         }
 
+        int targetRate = targetOptions?.TargetSampleRate is > 0 ? targetOptions.TargetSampleRate.Value : 48000;
+        int? targetChannels = targetOptions?.TargetChannels is > 0 ? targetOptions.TargetChannels.Value : null;
+
         var sourceWav = inputPath;
         string? tempPcmWav = null;
 
-        // Se o arquivo for MP3, OGG, FLAC ou WAV que necessita reamostragem para 48kHz
+        // Se o arquivo for MP3, OGG, FLAC ou WAV que necessita reamostragem / conversão de canais
         if (ext is not ".wav" || CanUseFfmpeg)
         {
             if (CanUseFfmpeg)
             {
                 var tempDir = Path.Combine(Path.GetTempPath(), "OrionStudioAudioStaging");
                 Directory.CreateDirectory(tempDir);
-                tempPcmWav = Path.Combine(tempDir, $"{Guid.NewGuid():N}_48k.wav");
+                tempPcmWav = Path.Combine(tempDir, $"{Guid.NewGuid():N}_{targetRate}hz.wav");
 
-                // Converte para WAV PCM 48kHz (o padrão ótimo do Wwise/NMS)
+                // Converte para WAV PCM 16-bit com sample rate e canais compatíveis com o WEM alvo
+                var chArg = targetChannels.HasValue ? $"-ac {targetChannels.Value} " : string.Empty;
                 var ffPsi = new ProcessStartInfo
                 {
                     FileName = _ffmpegPath!,
-                    Arguments = $"-y -i \"{inputPath}\" -ar 48000 -acodec pcm_s16le \"{tempPcmWav}\"",
+                    Arguments = $"-y -i \"{inputPath}\" -ar {targetRate} {chArg}-acodec pcm_s16le \"{tempPcmWav}\"",
                     CreateNoWindow = true,
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
@@ -209,7 +397,7 @@ public sealed class AudioConversionService
                 if (!Path.GetExtension(sourceWav).Equals(".wav", StringComparison.OrdinalIgnoreCase))
                     return new AudioConversionResult(false, "Para MP3/OGG/FLAC sem wav2wem.exe, instale o ffmpeg ou forneça um arquivo .WAV.", null);
 
-                EncodeWavToWemBuiltIn(sourceWav, outWem);
+                EncodeWavToWemBuiltIn(sourceWav, outWem, targetOptions);
                 return new AudioConversionResult(true, $"Convertido (Orion WEM Open-Source): {Path.GetFileName(outWem)}", outWem);
             }
             catch (Exception ex)
@@ -226,10 +414,11 @@ public sealed class AudioConversionService
         }
 
         // Executa wav2wem externo (C++ orion_wav2wem ou plugin)
+        var codecArg = targetOptions?.TargetFormatTag == 0x0002 ? " --codec adpcm" : string.Empty;
         var psi = new ProcessStartInfo
         {
             FileName = _wav2wemPath!,
-            Arguments = $"\"{sourceWav}\" -o \"{outWem}\" -q {quality}",
+            Arguments = $"\"{sourceWav}\" -o \"{outWem}\" -q {quality}{codecArg}",
             CreateNoWindow = true,
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -268,8 +457,9 @@ public sealed class AudioConversionService
 
     /// <summary>
     /// Codificador Wwise .WEM open-source integrado (MIT) em C# puro para WAV PCM.
+    /// Suporta adaptação automática de canais (Mono/Stereo/Multicanal), reamostragem e preservação de loops (smpl).
     /// </summary>
-    public static void EncodeWavToWemBuiltIn(string wavPath, string outWemPath)
+    public static void EncodeWavToWemBuiltIn(string wavPath, string outWemPath, WemTargetOptions? targetOptions = null)
     {
         var raw = File.ReadAllBytes(wavPath);
         if (raw.Length < 44 ||
@@ -313,13 +503,30 @@ public sealed class AudioConversionService
         if (fmtTag != 1 || bitsPerSample != 16)
             throw new NotSupportedException($"Formato WAV não suportado no modo built-in (tag={fmtTag}, bits={bitsPerSample}). Use WAV PCM 16-bit ou compile wav2wem.exe.");
 
+        int dstChannels = targetOptions?.TargetChannels is > 0 ? targetOptions.TargetChannels.Value : channels;
+        uint dstRate = targetOptions?.TargetSampleRate is > 0 ? (uint)targetOptions.TargetSampleRate.Value : sampleRate;
+
+        byte[] pcmBytes;
+        if (dstChannels == channels && dstRate == sampleRate)
+        {
+            pcmBytes = new byte[dataSize];
+            Buffer.BlockCopy(raw, dataOffset, pcmBytes, 0, dataSize);
+        }
+        else
+        {
+            pcmBytes = ConvertPcm16(raw.AsSpan(dataOffset, dataSize), channels, sampleRate, (ushort)dstChannels, dstRate);
+        }
+
         var outDir = Path.GetDirectoryName(outWemPath);
         if (!string.IsNullOrWhiteSpace(outDir))
             Directory.CreateDirectory(outDir);
 
-        ushort blockAlign = (ushort)(channels * 2);
-        uint avgBytes = sampleRate * blockAlign;
-        uint riffSize = (uint)(36 + dataSize);
+        bool writeLoop = targetOptions?.PreserveLoopPoints == true;
+        uint smplChunkTotal = writeLoop ? 68u : 0u; // 8-byte header + 60-byte smpl payload (1 loop)
+
+        ushort blockAlign = (ushort)(dstChannels * 2);
+        uint avgBytes = dstRate * blockAlign;
+        uint riffSize = (uint)(36 + pcmBytes.Length + smplChunkTotal);
 
         using var fs = new FileStream(outWemPath, FileMode.Create, FileAccess.Write, FileShare.None);
         using var bw = new BinaryWriter(fs);
@@ -329,14 +536,111 @@ public sealed class AudioConversionService
         bw.Write("fmt "u8);
         bw.Write(16u);
         bw.Write((ushort)1);
-        bw.Write(channels);
-        bw.Write(sampleRate);
+        bw.Write((ushort)dstChannels);
+        bw.Write(dstRate);
         bw.Write(avgBytes);
         bw.Write(blockAlign);
         bw.Write((ushort)16);
         bw.Write("data"u8);
-        bw.Write((uint)dataSize);
-        bw.Write(raw, dataOffset, dataSize);
+        bw.Write((uint)pcmBytes.Length);
+        bw.Write(pcmBytes);
+
+        if (writeLoop)
+        {
+            uint totalDstFrames = (uint)Math.Max(1, pcmBytes.Length / blockAlign);
+            uint loopStart = Math.Min(targetOptions!.LoopStartSample, totalDstFrames - 1);
+            uint loopEnd = targetOptions.LoopEndSample > loopStart && targetOptions.LoopEndSample < totalDstFrames
+                ? targetOptions.LoopEndSample
+                : totalDstFrames - 1;
+
+            bw.Write("smpl"u8);
+            bw.Write(60u);
+            bw.Write(0u); // Manufacturer
+            bw.Write(0u); // Product
+            bw.Write((uint)(1_000_000_000.0 / dstRate)); // Sample period (ns)
+            bw.Write(60u); // MIDI unity note
+            bw.Write(0u); // MIDI pitch fraction
+            bw.Write(0u); // SMPTE format
+            bw.Write(0u); // SMPTE offset
+            bw.Write(1u); // cSampleLoops
+            bw.Write(0u); // cbSamplerData
+            // SampleLoop struct (24 bytes)
+            bw.Write(0u); // dwIdentifier
+            bw.Write(0u); // dwType (0 = forward loop)
+            bw.Write(loopStart);
+            bw.Write(loopEnd);
+            bw.Write(0u); // dwFraction
+            bw.Write(0u); // dwPlayCount (0 = infinite)
+        }
+    }
+
+    private static byte[] ConvertPcm16(ReadOnlySpan<byte> srcBytes, ushort srcCh, uint srcRate, ushort dstCh, uint dstRate)
+    {
+        int srcFrames = srcBytes.Length / (srcCh * 2);
+        if (srcFrames <= 0) return [];
+
+        // 1. Reamostragem linear (ou cópia direta se mesma taxa)
+        int dstFrames = srcRate == dstRate
+            ? srcFrames
+            : Math.Max(1, (int)Math.Round(srcFrames * (dstRate / (double)srcRate)));
+
+        var outBytes = new byte[dstFrames * dstCh * 2];
+        double ratio = srcRate == dstRate ? 1.0 : (srcFrames - 1) / (double)Math.Max(1, dstFrames - 1);
+
+        static short ReadSample(ReadOnlySpan<byte> src, int totalFrames, ushort chCount, int frame, int ch)
+        {
+            int f = Math.Clamp(frame, 0, totalFrames - 1);
+            int c = Math.Clamp(ch, 0, chCount - 1);
+            return BitConverter.ToInt16(src.Slice((f * chCount + c) * 2, 2));
+        }
+
+        for (int df = 0; df < dstFrames; df++)
+        {
+            double sfPos = srcRate == dstRate ? df : df * ratio;
+            int sf0 = (int)sfPos;
+            int sf1 = Math.Min(sf0 + 1, srcFrames - 1);
+            double frac = sfPos - sf0;
+
+            if (dstCh == 1 && srcCh > 1)
+            {
+                // Downmix para Mono: média de todos os canais
+                double sum = 0;
+                for (int c = 0; c < srcCh; c++)
+                {
+                    double s = ReadSample(srcBytes, srcFrames, srcCh, sf0, c) * (1.0 - frac) +
+                               ReadSample(srcBytes, srcFrames, srcCh, sf1, c) * frac;
+                    sum += s;
+                }
+                short mono = (short)Math.Clamp(Math.Round(sum / srcCh), short.MinValue, short.MaxValue);
+                BitConverter.TryWriteBytes(outBytes.AsSpan(df * 2, 2), mono);
+            }
+            else if (srcCh == 1 && dstCh > 1)
+            {
+                // Upmix de Mono para Stereo/Multicanal (duplica nos canais L/R; outros ficam silenciosos se >2ch)
+                double s = ReadSample(srcBytes, srcFrames, srcCh, sf0, 0) * (1.0 - frac) +
+                           ReadSample(srcBytes, srcFrames, srcCh, sf1, 0) * frac;
+                short val = (short)Math.Clamp(Math.Round(s), short.MinValue, short.MaxValue);
+                for (int c = 0; c < dstCh; c++)
+                {
+                    short chVal = (dstCh == 2 || c < 2) ? val : (short)0;
+                    BitConverter.TryWriteBytes(outBytes.AsSpan((df * dstCh + c) * 2, 2), chVal);
+                }
+            }
+            else
+            {
+                // Mapeamento direto canal-a-canal (com wrap/pad se contagem diferir)
+                for (int c = 0; c < dstCh; c++)
+                {
+                    double s = c < srcCh
+                        ? ReadSample(srcBytes, srcFrames, srcCh, sf0, c) * (1.0 - frac) +
+                          ReadSample(srcBytes, srcFrames, srcCh, sf1, c) * frac
+                        : 0.0;
+                    short val = (short)Math.Clamp(Math.Round(s), short.MinValue, short.MaxValue);
+                    BitConverter.TryWriteBytes(outBytes.AsSpan((df * dstCh + c) * 2, 2), val);
+                }
+            }
+        }
+        return outBytes;
     }
 
     /// <summary>

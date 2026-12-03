@@ -91,6 +91,32 @@ public sealed partial class WorkspaceViewModel
                 if (!entry.ArchivePath.EndsWith(".GLOBAL.MBIN", StringComparison.OrdinalIgnoreCase))
                     continue;
             }
+            else if (SelectedPakPrefix.StartsWith("__AUDIO_PATH__:", StringComparison.Ordinal))
+            {
+                if (!PakBrowserService.IsAudioBrowserEntry(entry))
+                    continue;
+                var targetFolder = SelectedPakPrefix["__AUDIO_PATH__:".Length..];
+                if (!string.IsNullOrEmpty(targetFolder))
+                {
+                    var vfolder = PakBrowserService.GetAudioVirtualFolder(entry);
+                    if (!vfolder.Equals(targetFolder, StringComparison.OrdinalIgnoreCase) &&
+                        !vfolder.StartsWith(targetFolder + "/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+            }
+            else if (SelectedPakPrefix.StartsWith("__AUDIO_CAT__:", StringComparison.Ordinal))
+            {
+                if (!PakBrowserService.IsAudioBrowserEntry(entry))
+                    continue;
+                var targetCat = SelectedPakPrefix["__AUDIO_CAT__:".Length..];
+                if (!string.IsNullOrEmpty(targetCat) &&
+                    !string.Equals(PakBrowserService.CategorizeAudioEntry(entry), targetCat, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+            }
             else if (!string.IsNullOrEmpty(SelectedPakPrefix) &&
                      !entry.ArchivePath.StartsWith(SelectedPakPrefix, StringComparison.OrdinalIgnoreCase))
             {

@@ -159,8 +159,10 @@
                                     </Button.Template>
                                 </Button>
                                 <Button Content="↻ Loop" Click="OnAudioLoopClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" />
-                                <Button Content="💾 Export .WAV" Click="OnExportAsWavClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" ToolTip="Save decoded audio as standard .WAV" />
-                                <Button Content="⚡ Convert to .WEM" Click="OnConvertToWemClick" Style="{StaticResource OrionPrimaryButton}" Padding="10,5" Margin="0,0,8,0" ToolTip="Convert to Wwise .WEM for No Man's Sky" />
+                                <Button Content="💾 Export .WAV" Click="OnExportAsWavClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0" ToolTip="Save decoded audio as standard .WAV"
+                                        Visibility="{Binding CanExportAsWav, Converter={StaticResource BoolToVis}}" />
+                                <Button Content="⚡ Convert to .WEM" Click="OnConvertToWemClick" Style="{StaticResource OrionPrimaryButton}" Padding="10,5" Margin="0,0,8,0" ToolTip="Convert to Wwise .WEM for No Man's Sky"
+                                        Visibility="{Binding CanConvertToWem, Converter={StaticResource BoolToVis}}" />
                                 <Button Content="🎲 New Variation" Click="OnNewAudioSeedClick" Style="{StaticResource OrionFlatButton}" Padding="10,5" Margin="0,0,8,0"
                                         Visibility="{Binding IsProceduralAudio, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
@@ -347,8 +349,9 @@
                     <TextBlock Text="{Binding AddToProjectStatus}" Foreground="#4ADE80" FontFamily="{StaticResource Font.Code}" FontSize="10.5"
                                VerticalAlignment="Center" Margin="0,0,10,0"
                                Visibility="{Binding HasAddToProjectStatus, Converter={StaticResource BoolToVis}}" />
-                    <Button x:Name="BtnReplaceAsset" Content="🔄 Replace..." Click="OnReplaceAssetClick" Style="{StaticResource OrionPrimaryButton}"
-                            Margin="0,0,8,0" Padding="12,4" ToolTip="Pick a new file from your PC to automatically convert and replace this asset" />
+                    <Button x:Name="BtnReplaceAsset" Content="{Binding ReplaceButtonLabel}" Click="OnReplaceAssetClick" Style="{StaticResource OrionPrimaryButton}"
+                            Visibility="{Binding CanReplaceAsset, Converter={StaticResource BoolToVis}}"
+                            Margin="0,0,8,0" Padding="12,4" ToolTip="{Binding ReplaceButtonTooltip}" />
                     <Button Content="📦 Export Organized..." Click="OnExportOrganizedClick" Style="{StaticResource OrionFlatButton}"
                             Visibility="{Binding CanAddToProject, Converter={StaticResource BoolToVis}}" Margin="0,0,8,0" Padding="12,4" />
                     <Button Content="+ Add to Project" Click="OnAddToProjectClick" Style="{StaticResource OrionFlatButton}"

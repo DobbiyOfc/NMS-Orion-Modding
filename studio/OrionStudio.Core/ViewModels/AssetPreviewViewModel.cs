@@ -143,6 +143,11 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
     [ObservableProperty] private double _audioPitchSemitones;
     [ObservableProperty] private int _audioSeed;
     [ObservableProperty] private bool _isProceduralAudio;
+    [ObservableProperty] private bool _canConvertToWem = true;
+    [ObservableProperty] private bool _canExportAsWav = true;
+    [ObservableProperty] private bool _canReplaceAsset = true;
+    [ObservableProperty] private string _replaceButtonLabel = "🔄 Replace...";
+    [ObservableProperty] private string _replaceButtonTooltip = "Pick a new file from your PC to automatically convert and replace this asset";
     [ObservableProperty] private double _audioDurationSeconds = 1.0;
     [ObservableProperty] private double _audioPositionSeconds;
     [ObservableProperty] private string _audioDisplayName = string.Empty;
@@ -206,6 +211,7 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
         Title = Path.GetFileName(filePath);
         Subpath = Path.GetDirectoryName(filePath) ?? string.Empty;
         var lower = filePath.ToLowerInvariant();
+        UpdateContextualReplaceState(lower, isProceduralAudio: false);
 
         if (lower.EndsWith(".dds"))
         {
@@ -221,6 +227,8 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
         else if (lower.EndsWith(".ogg") || lower.EndsWith(".wav") || lower.EndsWith(".mp3") || lower.EndsWith(".flac") || lower.EndsWith(".wem"))
         {
             PreviewMode = "AUDIO";
+            CanConvertToWem = !lower.EndsWith(".wem");
+            CanExportAsWav = !lower.EndsWith(".wav");
             var a = _inspector.InspectAudioFile(filePath);
             BadgeText = lower.EndsWith(".wem") ? "AUDIO • WWISE WEM" : "AUDIO • PLAYBACK";
             AudioCodecText = a.Codec;
@@ -324,6 +332,9 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
         Title = entry.Name;
         Subpath = $"PCBANKS / {entry.FolderPath}";
         PreviewMode = entry.Category;
+        CanConvertToWem = !entry.ArchivePath.EndsWith(".wem", StringComparison.OrdinalIgnoreCase);
+        CanExportAsWav = !entry.ArchivePath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
+        UpdateContextualReplaceState(entry.ArchivePath, isProceduralAudio: false);
 
         switch (entry.Category)
         {
@@ -629,6 +640,11 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                     }
                 }
                 PreviewMode = "AUDIO";
+                var resolvedIsWem = entry.ArchivePath.EndsWith(".wem", StringComparison.OrdinalIgnoreCase) ||
+                                    SourceFilePath.EndsWith(".wem", StringComparison.OrdinalIgnoreCase);
+                CanConvertToWem = !resolvedIsWem;
+                CanExportAsWav = !entry.ArchivePath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) &&
+                                 !SourceFilePath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase);
                 Title = entry.Name;
                 BadgeText = "AUDIO • PLAYBACK";
                 Subpath = $"PCBANKS / {entry.FolderPath}";
@@ -682,6 +698,7 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                 }
                 IsProceduralAudio = root.TryGetProperty("is_procedural", out var prEl) && prEl.GetBoolean();
                 AudioSeed = root.TryGetProperty("seed", out var sdEl) ? sdEl.GetInt32() : audioSeed;
+                UpdateContextualReplaceState(entry.ArchivePath, IsProceduralAudio);
                 MetaFooter = $"{Title} • {AudioSampleRateText} • {AudioCodecText} • {AudioDurationText}";
             }
             else if (mode == "VFX")
@@ -875,4 +892,45 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
 
     [RelayCommand]
     private void SetDdsChannel(string ch) => DdsChannel = ch;
+
+    public void UpdateContextualReplaceState(string pathOrVPath, bool isProceduralAudio)
+    {
+        var lower = (pathOrVPath ?? string.Empty).Replace('\\', '/').ToLowerInvariant();
+
+        if (isProceduralAudio ||
+            (lower.EndsWith(".xml") && (lower.Contains("audio") || lower.Contains("sound") || lower.Contains("vocal"))) ||
+            lower.EndsWith(".bnk") ||
+            lower.EndsWith(".pak") ||
+            lower.EndsWith(".spv"))
+        {
+            CanReplaceAsset = false;
+            ReplaceButtonLabel = "🔄 Replace...";
+            ReplaceButtonTooltip = lower.EndsWith(".bnk")
+                ? "Wwise .BNK SoundBank containers cannot be replaced with a single audio file. Replace individual .WEM files instead."
+                : "This asset type cannot be replaced directly here. Use '+ Add to Project' to inspect or edit it.";
+            return;
+        }
+
+        CanReplaceAsset = true;
+        if (lower.EndsWith(".wem") || lower.EndsWith(".wav") || lower.EndsWith(".mp3") || lower.EndsWith(".ogg") || lower.EndsWith(".flac"))
+        {
+            ReplaceButtonLabel = "🔄 Replace Audio...";
+            ReplaceButtonTooltip = "Replace this audio with a .WAV, .MP3, .OGG, .FLAC or .WEM (auto-matched to Mono/Stereo & Sample Rate)";
+        }
+        else if (lower.EndsWith(".dds") || lower.EndsWith(".png") || lower.EndsWith(".jpg") || lower.EndsWith(".jpeg"))
+        {
+            ReplaceButtonLabel = "🔄 Replace Texture...";
+            ReplaceButtonTooltip = "Replace this texture with a .PNG, .JPG, .TGA or .DDS";
+        }
+        else if (lower.EndsWith(".scene.mbin") || lower.EndsWith(".geometry.mbin.pc"))
+        {
+            ReplaceButtonLabel = "🔄 Replace 3D Model...";
+            ReplaceButtonTooltip = "Replace this 3D asset with a .GLB, .FBX, .OBJ or .MBIN";
+        }
+        else
+        {
+            ReplaceButtonLabel = "🔄 Replace...";
+            ReplaceButtonTooltip = "Pick a new file from your PC to automatically convert and replace this asset";
+        }
+    }
 }

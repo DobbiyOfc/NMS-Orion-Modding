@@ -22,6 +22,10 @@ public partial class AssetReplacerWindow : Window
 
     private WaveOutEvent? _waveOut;
     private WaveStream? _audioStream;
+    private WemAudioSpec? _targetAudioSpec;
+    private WemAudioSpec? _sourceAudioSpec;
+    private string _lastProbedTargetVPath = string.Empty;
+    private CancellationTokenSource? _probeCts;
 
     public AssetReplacerWindow(
         NmsAssetReplacerService replacer,
@@ -99,13 +103,106 @@ public partial class AssetReplacerWindow : Window
     private void UpdatePlanAndPreview()
     {
         if (PlanPreviewText is null) return;
-        PlanPreviewText.Text = NmsAssetReplacerService.DescribePlan(TargetVPathBox.Text, SourceFileBox.Text);
         UpdateSourceFilePreview(SourceFileBox.Text);
+        PlanPreviewText.Text = NmsAssetReplacerService.DescribePlan(
+            TargetVPathBox.Text,
+            SourceFileBox.Text,
+            _targetAudioSpec,
+            _sourceAudioSpec);
+        _ = UpdateTargetAudioProfileAsync(TargetVPathBox.Text);
+    }
+
+    private async Task UpdateTargetAudioProfileAsync(string rawTargetVPath)
+    {
+        if (TargetAudioProfilePanel is null || TargetAudioProfileText is null) return;
+
+        var vpath = NmsAssetReplacerService.NormalizeVPath(rawTargetVPath);
+        if (string.Equals(vpath, _lastProbedTargetVPath, StringComparison.OrdinalIgnoreCase))
+            return;
+        _lastProbedTargetVPath = vpath;
+
+        _probeCts?.Cancel();
+        _probeCts = new CancellationTokenSource();
+        var ct = _probeCts.Token;
+
+        _targetAudioSpec = null;
+
+        if (vpath.EndsWith(".bnk", StringComparison.OrdinalIgnoreCase))
+        {
+            TargetAudioProfileText.Text = "⚠ Wwise SoundBank (.BNK) container — cannot be replaced by a .WAV/.MP3/.WEM. Select a .WEM file inside AUDIO/ instead.";
+            TargetAudioProfilePanel.Visibility = Visibility.Visible;
+            PlanPreviewText.Text = NmsAssetReplacerService.DescribePlan(vpath, SourceFileBox.Text, null, _sourceAudioSpec);
+            return;
+        }
+
+        if (!vpath.EndsWith(".wem", StringComparison.OrdinalIgnoreCase))
+        {
+            TargetAudioProfilePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        TargetAudioProfileText.Text = "Inspecting original NMS .WEM profile (Mono/Stereo, Sample Rate, Wwise format)...";
+        TargetAudioProfilePanel.Visibility = Visibility.Visible;
+
+        var spec = await _replacer.ProbeTargetWemAsync(vpath, ct);
+        if (ct.IsCancellationRequested) return;
+
+        _targetAudioSpec = spec;
+        if (spec is { IsValidRiff: true })
+        {
+            var loopText = spec.HasLoopPoints ? " • Looping (smpl)" : string.Empty;
+            TargetAudioProfileText.Text =
+                $"Original NMS WEM: {spec.ChannelLabel} • {spec.SampleRate:N0} Hz • {spec.FormatName} • {spec.DurationFormatted}{loopText} (auto-match active)";
+        }
+        else
+        {
+            TargetAudioProfileText.Text =
+                "Original NMS WEM profile unavailable (configure NMS Game Directory in Settings to auto-detect Mono/Stereo & Sample Rate).";
+        }
+
+        PlanPreviewText.Text = NmsAssetReplacerService.DescribePlan(vpath, SourceFileBox.Text, _targetAudioSpec, _sourceAudioSpec);
+    }
+
+    private static WemAudioSpec? InspectSourceAudioSpec(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".wem" or ".wav")
+        {
+            var spec = AudioConversionService.InspectWemOrWavHeader(path);
+            return spec.IsValidRiff ? spec : null;
+        }
+
+        try
+        {
+            using WaveStream reader = ext == ".ogg"
+                ? new VorbisWaveReader(path)
+                : new AudioFileReader(path);
+            var wf = reader.WaveFormat;
+            return new WemAudioSpec(
+                true,
+                wf.Channels,
+                wf.SampleRate,
+                1,
+                (ushort)wf.BitsPerSample,
+                0,
+                (uint)wf.AverageBytesPerSecond,
+                0,
+                reader.TotalTime.TotalSeconds,
+                false,
+                0,
+                0,
+                ext.TrimStart('.').ToUpperInvariant());
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void UpdateSourceFilePreview(string path)
     {
         StopAudioPreview();
+        _sourceAudioSpec = null;
         SourcePreviewPanel.Visibility = Visibility.Collapsed;
         SourceImagePreview.Visibility = Visibility.Collapsed;
         SourceImagePreview.Source = null;
@@ -136,8 +233,11 @@ public partial class AssetReplacerWindow : Window
         }
         else if (ext is ".mp3" or ".wav" or ".ogg" or ".flac" or ".wem")
         {
+            _sourceAudioSpec = InspectSourceAudioSpec(path);
             SourcePreviewTitle.Text = Path.GetFileName(path);
-            SourcePreviewMeta.Text = $"Audio ({ext.TrimStart('.').ToUpperInvariant()}) • {sizeKb:N0} KB";
+            SourcePreviewMeta.Text = _sourceAudioSpec is { IsValidRiff: true }
+                ? $"{_sourceAudioSpec.FormatName} • {_sourceAudioSpec.ChannelLabel} • {_sourceAudioSpec.SampleRate:N0} Hz • {_sourceAudioSpec.DurationFormatted} • {sizeKb:N0} KB"
+                : $"Audio ({ext.TrimStart('.').ToUpperInvariant()}) • {sizeKb:N0} KB";
             PlaySourceAudioButton.Visibility = Visibility.Visible;
             SourcePreviewPanel.Visibility = Visibility.Visible;
         }
@@ -292,7 +392,8 @@ public partial class AssetReplacerWindow : Window
                 TargetVPathBox.Text,
                 SourceFileBox.Text,
                 texSize,
-                (sev, msg) => _workspace.AppendLog(sev, msg));
+                (sev, msg) => _workspace.AppendLog(sev, msg),
+                targetAudioSpec: _targetAudioSpec);
 
             StatusText.Text = res.Message;
             if (res.Success)

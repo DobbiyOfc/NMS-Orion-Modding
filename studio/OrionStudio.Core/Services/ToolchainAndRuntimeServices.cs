@@ -68,6 +68,78 @@ public sealed class PakBrowserService
             });
         }
 
+        // Categorized Audio virtual folder tree (uses real Wwise hierarchy from AudioAlias + fallback buckets)
+        var audioEntries = entries.Where(IsAudioBrowserEntry).ToList();
+        if (audioEntries.Count > 0)
+        {
+            var audioCatRoot = new PakFolderNode
+            {
+                Id = "audio-categorized",
+                Name = $"AUDIO (By Category) ({audioEntries.Count:N0})",
+                Prefix = "__AUDIO_PATH__:",
+                IconKey = "file-audio",
+                IsExpanded = false,
+                FileCount = audioEntries.Count
+            };
+
+            var audioNodes = new Dictionary<string, PakFolderNode>(StringComparer.OrdinalIgnoreCase);
+            var audioCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var audioChildren = new Dictionary<string, SortedDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var ae in audioEntries)
+            {
+                var vfolder = GetAudioVirtualFolder(ae);
+                if (string.IsNullOrEmpty(vfolder)) continue;
+
+                var segs = vfolder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                var running = string.Empty;
+                for (int i = 0; i < segs.Length; i++)
+                {
+                    var parent = running;
+                    running = i == 0 ? segs[i] : $"{running}/{segs[i]}";
+                    audioCounts[running] = audioCounts.TryGetValue(running, out var c) ? c + 1 : 1;
+
+                    if (!audioNodes.ContainsKey(running))
+                    {
+                        audioNodes[running] = new PakFolderNode
+                        {
+                            Id = $"audio-cat-{running.ToLowerInvariant().Replace('/', '-').Replace(' ', '-')}",
+                            Name = segs[i],
+                            Prefix = $"__AUDIO_PATH__:{running}",
+                            IconKey = "file-audio",
+                            IsExpanded = false
+                        };
+                        if (!audioChildren.TryGetValue(parent, out var sib))
+                            audioChildren[parent] = sib = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        sib[segs[i]] = running;
+                    }
+                }
+            }
+
+            foreach (var (folder, node) in audioNodes)
+            {
+                node.FileCount = audioCounts[folder];
+                node.Name = $"{node.Name} ({node.FileCount:N0})";
+            }
+
+            void AttachAudio(string parentPath, PakFolderNode parentNode)
+            {
+                if (!audioChildren.TryGetValue(parentPath, out var kids)) return;
+                var ordered = parentPath.Length == 0
+                    ? kids.Values.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                    : kids.Values.AsEnumerable();
+                foreach (var f in ordered)
+                {
+                    var n = audioNodes[f];
+                    parentNode.Children.Add(n);
+                    AttachAudio(f, n);
+                }
+            }
+
+            AttachAudio(string.Empty, audioCatRoot);
+            root.Children.Add(audioCatRoot);
+        }
+
         // path (lower-case, no trailing slash) -> node ; counts are accumulated for every ancestor folder
         var nodes = new Dictionary<string, PakFolderNode>(StringComparer.OrdinalIgnoreCase);
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -124,6 +196,79 @@ public sealed class PakBrowserService
 
         Attach(string.Empty, root);
         return [root];
+    }
+
+    public static bool IsAudioBrowserEntry(PakFileEntry entry)
+    {
+        var p = entry.ArchivePath;
+        return p.EndsWith(".wem", StringComparison.OrdinalIgnoreCase) ||
+               p.EndsWith(".bnk", StringComparison.OrdinalIgnoreCase) ||
+               p.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase) ||
+               p.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ||
+               p.StartsWith("AUDIO/", StringComparison.OrdinalIgnoreCase) ||
+               p.StartsWith("MUSIC/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string GetAudioVirtualFolder(PakFileEntry entry)
+    {
+        var alias = (entry.AudioAlias ?? string.Empty).Replace('\\', '/').Trim('/');
+        if (!string.IsNullOrEmpty(alias))
+        {
+            var lastSlash = alias.LastIndexOf('/');
+            if (lastSlash > 0)
+                return alias[..lastSlash];
+
+            var upperAlias = alias.ToUpperInvariant();
+            if (upperAlias.StartsWith("VO_"))
+                return "Voiceovers (Flat)";
+            if (upperAlias.StartsWith("MUS_") || upperAlias.Contains("MUSIC"))
+                return "Music (Flat)";
+            if (upperAlias.StartsWith("UI_"))
+                return "UI (Flat)";
+            return "Named Aliases (Flat)";
+        }
+
+        var path = (entry.ArchivePath ?? string.Empty).ToUpperInvariant();
+        if (path.EndsWith(".BNK"))
+            return "SoundBanks (.BNK)";
+        if (path.EndsWith(".XML") || path.Contains("AUDIOTABLE") || path.Contains("SOUNDBANK"))
+            return "Audio Tables & Metadata (.XML)";
+        return "Uncategorized WEMs";
+    }
+
+    public static string CategorizeAudioEntry(PakFileEntry entry)
+    {
+        var path = (entry.ArchivePath ?? string.Empty).ToUpperInvariant();
+        var key = $"{path} {(entry.AudioAlias ?? string.Empty).ToUpperInvariant()}";
+
+        if (path.EndsWith(".BNK"))
+            return "SoundBanks (.BNK)";
+        if (path.EndsWith(".XML") || path.Contains("AUDIOTABLE") || path.Contains("SOUNDBANK"))
+            return "Audio Tables & Metadata";
+        if (ContainsAny(key, "MUSIC", "MUS_", "SOUNDTRACK", "BYTEBEAT", "OST_", "EXPLORE_THEME", "COMBAT_THEME", "AMBIENT_MUS"))
+            return "Music & Soundtracks";
+        if (ContainsAny(key, "UI_", "MENU", "HUD_", "CLICK", "HOVER", "CONFIRM", "NOTIFY", "ALERT", "PING", "SCANNER", "VISOR"))
+            return "UI & Menu";
+        if (ContainsAny(key, "WEAPON", "LASER", "BOLTCASTER", "PLASMA", "EXPLOSION", "BLAST", "SHOT", "FIRE", "IMPACT", "SENTINEL", "COMBAT", "SHIELD", "GRENADE"))
+            return "Weapons & Combat";
+        if (ContainsAny(key, "SHIP", "STARSHIP", "FREIGHTER", "EXOCRAFT", "ENGINE", "THRUSTER", "WARP", "HYPERDRIVE", "LANDING", "TAKEOFF", "COCKPIT", "PULSE_DRIVE"))
+            return "Ships & Vehicles";
+        if (ContainsAny(key, "CREATURE", "FAUNA", "VOCAL", "VOICE", "DIALOG", "SPEECH", "NPC", "ATLAS", "TRAVELLER", "GEK", "VYKEEN", "KORVAX", "ROAR", "GROWL"))
+            return "Creatures & Voices";
+        if (ContainsAny(key, "AMB_", "AMBIENT", "WIND", "STORM", "RAIN", "WATER", "UNDERWATER", "CAVE", "FOOTSTEP", "FOLEY", "WEATHER", "THUNDER", "FLORA"))
+            return "Environment & Weather";
+
+        return "Other WEMs";
+    }
+
+    private static bool ContainsAny(string haystack, params string[] needles)
+    {
+        foreach (var n in needles)
+        {
+            if (haystack.Contains(n, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
     }
 
     private List<PakFolderNode> BuildFolderTreeFromEntriesTwoLevel(IReadOnlyList<PakFileEntry> entries)

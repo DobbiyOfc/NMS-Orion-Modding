@@ -361,10 +361,17 @@ public partial class MainWindow : Window
 
             var name = Path.GetFileName(path);
             var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext is ".orionproj" or ".csproj" || string.Equals(name, "orion_mod.json", StringComparison.OrdinalIgnoreCase))
+            if (ext is ".orionproj" or ".orionmod" or ".csproj" || string.Equals(name, "orion_mod.json", StringComparison.OrdinalIgnoreCase))
             {
-                await _vm.Backstage.OpenProjectPathAsync(path);
-                _vm.IsBackstageVisible = false;
+                try
+                {
+                    await _vm.Backstage.OpenProjectPathAsync(path);
+                    _vm.IsBackstageVisible = false;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Cannot Open Project", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 break;
             }
 
@@ -643,7 +650,9 @@ public partial class MainWindow : Window
         var ext = Path.GetExtension(targetPathOrVPath).ToLowerInvariant();
         var filter = ext switch
         {
-            ".wem" or ".bnk" or ".wav" or ".mp3" or ".ogg" or ".flac" => "Audio Files|*.mp3;*.wav;*.ogg;*.flac;*.wem|All Files|*.*",
+            ".wem" or ".wav" or ".mp3" or ".ogg" or ".flac" => "Audio Files|*.mp3;*.wav;*.ogg;*.flac;*.wem|All Files|*.*",
+            ".bnk" => "Wwise SoundBank|*.bnk|All Files|*.*",
+            ".xml" => "XML Files|*.xml|All Files|*.*",
             ".dds" or ".png" or ".jpg" or ".jpeg" or ".tga" => "Image / DDS Files|*.png;*.jpg;*.jpeg;*.tga;*.dds|All Files|*.*",
             _ when targetPathOrVPath.EndsWith(".scene.mbin", StringComparison.OrdinalIgnoreCase) || ext is ".glb" or ".fbx" or ".obj" or ".stl"
                 => "3D Models|*.glb;*.fbx;*.obj;*.stl;*.scene.mbin|All Files|*.*",

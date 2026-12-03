@@ -108,16 +108,13 @@ public sealed class AssetInspectorService
             return new AudioMetadataInfo("Wwise Vorbis", 48000, 2, "02:04");
 
         var ext = Path.GetExtension(filePath).ToLowerInvariant();
-        if (ext == ".wav")
+        if (ext is ".wav" or ".wem")
         {
-            var bytes = File.ReadAllBytes(filePath);
-            if (bytes.Length >= 44)
+            var spec = AudioConversionService.InspectWemOrWavHeader(filePath);
+            if (spec.IsValidRiff)
             {
-                int channels = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(22, 2));
-                int rate = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(24, 4));
-                int byteRate = Math.Max(1, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(28, 4)));
-                var sec = (int)Math.Round(bytes.Length / (double)byteRate);
-                return new AudioMetadataInfo("PCM WAV", rate, channels, $"{sec / 60:00}:{sec % 60:00}");
+                var codecLabel = ext == ".wav" ? "PCM WAV" : spec.FormatName;
+                return new AudioMetadataInfo(codecLabel, spec.SampleRate, spec.Channels, spec.DurationFormatted);
             }
         }
         return new AudioMetadataInfo(ext == ".ogg" ? "Ogg Vorbis" : "Wwise Vorbis", 48000, 2, "01:42");

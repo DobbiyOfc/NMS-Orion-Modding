@@ -42,7 +42,7 @@ public sealed class NmsAssetReplacerAndRecipeTests
             var projDir = Path.Combine(tempDir.FullName, "MyMod");
             Directory.CreateDirectory(projDir);
             var srcWem = Path.Combine(tempDir.FullName, "custom.wem");
-            await File.WriteAllBytesAsync(srcWem, [0x52, 0x49, 0x46, 0x46]);
+            WriteTestPcmWav(srcWem, channels: 2, sampleRate: 48000, frames: 4);
 
             var cli = new OrionCliService();
             var replacer = new NmsAssetReplacerService(new AudioConversionService(), new ModelConverterService(cli));
@@ -110,5 +110,162 @@ public sealed class NmsAssetReplacerAndRecipeTests
         {
             try { tempDir.Delete(recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    public async Task AssetReplacer_AutoMatchesMonoAndSampleRateAndRejectsInvalidAudio()
+    {
+        var tempDir = Directory.CreateTempSubdirectory("orion_wem_match_test_");
+        try
+        {
+            var projDir = Path.Combine(tempDir.FullName, "AudioMod");
+            Directory.CreateDirectory(projDir);
+
+            // 1. Cria WAV Stereo 44100 Hz
+            var stereoWav = Path.Combine(tempDir.FullName, "stereo_44k.wav");
+            WriteTestPcmWav(stereoWav, channels: 2, sampleRate: 44100, frames: 441);
+
+            var audioSvc = new AudioConversionService(customWav2Wem: Path.Combine(tempDir.FullName, "nonexistent_wav2wem.exe"));
+            var replacer = new NmsAssetReplacerService(audioSvc, new ModelConverterService(new OrionCliService()));
+
+            // Alvo original NMS é Mono 48000 Hz com loop
+            var targetMonoSpec = new WemAudioSpec(
+                IsValidRiff: true,
+                Channels: 1,
+                SampleRate: 48000,
+                FormatTag: 0xFFFF,
+                BitsPerSample: 0,
+                ChannelMask: 4,
+                AvgBytesPerSec: 12000,
+                DataSize: 24000,
+                DurationSeconds: 2.0,
+                HasLoopPoints: true,
+                LoopStartSample: 0,
+                LoopEndSample: 479,
+                FormatName: "Wwise Vorbis");
+
+            var res = await replacer.ReplaceAssetAsync(
+                projDir,
+                "AUDIO/WINDOWS/MEDIA/123456.WEM",
+                stereoWav,
+                targetAudioSpec: targetMonoSpec);
+
+            Assert.True(res.Success, res.Message);
+            var outSpec = AudioConversionService.InspectWemOrWavHeader(res.OutputPath);
+            Assert.True(outSpec.IsValidRiff);
+            Assert.Equal(1, outSpec.Channels);
+            Assert.Equal(48000, outSpec.SampleRate);
+            Assert.True(outSpec.HasLoopPoints);
+
+            // 2. Rejeita .WEM corrompido (sem cabeçalho RIFF)
+            var badWem = Path.Combine(tempDir.FullName, "corrupt.wem");
+            await File.WriteAllBytesAsync(badWem, [0x00, 0x01, 0x02, 0x03]);
+            var badRes = await replacer.ReplaceAssetAsync(projDir, "AUDIO/WINDOWS/MEDIA/999.WEM", badWem, targetAudioSpec: targetMonoSpec);
+            Assert.False(badRes.Success);
+            Assert.Contains("RIFF", badRes.Message);
+
+            // 3. Bloqueia substituição de .BNK por .WAV/.WEM
+            var bnkRes = await replacer.ReplaceAssetAsync(projDir, "AUDIO/WINDOWS/NMS_SFX.BNK", stereoWav);
+            Assert.False(bnkRes.Success);
+            Assert.Contains("SoundBank", bnkRes.Message);
+
+            // 4. Auto-converte .WEM PCM Stereo 44.1kHz para Mono 48kHz quando há mismatch
+            var stereoPcmWem = Path.Combine(tempDir.FullName, "stereo_pcm.wem");
+            WriteTestPcmWav(stereoPcmWem, channels: 2, sampleRate: 44100, frames: 441);
+            var mismatchRes = await replacer.ReplaceAssetAsync(
+                projDir,
+                "AUDIO/WINDOWS/MEDIA/777.WEM",
+                stereoPcmWem,
+                targetAudioSpec: targetMonoSpec);
+            Assert.True(mismatchRes.Success, mismatchRes.Message);
+            var fixedSpec = AudioConversionService.InspectWemOrWavHeader(mismatchRes.OutputPath);
+            Assert.Equal(1, fixedSpec.Channels);
+            Assert.Equal(48000, fixedSpec.SampleRate);
+        }
+        finally
+        {
+            try { tempDir.Delete(recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void PakBrowser_CategorizesAudioEntriesAndPreviewHidesRedundantWemButton()
+    {
+        var cli = new OrionCliService();
+        var settings = new StudioSettingsService();
+        var browser = new PakBrowserService(cli, settings);
+
+        var entries = new List<OrionStudio.Core.Models.PakFileEntry>
+        {
+            new() { Name = "1001.WEM", ArchivePath = "AUDIO/WINDOWS/MEDIA/1001.WEM", Kind = "wem", Category = "AUDIO", AudioAlias = @"Weapons\GravityGun\Pl_Weapon_01.wav" },
+            new() { Name = "1002.WEM", ArchivePath = "AUDIO/WINDOWS/MEDIA/1002.WEM", Kind = "wem", Category = "AUDIO", AudioAlias = @"Loading\Intro_Warp.wav" },
+            new() { Name = "1003.WEM", ArchivePath = "AUDIO/WINDOWS/MEDIA/1003.WEM", Kind = "wem", Category = "AUDIO", AudioAlias = @"Ambient\Planets\Gas\AMB_GasGiant_01.wav" },
+            new() { Name = "SFX.BNK", ArchivePath = "AUDIO/WINDOWS/SFX.BNK", Kind = "bnk", Category = "AUDIO" },
+        };
+
+        var tree = browser.BuildFolderTreeFromEntries(entries);
+        var root = Assert.Single(tree);
+        var audioCatRoot = root.Children.FirstOrDefault(c => c.Prefix == "__AUDIO_PATH__:");
+        Assert.NotNull(audioCatRoot);
+        Assert.Contains(audioCatRoot!.Children, c => c.Prefix == "__AUDIO_PATH__:Loading");
+        Assert.Contains(audioCatRoot.Children, c => c.Prefix == "__AUDIO_PATH__:SoundBanks (.BNK)");
+        var ambientNode = audioCatRoot.Children.FirstOrDefault(c => c.Prefix == "__AUDIO_PATH__:Ambient");
+        Assert.NotNull(ambientNode);
+        var planetsNode = ambientNode!.Children.FirstOrDefault(c => c.Prefix == "__AUDIO_PATH__:Ambient/Planets");
+        Assert.NotNull(planetsNode);
+        Assert.Contains(planetsNode!.Children, c => c.Prefix == "__AUDIO_PATH__:Ambient/Planets/Gas");
+
+        // Preview contextual: .wem não mostra Convert to .WEM; .wav mostra
+        var tempDir = Directory.CreateTempSubdirectory("orion_ctx_audio_");
+        try
+        {
+            var wemFile = Path.Combine(tempDir.FullName, "test.wem");
+            var wavFile = Path.Combine(tempDir.FullName, "test.wav");
+            WriteTestPcmWav(wemFile, 1, 48000, 10);
+            WriteTestPcmWav(wavFile, 2, 48000, 10);
+
+            var vm = new AssetPreviewViewModel(new AssetInspectorService());
+            vm.LoadFromLocalFile(wemFile);
+            Assert.False(vm.CanConvertToWem);
+            Assert.True(vm.CanExportAsWav);
+            Assert.True(vm.CanReplaceAsset);
+            Assert.Equal("🔄 Replace Audio...", vm.ReplaceButtonLabel);
+
+            vm.UpdateContextualReplaceState("AUDIO/WINDOWS/SOUNDSCAPES/PLANET_DAY.XML", isProceduralAudio: true);
+            Assert.False(vm.CanReplaceAsset);
+
+            vm.UpdateContextualReplaceState("AUDIO/WINDOWS/SFX.BNK", isProceduralAudio: false);
+            Assert.False(vm.CanReplaceAsset);
+
+            vm.LoadFromLocalFile(wavFile);
+            Assert.True(vm.CanConvertToWem);
+            Assert.False(vm.CanExportAsWav);
+            Assert.True(vm.CanReplaceAsset);
+        }
+        finally
+        {
+            try { tempDir.Delete(recursive: true); } catch { }
+        }
+    }
+
+    private static void WriteTestPcmWav(string path, ushort channels, uint sampleRate, int frames)
+    {
+        int dataBytes = frames * channels * 2;
+        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write);
+        using var bw = new BinaryWriter(fs);
+        bw.Write("RIFF"u8);
+        bw.Write(36 + dataBytes);
+        bw.Write("WAVE"u8);
+        bw.Write("fmt "u8);
+        bw.Write(16);
+        bw.Write((ushort)1);
+        bw.Write(channels);
+        bw.Write(sampleRate);
+        bw.Write(sampleRate * channels * 2);
+        bw.Write((ushort)(channels * 2));
+        bw.Write((ushort)16);
+        bw.Write("data"u8);
+        bw.Write(dataBytes);
+        bw.Write(new byte[dataBytes]);
     }
 }
