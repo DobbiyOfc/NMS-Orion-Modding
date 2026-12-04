@@ -356,14 +356,15 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
             case "UI":
                 BadgeText = "NMS VANILLA UI • NGUI";
                 MetaFooter = $"{entry.PakArchiveName} • cGcNGuiLayerData • Read-Only Vanilla Preview";
-                HudModel = new HudPreviewModel
+                var fallbackIds = new List<string> { "ROOT_LAYER", "ICON_BAR_CONTAINER", "SELECTED_LABEL", "PROMPT_TEXT", "BACKGROUND_BLUR" };
+                HudModel = BuildVanillaFallbackHudModel(Path.GetFileNameWithoutExtension(entry.Name), "cGcNGuiLayerData • 1920×1080 Safe Area", fallbackIds);
+                if (UiTree.Count == 0)
                 {
-                    IsCodeHud = false,
-                    LayerName = Path.GetFileNameWithoutExtension(entry.Name),
-                    Title = $"{Path.GetFileNameWithoutExtension(entry.Name)} • VANILLA NMS",
-                    Subtitle = "cGcNGuiLayerData • 1920×1080 Safe Area",
-                    ElementIds = ["ROOT_LAYER", "ICON_BAR_CONTAINER", "SELECTED_LABEL", "PROMPT_TEXT", "BACKGROUND_BLUR"]
-                };
+                    var uiRoot = new UiTreeNode { Id = HudModel.LayerName, NodePath = HudModel.LayerName, NodeType = "cGcNGuiLayerData" };
+                    foreach (var eid in fallbackIds)
+                        uiRoot.Children.Add(new UiTreeNode { Id = eid, NodePath = $"{HudModel.LayerName}.{eid}", NodeType = "Element" });
+                    UiTree.Add(uiRoot);
+                }
                 break;
             default:
                 BadgeText = "MBIN • MXML PREVIEW";
@@ -379,6 +380,54 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                     """;
                 break;
         }
+    }
+
+    private static HudPreviewModel BuildVanillaFallbackHudModel(string layerName, string subtitle, List<string> elementIds)
+    {
+        var model = new HudPreviewModel
+        {
+            IsCodeHud = false,
+            LayerName = layerName,
+            Title = $"{layerName} • VANILLA NMS",
+            Subtitle = subtitle,
+            ElementIds = elementIds
+        };
+
+        var shown = elementIds.Take(10).ToList();
+        double panelH = Math.Min(76.0, 12.0 + shown.Count * 5.4);
+        model.Widgets.Add(new HudWidgetPreviewItem
+        {
+            Id = layerName,
+            Kind = "panel",
+            Text = $"{layerName.ToUpperInvariant()}  •  NGUI LAYER",
+            X = 14,
+            Y = 12,
+            W = 72,
+            H = panelH,
+            BgHex = "#E60C1524",
+            BorderHex = "#FBBF24",
+            TextHex = "#FBBF24"
+        });
+
+        double y = 19.5;
+        foreach (var eid in shown)
+        {
+            model.Widgets.Add(new HudWidgetPreviewItem
+            {
+                Id = eid,
+                Kind = "badge",
+                Text = eid,
+                X = 17,
+                Y = y,
+                W = 66,
+                H = 4.2,
+                BgHex = "#2238BDF8",
+                BorderHex = "#4438BDF8",
+                TextHex = "#E2E8F0"
+            });
+            y += 5.2;
+        }
+        return model;
     }
 
     public void LoadFromHudModel(HudPreviewModel hud)
@@ -770,14 +819,11 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                     foreach (var item in treeEl.EnumerateArray())
                         UiTree.Add(ParseUiTreeNode(item));
                 }
-                HudModel = new HudPreviewModel
-                {
-                    IsCodeHud = false,
-                    LayerName = Path.GetFileNameWithoutExtension(entry.Name),
-                    Title = $"{Path.GetFileNameWithoutExtension(entry.Name)} • VANILLA NMS",
-                    Subtitle = "cGcNGuiLayerData • 1920×1080 Rendered Preview",
-                    ElementIds = ids.Count > 0 ? ids : ["(No named Element IDs)"]
-                };
+                var resolvedIds = ids.Count > 0 ? ids : ["(No named Element IDs)"];
+                HudModel = BuildVanillaFallbackHudModel(
+                    Path.GetFileNameWithoutExtension(entry.Name),
+                    HasUiPreviewImage ? "cGcNGuiLayerData • 1920×1080 Rendered Preview" : "cGcNGuiLayerData • 1920×1080 Layout Preview",
+                    resolvedIds);
             }
             else if (mode == "MBIN" && root.TryGetProperty("mxml_path", out var mxmlEl) && mxmlEl.GetString() is string mxmlPath && File.Exists(mxmlPath))
             {

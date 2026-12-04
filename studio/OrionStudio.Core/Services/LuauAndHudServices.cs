@@ -214,6 +214,10 @@ public sealed partial class HudCodeParserService
          code.Contains("CreateScreen", StringComparison.Ordinal) ||
          code.Contains("AddLabel", StringComparison.Ordinal) ||
          code.Contains("AddButton", StringComparison.Ordinal) ||
+         code.Contains("AddSlider", StringComparison.Ordinal) ||
+         code.Contains("AddProgressBar", StringComparison.Ordinal) ||
+         code.Contains("AddToggle", StringComparison.Ordinal) ||
+         code.Contains("BeginFrame", StringComparison.Ordinal) ||
          code.Contains("DrawRect", StringComparison.Ordinal) ||
          code.Contains("DrawText", StringComparison.Ordinal) ||
          code.Contains("addLabel", StringComparison.Ordinal) ||
@@ -247,6 +251,97 @@ public sealed partial class HudCodeParserService
             if (clean.Length == 6)
                 return $"#FF{clean}";
             return "#CC162030";
+        }
+
+        // 0. Resolve simple local numeric constants (e.g. `local x, y = 24, 24`, `local w = 780`)
+        var localNums = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (Match lm in LocalAssignRegex().Matches(code))
+        {
+            var names = lm.Groups[1].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var vals = lm.Groups[2].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < Math.Min(names.Length, vals.Length); i++)
+            {
+                if (double.TryParse(vals[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var num))
+                    localNums[names[i]] = num;
+            }
+        }
+
+        double ResolveExpr(string expr, double fb)
+        {
+            var t = expr.Trim();
+            if (double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d))
+                return d;
+            if (localNums.TryGetValue(t, out var lv))
+                return lv;
+            // Simple `a + b`
+            var plusIdx = t.IndexOf('+');
+            if (plusIdx > 0)
+            {
+                var lhs = ResolveExpr(t[..plusIdx], double.NaN);
+                var rhs = ResolveExpr(t[(plusIdx + 1)..], double.NaN);
+                if (!double.IsNaN(lhs) && !double.IsNaN(rhs)) return lhs + rhs;
+            }
+            return fb;
+        }
+
+        static double NormPxX(double v) => v > 0.0 && v <= 1.0 ? v * 100.0 : (v / 1920.0) * 100.0;
+        static double NormPxY(double v) => v > 0.0 && v <= 1.0 ? v * 100.0 : (v / 1080.0) * 100.0;
+
+        // 0b. Parse @orion/v1 HudService:CreateScreen("id", { title = "...", x = ..., y = ..., width = ..., height = ... })
+        double screenX = 5.0, screenY = 10.0, screenW = 28.0, screenH = 22.0;
+        bool hasScreen = false;
+        foreach (Match m in CreateScreenRegex().Matches(code))
+        {
+            var id = m.Groups[1].Value;
+            var opts = m.Groups[2].Value;
+            model.LayerName = id;
+            var titleM = LuaPropStrRegex().Matches(opts).Cast<Match>().FirstOrDefault(p => p.Groups[1].Value == "title");
+            var title = titleM is not null ? titleM.Groups[2].Value : id;
+            screenX = NormX(GetPropNum(opts, "x", 0.05));
+            screenY = NormY(GetPropNum(opts, "y", 0.10));
+            screenW = NormX(GetPropNum(opts, "width", GetPropNum(opts, "w", 0.28)));
+            screenH = NormY(GetPropNum(opts, "height", GetPropNum(opts, "h", 0.22)));
+            hasScreen = true;
+            model.Title = title;
+            model.Widgets.Add(new HudWidgetPreviewItem
+            {
+                Id = id, Kind = "panel", Text = title,
+                X = screenX, Y = screenY, W = screenW, H = screenH,
+                BgHex = "#E00E1624", BorderHex = "#38BDF8", TextHex = "#38BDF8"
+            });
+            model.ElementIds.Add($"{id} (screen)");
+        }
+
+        double childY = (hasScreen ? screenY : 10.0) + 5.2;
+        double childX = (hasScreen ? screenX : 5.0) + 1.4;
+        double childW = Math.Max(14.0, (hasScreen ? screenW : 28.0) - 2.8);
+
+        foreach (Match m in ScreenChildWidgetRegex().Matches(code))
+        {
+            var fn = m.Groups[1].Value;
+            var id = m.Groups[2].Value;
+            var txt = m.Groups[3].Value;
+            var kind = fn switch
+            {
+                "AddButton" => "button",
+                "AddToggle" => "toggle",
+                "AddSlider" => "slider",
+                "AddProgressBar" => "bar",
+                _ => "label"
+            };
+            var h = kind == "label" ? 3.4 : 4.2;
+            model.Widgets.Add(new HudWidgetPreviewItem
+            {
+                Id = id, Kind = kind, Text = string.IsNullOrEmpty(txt) ? id : txt,
+                SubText = kind == "slider" ? "50%" : (kind == "bar" ? "75%" : ""),
+                X = childX, Y = childY, W = childW, H = h,
+                BgHex = kind == "label" ? "#00000000" : (kind == "slider" || kind == "bar" ? "#CC142030" : "#3338BDF8"),
+                BorderHex = kind == "label" ? "#00000000" : (kind == "slider" ? "#2DD4BF" : "#38BDF8"),
+                TextHex = "#F8FAFC",
+                FillPct = 0.72
+            });
+            model.ElementIds.Add($"{id} ({kind})");
+            childY += h + 1.0;
         }
 
         // 1. Parse OrionScreen.new widgets: addPanel(id, x, y, w, h)
@@ -333,31 +428,50 @@ public sealed partial class HudCodeParserService
             model.ElementIds.Add($"{id} (slider)");
         }
 
-        // 6. orion.overlay.drawRect(x, y, w, h, 0xRRGGBBAA) & drawText(x, y, 0xRRGGBBAA, "text")
+        // 6. HudService:DrawRect / orion.overlay.drawRect(x, y, w, h, 0xRRGGBBAA) & DrawText / drawText
         int rectIdx = 1;
         foreach (Match m in DrawRectRegex().Matches(code))
         {
             var id = $"RECT_{rectIdx++}";
+            var rx = ResolveExpr(m.Groups[1].Value, 24);
+            var ry = ResolveExpr(m.Groups[2].Value, 24);
+            var rw = ResolveExpr(m.Groups[3].Value, 420);
+            var rh = ResolveExpr(m.Groups[4].Value, 120);
             model.Widgets.Add(new HudWidgetPreviewItem
             {
                 Id = id, Kind = "rect", Text = "",
-                X = NormX(ParseNum(m.Groups[1].Value, 5)), Y = NormY(ParseNum(m.Groups[2].Value, 5)),
-                W = NormX(ParseNum(m.Groups[3].Value, 20)), H = NormY(ParseNum(m.Groups[4].Value, 10)),
+                X = NormPxX(rx), Y = NormPxY(ry),
+                W = Math.Max(1.0, NormPxX(rw)), H = Math.Max(0.4, NormPxY(rh)),
                 BgHex = RgbaHexToWpf(m.Groups[5].Value), BorderHex = "#44FFFFFF", TextHex = "#FFFFFF"
             });
-            model.ElementIds.Add($"{id} (drawRect)");
+            model.ElementIds.Add($"{id} (DrawRect)");
         }
         int txtIdx = 1;
-        foreach (Match m in DrawTextRegex().Matches(code))
+        foreach (Match m in DrawTextColorFirstRegex().Matches(code))
         {
             var id = $"TEXT_{txtIdx++}";
+            var tx = ResolveExpr(m.Groups[1].Value, 36);
+            var ty = ResolveExpr(m.Groups[2].Value, 36);
             model.Widgets.Add(new HudWidgetPreviewItem
             {
                 Id = id, Kind = "label", Text = m.Groups[4].Value,
-                X = NormX(ParseNum(m.Groups[1].Value, 6)), Y = NormY(ParseNum(m.Groups[2].Value, 6)),
-                W = 24, H = 3.5, BgHex = "#00000000", BorderHex = "#00000000", TextHex = RgbaHexToWpf(m.Groups[3].Value)
+                X = NormPxX(tx), Y = NormPxY(ty),
+                W = 45, H = 3.5, BgHex = "#00000000", BorderHex = "#00000000", TextHex = RgbaHexToWpf(m.Groups[3].Value)
             });
-            model.ElementIds.Add($"{id} (drawText)");
+            model.ElementIds.Add($"{id} (DrawText)");
+        }
+        foreach (Match m in DrawTextTextFirstRegex().Matches(code))
+        {
+            var id = $"TEXT_{txtIdx++}";
+            var tx = ResolveExpr(m.Groups[1].Value, 36);
+            var ty = ResolveExpr(m.Groups[2].Value, 36);
+            model.Widgets.Add(new HudWidgetPreviewItem
+            {
+                Id = id, Kind = "label", Text = m.Groups[3].Value,
+                X = NormPxX(tx), Y = NormPxY(ty),
+                W = 55, H = 3.5, BgHex = "#00000000", BorderHex = "#00000000", TextHex = RgbaHexToWpf(m.Groups[4].Value)
+            });
+            model.ElementIds.Add($"{id} (DrawText)");
         }
 
         // 7. orion.ui.bindButton(layer, id, { x = ..., y = ..., w = ..., h = ... })
@@ -445,31 +559,70 @@ public sealed partial class HudCodeParserService
             if (existing is not null) existing.Text = val;
         }
 
-        // Fallback card if script only calls setText / toast without explicit coordinates
+        // Fallback card if script only calls Notify / setText without explicit coordinates
         if (model.Widgets.Count == 0)
         {
-            model.Widgets.Add(new HudWidgetPreviewItem
-            {
-                Id = "MAIN_PANEL", Kind = "panel", Text = model.Title,
-                X = 32, Y = 28, W = 36, H = 36, BgHex = "#E60F1B2B", BorderHex = "#38BDF8", TextHex = "#38BDF8"
-            });
-            double y = 36;
-            foreach (var eid in model.ElementIds.Take(6))
+            var notifyMatch = NotifyRegex().Match(code);
+            if (notifyMatch.Success)
             {
                 model.Widgets.Add(new HudWidgetPreviewItem
                 {
-                    Id = eid, Kind = "label", Text = eid,
-                    X = 34, Y = y, W = 32, H = 4.2, BgHex = "#2238BDF8", BorderHex = "#3338BDF8", TextHex = "#E2E8F0"
+                    Id = "TOAST_PANEL", Kind = "panel", Text = notifyMatch.Groups[1].Value,
+                    X = 64, Y = 5, W = 32, H = 12, BgHex = "#E60F1B2B", BorderHex = "#38BDF8", TextHex = "#38BDF8"
                 });
-                y += 4.8;
+                model.Widgets.Add(new HudWidgetPreviewItem
+                {
+                    Id = "TOAST_BODY", Kind = "label", Text = notifyMatch.Groups[2].Value,
+                    X = 65.5, Y = 10.5, W = 29, H = 4.0, BgHex = "#00000000", BorderHex = "#00000000", TextHex = "#E2E8F0"
+                });
+                model.ElementIds.Add("TOAST_PANEL (Notify)");
+            }
+            else
+            {
+                model.Widgets.Add(new HudWidgetPreviewItem
+                {
+                    Id = "MAIN_PANEL", Kind = "panel", Text = model.Title,
+                    X = 32, Y = 28, W = 36, H = 36, BgHex = "#E60F1B2B", BorderHex = "#38BDF8", TextHex = "#38BDF8"
+                });
+                double y = 36;
+                foreach (var eid in model.ElementIds.Take(6))
+                {
+                    model.Widgets.Add(new HudWidgetPreviewItem
+                    {
+                        Id = eid, Kind = "label", Text = eid,
+                        X = 34, Y = y, W = 32, H = 4.2, BgHex = "#2238BDF8", BorderHex = "#3338BDF8", TextHex = "#E2E8F0"
+                    });
+                    y += 4.8;
+                }
             }
         }
 
         return model;
     }
 
+    private static double GetPropNum(string opts, string key, double fb)
+    {
+        var m = Regex.Match(opts, $@"\b{Regex.Escape(key)}\s*=\s*([-0-9.]+)");
+        return m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : fb;
+    }
+
     [GeneratedRegex(@"(?:registerLayer|OrionScreen\.(?:new|native))\(\s*""([^""]+)""")]
     private static partial Regex LayerRegex();
+
+    [GeneratedRegex(@"local\s+([A-Za-z_][A-Za-z0-9_,\s]*)\s*=\s*([-0-9.,\s]+)")]
+    private static partial Regex LocalAssignRegex();
+
+    [GeneratedRegex(@"CreateScreen\(\s*""([^""]+)""\s*,\s*\{([^}]*)\}")]
+    private static partial Regex CreateScreenRegex();
+
+    [GeneratedRegex(@"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*""([^""]*)""")]
+    private static partial Regex LuaPropStrRegex();
+
+    [GeneratedRegex(@":(AddLabel|AddButton|AddToggle|AddSlider|AddProgressBar)\(\s*""([^""]+)""\s*,\s*""([^""]*)""")]
+    private static partial Regex ScreenChildWidgetRegex();
+
+    [GeneratedRegex(@"Notify\(\s*""([^""]+)""\s*,\s*""([^""]*)""")]
+    private static partial Regex NotifyRegex();
 
     [GeneratedRegex(@"setText\(\s*(?:""[^""]+""\s*,\s*)?""([^""]+)""\s*,\s*""([^""]+)""")]
     private static partial Regex SetTextRegex();
@@ -489,11 +642,14 @@ public sealed partial class HudCodeParserService
     [GeneratedRegex(@"addSlider\(\s*""([^""]+)""\s*,\s*""([^""]*)""\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)")]
     private static partial Regex AddSliderRegex();
 
-    [GeneratedRegex(@"drawRect\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*(0x[0-9A-Fa-f]+)")]
+    [GeneratedRegex(@"[Dd]rawRect\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*([^,]+)\s*,\s*(0x[0-9A-Fa-f]+)")]
     private static partial Regex DrawRectRegex();
 
-    [GeneratedRegex(@"drawText\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*(0x[0-9A-Fa-f]+)\s*,\s*""([^""]*)""")]
-    private static partial Regex DrawTextRegex();
+    [GeneratedRegex(@"[Dd]rawText\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*(0x[0-9A-Fa-f]+)\s*,\s*""([^""]*)""")]
+    private static partial Regex DrawTextColorFirstRegex();
+
+    [GeneratedRegex(@"[Dd]rawText\(\s*([^,]+)\s*,\s*([^,]+)\s*,\s*""([^""]*)""\s*,\s*(0x[0-9A-Fa-f]+)")]
+    private static partial Regex DrawTextTextFirstRegex();
 
     [GeneratedRegex(@"bindButton\(\s*""[^""]+""\s*,\s*""([^""]+)""\s*,\s*\{\s*x\s*=\s*([-0-9.]+)\s*,\s*y\s*=\s*([-0-9.]+)\s*,\s*w\s*=\s*([-0-9.]+)\s*,\s*h\s*=\s*([-0-9.]+)")]
     private static partial Regex BindButtonRectRegex();

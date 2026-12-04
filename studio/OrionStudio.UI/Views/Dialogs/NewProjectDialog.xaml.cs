@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using OrionStudio.Core.Models;
 using OrionStudio.Core.Plugins;
 using OrionStudio.Core.Services;
@@ -12,7 +13,7 @@ public partial class NewProjectDialog : Window
     public string LocationPath => PathBox.Text.Trim();
     public string AuthorName => AuthorBox.Text.Trim();
     public string SelectedBackendPluginId =>
-        (BackendBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? ProjectBackendResolver.OrionLuau;
+        (BackendBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? ProjectBackendResolver.HybridMod;
     public ProjectTemplateKind SelectedTemplate =>
         Enum.TryParse<ProjectTemplateKind>((TemplateBox.SelectedItem as ComboBoxItem)?.Tag?.ToString(), out var k)
             ? k
@@ -25,14 +26,14 @@ public partial class NewProjectDialog : Window
         PathBox.Text = System.IO.Path.Combine(myDocs, "NMS Projects");
         NameBox.Text = ProjectService.GenerateNextModName(PathBox.Text, "Mod");
 
-        var isScriptPreferred = !string.IsNullOrWhiteSpace(preferredBackendId) &&
-            !string.Equals(preferredBackendId, ProjectBackendResolver.NmsPatch, StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(preferredBackendId, ProjectBackendResolver.NmsAsset, StringComparison.OrdinalIgnoreCase);
+        var isNoDllPreferred = !string.IsNullOrWhiteSpace(preferredBackendId) &&
+            (string.Equals(preferredBackendId, ProjectBackendResolver.NmsPatch, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(preferredBackendId, ProjectBackendResolver.NmsAsset, StringComparison.OrdinalIgnoreCase));
 
-        if (isScriptPreferred)
-            ScriptRuntimeModeRadio.IsChecked = true;
+        if (isNoDllPreferred)
+            NoDllModeRadio.IsChecked = true;
         else
-            StandardNmsModeRadio.IsChecked = true;
+            OrionModeRadio.IsChecked = true;
 
         PopulateAvailableBackends(preferredBackendId);
     }
@@ -56,15 +57,17 @@ public partial class NewProjectDialog : Window
     private void PopulateAvailableBackends(string? preferredBackendId)
     {
         BackendBox.Items.Clear();
-        if (StandardNmsModeRadio?.IsChecked == true)
+        if (NoDllModeRadio?.IsChecked == true)
         {
-            BackendBox.Items.Add(new ComboBoxItem { Content = "Standard NMS Mod (Assets + EXML/MBIN — No DLL)", Tag = ProjectBackendResolver.NmsAsset });
+            BackendLabel.Text = "No-DLL Mod Format";
+            BackendBox.Items.Add(new ComboBoxItem { Content = "Assets + EXML/MBIN (No DLL)", Tag = ProjectBackendResolver.NmsAsset });
             BackendBox.Items.Add(new ComboBoxItem { Content = "Data Patch Only (.EXML in GLOBALS/ — No DLL)", Tag = ProjectBackendResolver.NmsPatch });
+            BackendPanel.Visibility = Visibility.Visible;
         }
         else
         {
-            BackendBox.Items.Add(new ComboBoxItem { Content = "Script & Runtime (Orion Luau) — Requires DLL", Tag = ProjectBackendResolver.OrionLuau });
-            BackendBox.Items.Add(new ComboBoxItem { Content = "Hybrid Mod (Assets/EXML + Luau) — Requires DLL", Tag = ProjectBackendResolver.HybridMod });
+            BackendLabel.Text = "Plugin / Engine";
+            BackendBox.Items.Add(new ComboBoxItem { Content = "Orion Mod (Luau + Assets)", Tag = ProjectBackendResolver.HybridMod });
 
             var installer = new CommunityPluginInstallerService();
             if (installer.IsPluginInstalled(ProjectBackendResolver.AmumssLua))
@@ -74,6 +77,8 @@ public partial class NewProjectDialog : Window
 
             foreach (var dyn in new DynamicCommunityPluginService(installer.PluginsRoot).DiscoverPlugins().Where(d => d.SwitchesModBackend))
                 BackendBox.Items.Add(new ComboBoxItem { Content = $"{dyn.Name} ({dyn.PrimaryExtension})", Tag = dyn.Id });
+
+            BackendPanel.Visibility = BackendBox.Items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         var selectedIdx = 0;
@@ -99,34 +104,33 @@ public partial class NewProjectDialog : Window
         PopulateStarterTemplates();
     }
 
+    private void OnTemplateSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateSummaryText();
+    }
+
     private void PopulateStarterTemplates()
     {
         TemplateBox.Items.Clear();
         if (string.Equals(SelectedBackendPluginId, ProjectBackendResolver.NmsPatch, StringComparison.OrdinalIgnoreCase))
         {
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "Data Patch (.EXML in GLOBALS/) — Zero-Runtime", Tag = "ZeroRuntimePatch" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "Data Patch (.EXML in GLOBALS/)", Tag = "ZeroRuntimePatch" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Patch Folder", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
         }
         else if (string.Equals(SelectedBackendPluginId, ProjectBackendResolver.NmsAsset, StringComparison.OrdinalIgnoreCase))
         {
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "Asset / Replacement (MBIN/DDS/WEM/LocTable) — Zero-Runtime", Tag = "ZeroRuntimeAsset" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "Asset / Replacement (MBIN / DDS / WEM / LocTable)", Tag = "ZeroRuntimeAsset" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Asset Folder", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
         }
         else if (string.Equals(SelectedBackendPluginId, ProjectBackendResolver.OrionLuau, StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(SelectedBackendPluginId, ProjectBackendResolver.HybridMod, StringComparison.OrdinalIgnoreCase))
         {
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "3D Companion / Actor (orion.actors + JOINT N+1)", Tag = "Actor3D" });
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "Code-First HUD (orion.ui + Preview HUD)", Tag = "NguiHud" });
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "Dynamic Soundtrack (orion.audio + Wwise Mute)", Tag = "DynamicAudio" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Mod (Luau + Assets)", Tag = "Empty" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "Custom Music Overhaul (Dynamic Soundtrack)", Tag = "CustomMusicOverhaul" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "3D Companion / Scene (World + Exosuit)", Tag = "Actor3D" });
+            TemplateBox.Items.Add(new ComboBoxItem { Content = "Custom HUD Overlay (HudService + Hotkey)", Tag = "NguiHud" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Vulkan Post-Process Shader (SPIR-V)", Tag = "VulkanShader" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Data / MBIN Deltas (.mbin_delta.json)", Tag = "DataDelta" });
-            TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Project", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
         }
         else if (string.Equals(SelectedBackendPluginId, ProjectBackendResolver.NmsPy, StringComparison.OrdinalIgnoreCase))
         {
@@ -134,8 +138,6 @@ public partial class NewProjectDialog : Window
             TemplateBox.Items.Add(new ComboBoxItem { Content = "GUI Menu + Slider (@gui_button + @gui_variable)", Tag = "GuiMenuMod" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Runtime Hook (@main_loop + Keybind)", Tag = "RuntimeHookMod" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Project", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
         }
         else if (string.Equals(SelectedBackendPluginId, ProjectBackendResolver.AmumssLua, StringComparison.OrdinalIgnoreCase))
         {
@@ -144,14 +146,33 @@ public partial class NewProjectDialog : Window
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Table Editor (PRECEDING_KEY_WORDS)", Tag = "TableEditor" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Asset Replacement (ADD_FILES)", Tag = "AssetReplacement" });
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Project", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
         }
         else
         {
             TemplateBox.Items.Add(new ComboBoxItem { Content = "Empty Project", Tag = "Empty" });
-            TemplateBox.IsEnabled = true;
-            TemplateBox.SelectedIndex = 0;
+        }
+
+        TemplateBox.IsEnabled = true;
+        TemplateBox.SelectedIndex = 0;
+        UpdateSummaryText();
+    }
+
+    private void UpdateSummaryText()
+    {
+        if (SummaryText is null) return;
+        if (NoDllModeRadio?.IsChecked == true)
+        {
+            SummaryText.Foreground = new SolidColorBrush(Color.FromRgb(134, 239, 172));
+            SummaryText.Text = string.Equals(SelectedBackendPluginId, ProjectBackendResolver.NmsPatch, StringComparison.OrdinalIgnoreCase)
+                ? "Creates a pure .EXML data-patch mod in GLOBALS/. No DLLs required."
+                : "Creates a pure NMS loose-file mod (MBIN, DDS, WEM, EXML). No DLLs required.";
+        }
+        else
+        {
+            SummaryText.Foreground = new SolidColorBrush(Color.FromRgb(125, 211, 252));
+            SummaryText.Text = SelectedTemplate == ProjectTemplateKind.CustomMusicOverhaul
+                ? "Creates a full Custom Music Overhaul mod with 18 dynamic context folders (ready for your .ogg/.mp3/.wav/.flac tracks)."
+                : "Creates a Hybrid Orion mod (Luau scripts + GLOBALS/MODELS/TEXTURES/AUDIO folders).";
         }
     }
 

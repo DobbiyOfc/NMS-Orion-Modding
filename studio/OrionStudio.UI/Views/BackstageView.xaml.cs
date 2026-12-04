@@ -28,6 +28,25 @@ public partial class BackstageView : UserControl
             await vm.OpenProjectPathAsync(dlg.FolderName);
     }
 
+    private async void OnOpenOrionModClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BackstageViewModel vm) return;
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Orion Mod Packages|*.orionmod|All Files|*.*",
+            Title = "Open / Unpack .orionmod Package for Editing"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            await vm.OpenProjectPathAsync(dlg.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), ex.Message, "Cannot Open .orionmod", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async void OnImportModFolderClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BackstageViewModel vm) return;

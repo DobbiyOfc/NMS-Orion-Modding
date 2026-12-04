@@ -924,7 +924,7 @@ public partial class AssetPreviewWindow : Window
         if (sender is Button btn && btn.Tag is UiTreeNode node)
         {
             node.IsHidden = !node.IsHidden;
-            if (_vm.HudModel.IsCodeHud && !_vm.HasUiPreviewImage)
+            if (!_vm.HasUiPreviewImage && _vm.HudModel.Widgets.Count > 0)
             {
                 if (string.Equals(node.Id, _vm.HudModel.LayerName, StringComparison.OrdinalIgnoreCase))
                 {

@@ -127,43 +127,52 @@ public sealed partial class ProjectService
         }
         else if (normalizedBackend is "orion-luau" or "orion-hybrid")
         {
-            foreach (var sub in new[]
+            if (template == ProjectTemplateKind.CustomMusicOverhaul)
             {
-                "source/scripts", "source/ui", "source/tables",
-                "raw/models", "raw/textures", "raw/shaders", "resources/audio", ".orion"
-            })
-            {
-                Directory.CreateDirectory(Path.Combine(rootDir, sub));
+                await ScaffoldCustomMusicOverhaulAsync(rootDir, name, modId, author, profile, ct);
+                sourceRoot = "src";
+                rawRoot = "assets";
             }
-            if (normalizedBackend == "orion-hybrid")
-            {
-                foreach (var sub in new[] { "GLOBALS", "MODELS", "TEXTURES", "AUDIO" })
-                    Directory.CreateDirectory(Path.Combine(rootDir, sub));
-            }
-
-            var typesSrc = string.IsNullOrEmpty(_cli.SdkRoot) ? string.Empty : Path.Combine(_cli.SdkRoot, "luau", "types", "orion.v1.d.luau");
-            var typesDest = Path.Combine(rootDir, ".orion", "orion.v1.d.luau");
-            if (_cli.IsSdkAvailable && !string.IsNullOrEmpty(typesSrc) && File.Exists(typesSrc))
-                File.Copy(typesSrc, typesDest, true);
             else
-                await File.WriteAllTextAsync(typesDest, "-- Standalone @orion/v1 type stub\ndeclare function require(moduleName: \"@orion/v1\"): any\n", ct);
-
-            var luaurc = new { languageMode = "strict", aliases = new { orion = ".orion/orion.v1.d.luau" } };
-            await File.WriteAllTextAsync(Path.Combine(rootDir, ".luaurc"), JsonSerializer.Serialize(luaurc, JsonOpts), ct);
-
-            var manifest = new OrionModManifest
             {
-                Id = modId,
-                Name = name,
-                Author = string.IsNullOrWhiteSpace(author) ? "Developer" : author,
-                Entry = "main",
-                Profile = profile,
-                Codegen = template == ProjectTemplateKind.Actor3D ? ["main"] : []
-            };
-            await File.WriteAllTextAsync(Path.Combine(rootDir, "orion_mod.json"), JsonSerializer.Serialize(manifest, JsonOpts), ct);
+                foreach (var sub in new[]
+                {
+                    "source/scripts", "source/ui", "source/tables",
+                    "raw/models", "raw/textures", "raw/shaders", "resources/audio", ".orion"
+                })
+                {
+                    Directory.CreateDirectory(Path.Combine(rootDir, sub));
+                }
+                if (normalizedBackend == "orion-hybrid")
+                {
+                    foreach (var sub in new[] { "GLOBALS", "MODELS", "TEXTURES", "AUDIO" })
+                        Directory.CreateDirectory(Path.Combine(rootDir, sub));
+                }
 
-            var mainScript = BuildTemplateScript(name, template);
-            await File.WriteAllTextAsync(Path.Combine(rootDir, "source", "scripts", "main.luau"), mainScript, ct);
+                var typesSrc = string.IsNullOrEmpty(_cli.SdkRoot) ? string.Empty : Path.Combine(_cli.SdkRoot, "luau", "types", "orion.v1.d.luau");
+                var typesDest = Path.Combine(rootDir, ".orion", "orion.v1.d.luau");
+                if (_cli.IsSdkAvailable && !string.IsNullOrEmpty(typesSrc) && File.Exists(typesSrc))
+                    File.Copy(typesSrc, typesDest, true);
+                else
+                    await File.WriteAllTextAsync(typesDest, "-- Standalone @orion/v1 type stub\ndeclare function require(moduleName: \"@orion/v1\"): any\n", ct);
+
+                var luaurc = new { languageMode = "strict", aliases = new { orion = ".orion/orion.v1.d.luau" } };
+                await File.WriteAllTextAsync(Path.Combine(rootDir, ".luaurc"), JsonSerializer.Serialize(luaurc, JsonOpts), ct);
+
+                var manifest = new OrionModManifest
+                {
+                    Id = modId,
+                    Name = name,
+                    Author = string.IsNullOrWhiteSpace(author) ? "Developer" : author,
+                    Entry = "main",
+                    Profile = profile,
+                    Codegen = template == ProjectTemplateKind.Actor3D ? ["main"] : []
+                };
+                await File.WriteAllTextAsync(Path.Combine(rootDir, "orion_mod.json"), JsonSerializer.Serialize(manifest, JsonOpts), ct);
+
+                var mainScript = BuildTemplateScript(name, template);
+                await File.WriteAllTextAsync(Path.Combine(rootDir, "source", "scripts", "main.luau"), mainScript, ct);
+            }
         }
         else
         {
@@ -1160,6 +1169,76 @@ public sealed partial class ProjectService
             LastOpenedUtc = proj.LastOpenedUtc
         });
         SaveRecentProjects(list.Take(12));
+    }
+
+    private static async Task ScaffoldCustomMusicOverhaulAsync(
+        string rootDir,
+        string name,
+        string modId,
+        string author,
+        string profile,
+        CancellationToken ct)
+    {
+        Directory.CreateDirectory(rootDir);
+        foreach (var sub in new[] { "GLOBALS", "MODELS", "TEXTURES", "AUDIO", ".orion" })
+            Directory.CreateDirectory(Path.Combine(rootDir, sub));
+
+        var tplRoot = ResolveTemplateDirectory("CustomMusicOverhaul");
+        if (tplRoot is not null)
+        {
+            foreach (var dir in Directory.EnumerateDirectories(tplRoot, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(tplRoot, dir);
+                Directory.CreateDirectory(Path.Combine(rootDir, rel));
+            }
+            foreach (var file in Directory.EnumerateFiles(tplRoot, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(tplRoot, file);
+                var dest = Path.Combine(rootDir, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                File.Copy(file, dest, true);
+            }
+        }
+
+        var cfgPath = Path.Combine(rootDir, "src", "config.luau");
+        if (File.Exists(cfgPath))
+        {
+            var cfg = await File.ReadAllTextAsync(cfgPath, ct);
+            var safeName = name.Replace("\"", "\\\"");
+            cfg = cfg.Replace("Config.MOD_NAME = \"NMS Custom Music\"", $"Config.MOD_NAME = \"{safeName}\"");
+            await File.WriteAllTextAsync(cfgPath, cfg, ct);
+        }
+
+        var manifest = new OrionModManifest
+        {
+            Id = modId,
+            Name = name,
+            Version = "1.0.0",
+            Author = string.IsNullOrWhiteSpace(author) ? "Developer" : author,
+            ApiVersion = "1.0",
+            Entry = "main",
+            Profile = profile,
+            MaxFrameBudgetMs = 10,
+            MaxMemoryMb = 512,
+            Permissions = ["unsafe.memory", "unsafe.hooks"]
+        };
+        await File.WriteAllTextAsync(Path.Combine(rootDir, "orion_mod.json"), JsonSerializer.Serialize(manifest, JsonOpts), ct);
+    }
+
+    private static string? ResolveTemplateDirectory(string templateName)
+    {
+        var candidate = Path.Combine(AppContext.BaseDirectory, "Templates", templateName);
+        if (Directory.Exists(candidate))
+            return candidate;
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        for (int i = 0; i < 6 && dir is not null; i++, dir = dir.Parent)
+        {
+            var devCandidate = Path.Combine(dir.FullName, "OrionStudio.Core", "Templates", templateName);
+            if (Directory.Exists(devCandidate))
+                return devCandidate;
+        }
+        return null;
     }
 
     private static string BuildTemplateScript(string name, ProjectTemplateKind template) => template switch

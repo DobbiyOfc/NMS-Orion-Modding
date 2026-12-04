@@ -1,0 +1,47 @@
+HOW TO ADD YOUR OWN MUSIC — NMS CUSTOM MUSIC
+===========================================
+
+1. WHERE TO PUT YOUR MUSIC FILES
+   Open this folder inside your No Man's Sky installation:
+   No Man's Sky\GAMEDATA\MODS\custom_music_overhaul_assets\tracks\
+
+   Drop your audio files into any context folder below!
+   (No rebuilding, no 7-Zip, no extra tools needed — just drop & play!)
+
+2. SUPPORTED AUDIO FORMATS
+   - Recommended: .ogg (Ogg Vorbis, 44100 Hz, stereo)
+   - Also supported: .mp3, .wav, .flac
+
+3. CONTEXT FOLDERS
+   - 00_menu               : Main Menu / Title Screen
+   - 01_planet_normal      : Lush / Normal Planets & Bases
+   - 02_planet_toxic       : Toxic Planets
+   - 03_planet_radioactive : Radioactive Planets
+   - 04_planet_hot         : Hot / Desert Planets
+   - 05_planet_cold        : Cold / Frozen Planets
+   - 06_planet_storm       : Planetary Storms
+   - 07_underwater         : Underwater Exploration
+   - 08_cave               : Caves & Underground
+   - 12_ship_space         : Deep Space Flight (space only!)
+   - 13_space_station      : Space Stations
+   - 14_anomaly            : Space Anomaly
+   - 15_freighter          : Freighters
+   - 16_derelict           : Derelict Freighters
+   - 17_combat_ground      : Ground Combat
+   - 18_combat_space       : Space Combat (space only!)
+   - 19_fun_easter_egg     : Cantina / Easter-Egg
+   - 20_settlement         : Planetary Settlements
+
+   Tip: You can copy the same file into multiple folders if it fits more than one context.
+   Empty folders simply stay silent (no error).
+
+4. OPTIONAL FILENAME TAGS (VOLUME & CHANCE)
+   Add tags inside square brackets anywhere in the filename:
+   - [g=1.0]  : Volume / gain multiplier (0.20 to 1.50, default = 1.0)
+   - [w=1.0]  : Weight / chance multiplier (default = 1.0; e.g. [w=0.35] rare, [w=1.8] frequent)
+   Example: My_Epic_Track[g=0.9][w=1.5].ogg
+
+5. IN-GAME HOTKEYS
+   - F8  : Skip to another track in the current context
+   - F9  : Toggle diagnostics overlay (shows active context, sensors & track)
+   - F10 : Mute / unmute custom music

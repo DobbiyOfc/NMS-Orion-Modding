@@ -143,6 +143,15 @@
                                 </StackPanel>
                             </DockPanel>
                         </Button>
+                        <Button Click="OnOpenOrionModClick" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <Image DockPanel.Dock="Right" Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-source.png" Width="20" Height="20" />
+                                <StackPanel>
+                                    <TextBlock Text="Open .orionmod package" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock Text="Unpack and edit a .orionmod archive" FontSize="11" Foreground="{StaticResource Brush.TextMuted}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Button>
                         <Button Click="OnImportModFolderClick" Style="{StaticResource OrionFlatButton}" Padding="14" Margin="0,0,0,10" HorizontalContentAlignment="Stretch">
                             <DockPanel>
                                 <Image DockPanel.Dock="Right" Source="pack://application:,,,/OrionStudio;component/Assets/Icons/folder-source.png" Width="20" Height="20" />

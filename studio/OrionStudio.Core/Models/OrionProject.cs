@@ -19,7 +19,8 @@ public enum ProjectTemplateKind
     RuntimeHookMod,
     ZeroRuntimePatch,
     ZeroRuntimeAsset,
-    HybridMod
+    HybridMod,
+    CustomMusicOverhaul
 }
 
 public sealed class OrionProject
