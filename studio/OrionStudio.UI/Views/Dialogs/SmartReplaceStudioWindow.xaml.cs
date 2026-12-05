@@ -171,6 +171,7 @@ public partial class SmartReplaceStudioWindow : Window
 
     private void RefreshGhostVisual()
     {
+        if (GhostVanillaCheck is null || GhostModelVisual is null) return;
         if (GhostVanillaCheck.IsChecked != true || _ghostMeshData is null)
         {
             GhostModelVisual.Content = null;
@@ -212,6 +213,9 @@ public partial class SmartReplaceStudioWindow : Window
 
     private void RenderHardpointsAndFx()
     {
+        if (_recipe is null || HardpointsListBox is null || TestFxToggle is null || HardpointsVisual is null || EffectsVisual is null)
+            return;
+
         var hpGroup = new Model3DGroup();
         var fxGroup = new Model3DGroup();
         var selected = HardpointsListBox.SelectedItem as ReplaceHardpoint;
@@ -345,8 +349,17 @@ public partial class SmartReplaceStudioWindow : Window
         Viewport3D.Cursor = PickOnMeshToggle.IsChecked == true ? Cursors.Cross : Cursors.Arrow;
     }
 
-    private void OnTestFxChanged(object sender, RoutedEventArgs e) => RenderHardpointsAndFx();
-    private void OnGhostChanged(object sender, RoutedEventArgs e) => RefreshGhostVisual();
+    private void OnTestFxChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingFields) return;
+        RenderHardpointsAndFx();
+    }
+
+    private void OnGhostChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingFields) return;
+        RefreshGhostVisual();
+    }
 
     private void OnAutoFitClick(object sender, RoutedEventArgs e)
     {
