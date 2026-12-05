@@ -29,6 +29,9 @@ public partial class SmartReplaceStudioWindow : Window
 
     private Mesh3DData? _userMeshData;
     private Mesh3DData? _ghostMeshData;
+    private readonly IReadOnlyList<MeshSubmeshData>? _vanillaSubmeshes;
+    private readonly string? _vanillaTexPngPath;
+    private readonly string? _vanillaMxml;
 
     public bool WasApplied { get; private set; }
 
@@ -37,13 +40,19 @@ public partial class SmartReplaceStudioWindow : Window
         WorkspaceViewModel workspace,
         string targetVPath,
         string? initialSourcePath = null,
-        ReplaceRecipe? existingRecipe = null)
+        ReplaceRecipe? existingRecipe = null,
+        IReadOnlyList<MeshSubmeshData>? vanillaSubmeshes = null,
+        string? vanillaTexPngPath = null,
+        string? vanillaMxml = null)
     {
         _isUpdatingFields = true;
         InitializeComponent();
         _isUpdatingFields = false;
         _replacer = replacer;
         _workspace = workspace;
+        _vanillaSubmeshes = vanillaSubmeshes;
+        _vanillaTexPngPath = vanillaTexPngPath;
+        _vanillaMxml = vanillaMxml;
         _targetVPath = NmsAssetReplacerService.NormalizeVPath(targetVPath);
         _kind = NmsAssetReplacerService.DetectKind(_targetVPath);
 
@@ -78,6 +87,19 @@ public partial class SmartReplaceStudioWindow : Window
         if (_kind != NmsReplacementKind.Model3D)
         {
             Step2Badge.Visibility = Visibility.Collapsed;
+            if (_kind == NmsReplacementKind.TextureOrDecal && !string.IsNullOrWhiteSpace(_vanillaTexPngPath) && File.Exists(_vanillaTexPngPath))
+            {
+                try
+                {
+                    var bi = new BitmapImage();
+                    bi.BeginInit();
+                    bi.CacheOption = BitmapCacheOption.OnLoad;
+                    bi.UriSource = new Uri(_vanillaTexPngPath, UriKind.Absolute);
+                    bi.EndInit();
+                    VanillaTexImage.Source = bi;
+                }
+                catch { }
+            }
             if (_kind == NmsReplacementKind.DataOrMbin)
                 TexturePanel.Visibility = Visibility.Visible;
             return;
@@ -93,6 +115,8 @@ public partial class SmartReplaceStudioWindow : Window
         RefreshGhostVisual();
         RefreshHardpointsList();
         RenderHardpointsAndFx();
+        if (_userMeshData is null && _vanillaSubmeshes is { Count: > 0 })
+            Viewport3D.ZoomExtents(200);
     }
 
     private void OnBrowseSourceClick(object sender, RoutedEventArgs e)
@@ -172,16 +196,38 @@ public partial class SmartReplaceStudioWindow : Window
     private void RefreshGhostVisual()
     {
         if (GhostVanillaCheck is null || GhostModelVisual is null) return;
-        if (GhostVanillaCheck.IsChecked != true || _ghostMeshData is null)
+        if (GhostVanillaCheck.IsChecked != true || (_ghostMeshData is null && (_vanillaSubmeshes is null || _vanillaSubmeshes.Count == 0)))
         {
             GhostModelVisual.Content = null;
             return;
         }
 
+        if (_vanillaSubmeshes is { Count: > 0 })
+        {
+            var group = new Model3DGroup();
+            var mat = new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(72, 56, 189, 248)));
+            foreach (var sm in _vanillaSubmeshes)
+            {
+                if (sm.Positions is null || sm.Positions.Length < 3 || sm.Indices is null || sm.Indices.Length < 3)
+                    continue;
+                var mesh = new MeshGeometry3D();
+                for (int i = 0; i + 2 < sm.Positions.Length; i += 3)
+                    mesh.Positions.Add(new Point3D(sm.Positions[i], sm.Positions[i + 1], sm.Positions[i + 2]));
+                for (int i = 0; i < sm.Indices.Length; i++)
+                    mesh.TriangleIndices.Add(sm.Indices[i]);
+                group.Children.Add(new GeometryModel3D(mesh, mat) { BackMaterial = mat });
+            }
+            if (group.Children.Count > 0)
+            {
+                GhostModelVisual.Content = group;
+                return;
+            }
+        }
+
         var mb = new MeshBuilder();
         mb.AddBox(new Point3D(0, 0.8, 0), 3.2, 1.6, 5.2);
-        var mat = new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(42, 56, 189, 248)));
-        GhostModelVisual.Content = new GeometryModel3D(mb.ToMesh(), mat) { BackMaterial = mat };
+        var fallbackMat = new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(42, 56, 189, 248)));
+        GhostModelVisual.Content = new GeometryModel3D(mb.ToMesh(), fallbackMat) { BackMaterial = fallbackMat };
     }
 
     private void RenderUserModel()

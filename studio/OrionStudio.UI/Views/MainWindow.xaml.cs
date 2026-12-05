@@ -309,12 +309,109 @@ public partial class MainWindow : Window
         win.Show();
     }
 
-    public void OpenSmartReplaceStudio(string targetVPath, string? initialSourcePath = null, OrionStudio.Core.Models.ReplaceRecipe? existingRecipe = null)
+    public async void OpenSmartReplaceStudio(string targetVPath, string? initialSourcePath = null, OrionStudio.Core.Models.ReplaceRecipe? existingRecipe = null)
     {
         if (Application.Current is not App app) return;
         var replacer = app.Services.GetService(typeof(NmsAssetReplacerService)) as NmsAssetReplacerService;
         if (replacer is null) return;
-        var win = new SmartReplaceStudioWindow(replacer, _vm.Workspace, targetVPath, initialSourcePath, existingRecipe) { Owner = this };
+
+        if (_vm.Workspace.ActiveProject is null)
+        {
+            MessageBox.Show(this, "Abra ou crie um projeto de mod antes de iniciar o Replace.", "Replace in Project", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var normVPath = NmsAssetReplacerService.NormalizeVPath(targetVPath);
+        if (string.IsNullOrWhiteSpace(normVPath)) return;
+
+        var settings = app.Services.GetService(typeof(StudioSettingsService)) as StudioSettingsService;
+        var gameDir = settings?.Current.NmsGameDir ?? _vm.Backstage.NmsGameDir ?? string.Empty;
+        var projectRoot = _vm.Workspace.ActiveProject.RootDirectory;
+
+        var statusTextBlock = new TextBlock
+        {
+            Text = $"Preparando e decompilando {Path.GetFileName(normVPath)}...",
+            Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(226, 232, 240)),
+            FontSize = 12.5,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+        var progressWin = new Window
+        {
+            Title = "Orion Studio — Decompiling Asset",
+            Owner = this,
+            Width = 440,
+            Height = 140,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStyle = WindowStyle.ToolWindow,
+            ResizeMode = ResizeMode.NoResize,
+            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(18, 22, 31)),
+            Content = new StackPanel
+            {
+                Margin = new Thickness(18),
+                VerticalAlignment = VerticalAlignment.Center,
+                Children =
+                {
+                    statusTextBlock,
+                    new ProgressBar
+                    {
+                        IsIndeterminate = true,
+                        Height = 8,
+                        Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248)),
+                        Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59))
+                    }
+                }
+            }
+        };
+
+        IReadOnlyList<MeshSubmeshData>? vanillaSubmeshes = null;
+        string? vanillaTexPng = null;
+        string? vanillaMxml = null;
+
+        progressWin.Show();
+        try
+        {
+            var destInProject = Path.Combine(projectRoot, normVPath.Replace('/', Path.DirectorySeparatorChar));
+            if (existingRecipe is null && !File.Exists(destInProject) && _cli.IsSdkAvailable && !string.IsNullOrWhiteSpace(gameDir))
+            {
+                statusTextBlock.Text = $"Colocando no projeto: {normVPath}...";
+                var addArgs = new List<string> { "asset", "add", projectRoot, normVPath, "--game-dir", gameDir };
+                var addRes = await _cli.RunOrionAsync(addArgs.ToArray(), _vm.Workspace.AppendLog);
+                if (addRes.ExitCode == 0)
+                    _vm.Workspace.RefreshProjectTree();
+            }
+
+            if (_cli.IsSdkAvailable && !string.IsNullOrWhiteSpace(gameDir))
+            {
+                statusTextBlock.Text = $"Decompilando {Path.GetFileName(normVPath)}...";
+                var previewVm = new AssetPreviewViewModel();
+                var pakEntry = new PakFileEntry
+                {
+                    ArchivePath = normVPath,
+                    Name = Path.GetFileName(normVPath)
+                };
+                await previewVm.LoadFromPakEntryAsync(pakEntry, _cli, gameDir);
+                vanillaSubmeshes = previewVm.Submeshes;
+                vanillaTexPng = previewVm.DdsPreviewPngPath;
+                vanillaMxml = previewVm.MxmlText;
+            }
+        }
+        finally
+        {
+            if (progressWin.IsVisible)
+                progressWin.Close();
+        }
+
+        var win = new SmartReplaceStudioWindow(
+            replacer,
+            _vm.Workspace,
+            targetVPath,
+            initialSourcePath,
+            existingRecipe,
+            vanillaSubmeshes,
+            vanillaTexPng,
+            vanillaMxml)
+        { Owner = this };
         win.ShowDialog();
     }
 
