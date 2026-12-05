@@ -104,6 +104,273 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
     public System.Collections.ObjectModel.ObservableCollection<int> AnimKeyframeIndices { get; } = [];
     public IReadOnlyList<MeshSubmeshData> Submeshes { get; private set; } = [];
 
+    // Advanced Ship / Entity Assembly & Parts Editor state
+    public System.Collections.ObjectModel.ObservableCollection<ScenePartEditorItem> SceneParts { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<EntityComponentCard> EntityComponents { get; } = [];
+    [ObservableProperty] private ScenePartEditorItem? _selectedScenePart;
+    [ObservableProperty] private double _wholeModelScale = 1.0;
+    [ObservableProperty] private double _wholeModelRotY = 0.0;
+    [ObservableProperty] private double _explodeFactor = 0.0;
+    [ObservableProperty] private string _assemblyStatusText = string.Empty;
+    [ObservableProperty] private bool _hasEntityComponents;
+
+    partial void OnMxmlTextChanged(string value) => ParseEntityComponentsFromMxml(value);
+
+    public void ParseEntityComponentsFromMxml(string mxml)
+    {
+        EntityComponents.Clear();
+        if (string.IsNullOrWhiteSpace(mxml))
+        {
+            HasEntityComponents = false;
+            return;
+        }
+
+        // Match <Property name="Components" value="Gc...ComponentData" ...> blocks
+        var rxComp = new System.Text.RegularExpressions.Regex(
+            "<Property\\s+name=\"Components\"\\s+value=\"(?<type>Gc[A-Za-z0-9_]+)\"[^>]*>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var rxProp = new System.Text.RegularExpressions.Regex(
+            "<Property\\s+name=\"(?<k>[^\"]+)\"\\s+value=\"(?<v>[^\"]*)\"\\s*/>",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        var matches = rxComp.Matches(mxml);
+        for (int i = 0; i < matches.Count; i++)
+        {
+            var m = matches[i];
+            var typeName = m.Groups["type"].Value;
+            int start = m.Index + m.Length;
+            int end = i + 1 < matches.Count ? matches[i + 1].Index : Math.Min(mxml.Length, start + 3000);
+            var slice = mxml[start..Math.Min(mxml.Length, Math.Min(end, start + 2500))];
+
+            var props = new List<string>();
+            foreach (System.Text.RegularExpressions.Match pm in rxProp.Matches(slice))
+            {
+                var k = pm.Groups["k"].Value;
+                var v = pm.Groups["v"].Value;
+                if (string.IsNullOrWhiteSpace(v) || k.Equals("Components", StringComparison.OrdinalIgnoreCase)) continue;
+                props.Add($"{k}: {v}");
+                if (props.Count >= 6) break;
+            }
+
+            EntityComponents.Add(new EntityComponentCard
+            {
+                ComponentType = typeName,
+                DisplayName = FormatComponentTitle(typeName),
+                CategoryBadge = InferComponentCategory(typeName),
+                SummaryText = props.Count > 0 ? string.Join("  •  ", props) : "Default component configuration"
+            });
+        }
+
+        HasEntityComponents = EntityComponents.Count > 0;
+    }
+
+    private static string FormatComponentTitle(string gcType)
+    {
+        var s = gcType;
+        if (s.StartsWith("Gc", StringComparison.Ordinal)) s = s[2..];
+        if (s.EndsWith("ComponentData", StringComparison.Ordinal)) s = s[..^"ComponentData".Length];
+        else if (s.EndsWith("Data", StringComparison.Ordinal)) s = s[..^"Data".Length];
+        return System.Text.RegularExpressions.Regex.Replace(s, "([a-z])([A-Z])", "$1 $2").Trim();
+    }
+
+    private static string InferComponentCategory(string gcType)
+    {
+        var t = gcType.ToLowerInvariant();
+        if (t.Contains("physics") || t.Contains("collision") || t.Contains("rigid")) return "Physics";
+        if (t.Contains("interact") || t.Contains("trigger") || t.Contains("npc")) return "Interaction";
+        if (t.Contains("audio") || t.Contains("sound")) return "Audio";
+        if (t.Contains("anim")) return "Animation";
+        if (t.Contains("shoot") || t.Contains("weapon") || t.Contains("damage") || t.Contains("health") || t.Contains("ai")) return "Combat / AI";
+        if (t.Contains("attach") || t.Contains("light") || t.Contains("fx") || t.Contains("particle")) return "Attachments / FX";
+        return "Component";
+    }
+
+    public void AssembleProceduralVariant(bool randomize)
+    {
+        if (SceneParts.Count == 0) return;
+        var rng = randomize ? new Random() : null;
+        var bySlot = SceneParts.GroupBy(p => p.RoleBadge).ToList();
+
+        foreach (var p in SceneParts)
+        {
+            p.IsSolo = false;
+            p.IsVisible = false;
+        }
+
+        int activeCount = 0;
+        foreach (var slot in bySlot)
+        {
+            var list = slot.ToList();
+            if (list.Count == 1 || slot.Key is "Part" or "FX / Decal")
+            {
+                // Keep non-variant or single-item parts visible, or pick 1 if many
+                if (list.Count <= 3)
+                {
+                    foreach (var item in list) { item.IsVisible = true; activeCount++; }
+                }
+                else
+                {
+                    var pick = rng is not null ? list[rng.Next(list.Count)] : list[0];
+                    pick.IsVisible = true;
+                    activeCount++;
+                }
+            }
+            else
+            {
+                var pick = rng is not null ? list[rng.Next(list.Count)] : list[0];
+                pick.IsVisible = true;
+                activeCount++;
+            }
+        }
+
+        AssemblyStatusText = randomize
+            ? $"🎲 Generated procedural variant ({activeCount}/{SceneParts.Count} active parts)."
+            : $"🧩 Assembled 1 variant per slot ({activeCount}/{SceneParts.Count} active parts).";
+    }
+
+    public string SaveAssemblyPatchToProject(string projectRoot)
+    {
+        var scriptsDir = Path.Combine(projectRoot, "scripts");
+        Directory.CreateDirectory(scriptsDir);
+        var baseName = Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(Title) ? "assembly" : Title);
+        foreach (var c in Path.GetInvalidFileNameChars()) baseName = baseName.Replace(c, '_');
+        var filePath = Path.Combine(scriptsDir, $"assembly_{baseName.ToLowerInvariant()}.luau");
+        File.WriteAllText(filePath, BuildOrionLuauPatchSnippet());
+        AssemblyStatusText = $"✓ Saved patch to scripts/{Path.GetFileName(filePath)}";
+        return filePath;
+    }
+
+    public void PopulateSceneParts()
+    {
+        SceneParts.Clear();
+        SelectedScenePart = null;
+        WholeModelScale = 1.0;
+        WholeModelRotY = 0.0;
+        ExplodeFactor = 0.0;
+
+        if (Submeshes.Count == 0)
+        {
+            AssemblyStatusText = "No submeshes loaded.";
+            return;
+        }
+
+        // Compute global center so Explode View pushes each part outward radially
+        double gx = 0, gy = 0, gz = 0;
+        long totalVerts = 0;
+        foreach (var sm in Submeshes)
+        {
+            for (int i = 0; i + 2 < sm.Positions.Length; i += 3)
+            {
+                gx += sm.Positions[i];
+                gy += sm.Positions[i + 1];
+                gz += sm.Positions[i + 2];
+                totalVerts++;
+            }
+        }
+        if (totalVerts > 0) { gx /= totalVerts; gy /= totalVerts; gz /= totalVerts; }
+
+        for (int idx = 0; idx < Submeshes.Count; idx++)
+        {
+            var sm = Submeshes[idx];
+            double cx = 0, cy = 0, cz = 0;
+            int vc = sm.Positions.Length / 3;
+            for (int i = 0; i + 2 < sm.Positions.Length; i += 3)
+            {
+                cx += sm.Positions[i];
+                cy += sm.Positions[i + 1];
+                cz += sm.Positions[i + 2];
+            }
+            if (vc > 0) { cx /= vc; cy /= vc; cz /= vc; }
+
+            double dx = cx - gx, dy = cy - gy, dz = cz - gz;
+            double len = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (len < 0.001) { dx = 0; dy = 0.5 + idx * 0.15; dz = 0; len = Math.Abs(dy); }
+
+            SceneParts.Add(new ScenePartEditorItem
+            {
+                Index = idx,
+                RawName = sm.Name,
+                DisplayName = AssetCuratedOrganizerService.FormatPrettyObjectName(sm.Name),
+                RoleBadge = InferPartRole(sm.Name),
+                TriangleCount = sm.Indices.Length / 3,
+                HasTexture = !string.IsNullOrWhiteSpace(sm.DiffusePngPath) && File.Exists(sm.DiffusePngPath),
+                CenterX = cx,
+                CenterY = cy,
+                CenterZ = cz,
+                ExplodeDirX = dx / len,
+                ExplodeDirY = dy / len,
+                ExplodeDirZ = dz / len
+            });
+        }
+
+        SelectedScenePart = SceneParts.FirstOrDefault();
+        AssemblyStatusText = $"{SceneParts.Count} parts ready for whole-model & per-part editing.";
+    }
+
+    public void ResetAssemblyEdits()
+    {
+        WholeModelScale = 1.0;
+        WholeModelRotY = 0.0;
+        ExplodeFactor = 0.0;
+        foreach (var p in SceneParts)
+        {
+            p.IsVisible = true;
+            p.IsSolo = false;
+            p.OffsetX = 0;
+            p.OffsetY = 0;
+            p.OffsetZ = 0;
+            p.PartScale = 1.0;
+            p.TintHex = string.Empty;
+        }
+        AssemblyStatusText = "Reset whole model and all parts to default.";
+    }
+
+    public string BuildOrionLuauPatchSnippet()
+    {
+        var vpath = string.IsNullOrWhiteSpace(MatchedSceneVpath) ? Subpath : MatchedSceneVpath;
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("-- Orion Studio • Advanced Ship / Entity Assembly Patch");
+        sb.AppendLine($"local target = \"{vpath.Replace("\\", "/")}\"");
+        sb.AppendLine("local scene = orion.scene.open(target)");
+        sb.AppendLine();
+        if (Math.Abs(WholeModelScale - 1.0) > 0.001 || Math.Abs(WholeModelRotY) > 0.05)
+        {
+            sb.AppendLine("-- Whole-Model Transform");
+            sb.AppendLine($"scene:set_root_transform({{ scale = {WholeModelScale:0.###}, rot_y = {WholeModelRotY:0.#} }})");
+            sb.AppendLine();
+        }
+        foreach (var p in SceneParts)
+        {
+            bool changed = !p.IsVisible || Math.Abs(p.PartScale - 1.0) > 0.001 ||
+                           Math.Abs(p.OffsetX) > 0.001 || Math.Abs(p.OffsetY) > 0.001 || Math.Abs(p.OffsetZ) > 0.001 ||
+                           !string.IsNullOrWhiteSpace(p.TintHex);
+            if (!changed) continue;
+            sb.AppendLine($"-- Part: {p.RawName} ({p.RoleBadge})");
+            if (!p.IsVisible)
+                sb.AppendLine($"scene:set_node_visible(\"{p.RawName}\", false)");
+            if (Math.Abs(p.PartScale - 1.0) > 0.001 || Math.Abs(p.OffsetX) > 0.001 || Math.Abs(p.OffsetY) > 0.001 || Math.Abs(p.OffsetZ) > 0.001)
+                sb.AppendLine($"scene:set_node_transform(\"{p.RawName}\", {{ offset = {{ {p.OffsetX:0.###}, {p.OffsetY:0.###}, {p.OffsetZ:0.###} }}, scale = {p.PartScale:0.###} }})");
+            if (!string.IsNullOrWhiteSpace(p.TintHex))
+                sb.AppendLine($"scene:set_node_tint(\"{p.RawName}\", \"{p.TintHex}\")");
+        }
+        sb.AppendLine("scene:save()");
+        return sb.ToString();
+    }
+
+    private static string InferPartRole(string name)
+    {
+        var n = name.ToLowerInvariant();
+        if (n.Contains("cockpit") || n.Contains("canopy") || n.Contains("seat")) return "Cockpit";
+        if (n.Contains("wing") || n.Contains("subwing") || n.Contains("fin") || n.Contains("sail")) return "Wing / Sail";
+        if (n.Contains("engine") || n.Contains("thruster") || n.Contains("turbine") || n.Contains("exhaust")) return "Engine";
+        if (n.Contains("nose") || n.Contains("fuselage") || n.Contains("hull") || n.Contains("body")) return "Hull";
+        if (n.Contains("weapon") || n.Contains("gun") || n.Contains("barrel") || n.Contains("cannon") || n.Contains("laser")) return "Weapon";
+        if (n.Contains("head") || n.Contains("visor") || n.Contains("core")) return "Head / Core";
+        if (n.Contains("stock") || n.Contains("grip") || n.Contains("pole") || n.Contains("leg") || n.Contains("arm")) return "Limb / Grip";
+        if (n.Contains("decal") || n.Contains("glow") || n.Contains("light")) return "FX / Decal";
+        return "Part";
+    }
+
     [RelayCommand]
     private void JumpToAnimFrame(int frame)
     {
@@ -591,14 +858,18 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
             return;
 
         IsLoading = true;
-        LoadingStatusText = $"Extracting {entry.ArchivePath} from PCBANKS...";
+        var targetArchivePath = entry.ArchivePath.EndsWith(".geometry.data.mbin.pc", StringComparison.OrdinalIgnoreCase)
+            ? entry.ArchivePath[..^".geometry.data.mbin.pc".Length] + ".geometry.mbin.pc"
+            : entry.ArchivePath;
+
+        LoadingStatusText = $"Extracting {targetArchivePath} from PCBANKS...";
         try
         {
             var outDir = Path.Combine(Path.GetTempPath(), "OrionStudioPakCache",
-                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(entry.ArchivePath)))[..12]);
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(targetArchivePath)))[..12]);
             Directory.CreateDirectory(outDir);
 
-            var cliArgs = new List<string> { "preview-pak", entry.ArchivePath, "--out-dir", outDir, "--game-dir", nmsGameDir };
+            var cliArgs = new List<string> { "preview-pak", targetArchivePath, "--out-dir", outDir, "--game-dir", nmsGameDir };
             if (!string.IsNullOrWhiteSpace(animOverride))
             {
                 cliArgs.Add("--anim");
@@ -615,17 +886,24 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                 cliArgs.Add(audioSeed.ToString());
             }
 
-            var res = await cli.RunOrionAsync(cliArgs.ToArray(), null, ct);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(22));
+            var res = await cli.RunOrionAsync(cliArgs.ToArray(), null, timeoutCts.Token);
             if (res.ExitCode != 0)
             {
+                LoadingStatusText = $"Extraction failed (code {res.ExitCode}).";
                 if (!string.IsNullOrWhiteSpace(res.StdErr))
-                    MxmlText = $"<!-- Failed to extract {entry.ArchivePath}: {res.StdErr.Trim()} -->\n" + MxmlText;
+                    MxmlText = $"<!-- Failed to extract {targetArchivePath}: {res.StdErr.Trim()} -->\n" + MxmlText;
                 return;
             }
 
             var jsonLine = res.StdOut.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
                 .LastOrDefault(l => l.TrimStart().StartsWith("{"));
-            if (string.IsNullOrWhiteSpace(jsonLine)) return;
+            if (string.IsNullOrWhiteSpace(jsonLine))
+            {
+                LoadingStatusText = "No preview metadata returned for this file.";
+                return;
+            }
 
             using var doc = JsonDocument.Parse(jsonLine);
             var root = doc.RootElement;
@@ -862,6 +1140,7 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                     }
                 }
                 Submeshes = submeshes;
+                PopulateSceneParts();
 
                 AnimClips.Clear();
                 if (mr.TryGetProperty("anim_clips", out var acEl) && acEl.ValueKind == JsonValueKind.Array)
@@ -906,6 +1185,10 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
                 MeshSummaryText = summary;
                 MetaFooter = $"{Title} • {vCount:N0} vertices • {tCount:N0} triangles • {mCount} materials" + (HasAnimation ? $" • {frames.Count} anim frames" : "");
             }
+        }
+        catch (OperationCanceledException)
+        {
+            LoadingStatusText = "Preview extraction timed out after 22s.";
         }
         catch (Exception ex)
         {
@@ -979,4 +1262,36 @@ public sealed partial class AssetPreviewViewModel : ObservableObject
             ReplaceButtonTooltip = "Pick a new file from your PC to automatically convert and replace this asset";
         }
     }
+}
+
+public sealed partial class ScenePartEditorItem : ObservableObject
+{
+    public int Index { get; init; }
+    public string RawName { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string RoleBadge { get; init; } = "Part";
+    public int TriangleCount { get; init; }
+    public bool HasTexture { get; init; }
+    public double CenterX { get; init; }
+    public double CenterY { get; init; }
+    public double CenterZ { get; init; }
+    public double ExplodeDirX { get; init; }
+    public double ExplodeDirY { get; init; }
+    public double ExplodeDirZ { get; init; }
+
+    [ObservableProperty] private bool _isVisible = true;
+    [ObservableProperty] private bool _isSolo;
+    [ObservableProperty] private double _offsetX;
+    [ObservableProperty] private double _offsetY;
+    [ObservableProperty] private double _offsetZ;
+    [ObservableProperty] private double _partScale = 1.0;
+    [ObservableProperty] private string _tintHex = string.Empty;
+}
+
+public sealed class EntityComponentCard
+{
+    public string ComponentType { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string CategoryBadge { get; init; } = "Component";
+    public string SummaryText { get; init; } = string.Empty;
 }

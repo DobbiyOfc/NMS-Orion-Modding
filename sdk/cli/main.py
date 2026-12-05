@@ -24,6 +24,7 @@ from sdk.cli.commands.assets import (
     cmd_preview_model,
     cmd_preview_nms_local,
     cmd_preview_pak,
+    cmd_batch_preview_pak,
     cmd_replace,
     cmd_replace_list,
     cmd_replace_revert,
@@ -157,6 +158,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_prev.add_argument("--hidden-ui", default=None)
     p_prev.add_argument("--seed", type=int, default=0)
     p_prev.set_defaults(fn=cmd_preview_pak)
+
+    p_bprev = sub.add_parser("batch-preview-pak", help="Stream batch PCBANKS previews in a single process")
+    p_bprev.add_argument("--list-file", required=True)
+    p_bprev.add_argument("--out-dir", required=True)
+    p_bprev.add_argument("--game-dir", default=None)
+    p_bprev.set_defaults(fn=cmd_batch_preview_pak)
 
     p_pmodel = sub.add_parser("preview-model", help="Decode a local 3D model (.FBX/.GLB/.OBJ/.STL) + embedded textures for preview")
     p_pmodel.add_argument("model")

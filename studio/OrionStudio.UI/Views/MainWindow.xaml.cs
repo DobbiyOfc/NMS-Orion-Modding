@@ -58,8 +58,16 @@ public partial class MainWindow : Window
             var settings = Application.Current is App app
                 ? app.Services.GetService(typeof(StudioSettingsService)) as StudioSettingsService
                 : null;
-            if (settings is not null && !settings.Current.OnboardingCompleted)
-                ShowSetupWizard(settings);
+            if (settings is not null)
+            {
+                OrionStudio.UI.Services.FastPreviewService.SetCacheRoot(settings.Current.GetEffectivePreviewCacheDir());
+                settings.SettingsChanged += (_, _) =>
+                    OrionStudio.UI.Services.FastPreviewService.SetCacheRoot(settings.Current.GetEffectivePreviewCacheDir());
+
+                var isCaptureMode = Environment.GetCommandLineArgs().Any(a => a.Equals("--capture-screens", StringComparison.OrdinalIgnoreCase));
+                if (!isCaptureMode && !settings.Current.OnboardingCompleted)
+                    ShowSetupWizard(settings);
+            }
         };
 
         var actPath = Path.Combine(
@@ -301,6 +309,15 @@ public partial class MainWindow : Window
         win.Show();
     }
 
+    public void OpenSmartReplaceStudio(string targetVPath, string? initialSourcePath = null, OrionStudio.Core.Models.ReplaceRecipe? existingRecipe = null)
+    {
+        if (Application.Current is not App app) return;
+        var replacer = app.Services.GetService(typeof(NmsAssetReplacerService)) as NmsAssetReplacerService;
+        if (replacer is null) return;
+        var win = new SmartReplaceStudioWindow(replacer, _vm.Workspace, targetVPath, initialSourcePath, existingRecipe) { Owner = this };
+        win.ShowDialog();
+    }
+
     private void OpenModGuardWindow(string? reason = null)
     {
         var settings = Application.Current is App app
@@ -448,12 +465,38 @@ public partial class MainWindow : Window
         return ext is ".fbx" or ".glb" or ".gltf" or ".obj" or ".stl" or ".zip";
     }
 
+    public void OpenOrionForge(OrionStudio.Core.Models.AssetBrowserItem? initialItem = null)
+    {
+        var vm = new OrionForgeViewModel(_vm.Workspace.AllPakEntries, _cli, _vm.Backstage.NmsGameDir, _vm.Workspace.ActiveProject);
+        var win = new OrionForgeWindow(vm, initialItem) { Owner = this };
+        win.OpenSmartReplaceRequested += (_, vpath) => OpenSmartReplaceStudio(vpath);
+        win.ProjectScriptsUpdated += (_, _) => _vm.Workspace.RefreshProjectTree();
+        win.Show();
+    }
+
+    private void WireAssemblyPatchSave(AssetPreviewWindow win, AssetPreviewViewModel vm)
+    {
+        win.SaveAssemblyPatchRequested += (_, _) =>
+        {
+            var projRoot = _vm.Workspace.ActiveProject?.RootDirectory;
+            if (string.IsNullOrWhiteSpace(projRoot) || !Directory.Exists(projRoot))
+            {
+                OrionStudio.UI.Services.SafeClipboard.TrySetText(vm.BuildOrionLuauPatchSnippet());
+                vm.AssemblyStatusText = "ℹ No active project — patch copied to clipboard.";
+                return;
+            }
+            vm.SaveAssemblyPatchToProject(projRoot);
+            _vm.Workspace.RefreshProjectTree();
+        };
+    }
+
     private async Task LoadLocal3DAndRefreshAsync(AssetPreviewViewModel vm, AssetPreviewWindow win, string localPath)
     {
         try
         {
             await vm.LoadLocal3DModelAsync(localPath, _cli);
             Dispatcher.Invoke(win.RefreshAfterAsyncLoad);
+            _ = OrionStudio.UI.Services.FastPreviewService.SaveHighQualityPreviewFromOpenedAssetAsync(vm, localPath);
         }
         catch (Exception ex)
         {
@@ -548,6 +591,7 @@ public partial class MainWindow : Window
         {
             vm.LoadFromHudModel(req.HudModel);
             var win = new AssetPreviewWindow(vm, _inspector) { Owner = this };
+            WireAssemblyPatchSave(win, vm);
             win.ShowDialog();
             return;
         }
@@ -579,6 +623,7 @@ public partial class MainWindow : Window
                         Kind = cat.ToLowerInvariant()
                     };
                     var pakWin = new AssetPreviewWindow(vm, _inspector) { Owner = this };
+                    WireAssemblyPatchSave(pakWin, vm);
                     pakWin.SwitchAnimClipRequested += (_, animVpath) => _ = LoadPakAndRefreshAsync(vm, pakWin, synEntry, animVpath);
                     pakWin.RefreshUiPreviewRequested += (_, hiddenPaths) => _ = LoadPakAndRefreshAsync(vm, pakWin, synEntry, null, hiddenPaths);
                     pakWin.RegenerateProceduralAudioRequested += (_, seed) => _ = LoadPakAndRefreshAsync(vm, pakWin, synEntry, null, null, seed);
@@ -590,6 +635,7 @@ public partial class MainWindow : Window
 
             vm.LoadFromLocalFile(localPath);
             var localWin = new AssetPreviewWindow(vm, _inspector) { Owner = this };
+            WireAssemblyPatchSave(localWin, vm);
             localWin.ReplaceRequested += async (_, _) => await HandleInlineReplaceAsync(vm, localWin, localPath, isLocalFile: true);
             if (IsLocal3DSourceFile(localPath) && _cli.IsSdkAvailable)
             {
@@ -624,6 +670,7 @@ public partial class MainWindow : Window
         if (req.PakEntry is not null)
         {
             var win = new AssetPreviewWindow(vm, _inspector) { Owner = this };
+            WireAssemblyPatchSave(win, vm);
             win.AddToProjectRequested += async (_, _) =>
             {
                 vm.AddToProjectStatus = "Extracting to project...";
@@ -723,6 +770,7 @@ public partial class MainWindow : Window
         {
             await vm.LoadFromPakEntryAsync(entry, _cli, _vm.Backstage.NmsGameDir, animOverride, hiddenUiPaths, audioSeed);
             win.RefreshAfterAsyncLoad();
+            _ = OrionStudio.UI.Services.FastPreviewService.SaveHighQualityPreviewFromOpenedAssetAsync(vm, entry.ArchivePath);
         }
         catch (Exception ex)
         {

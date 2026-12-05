@@ -191,52 +191,11 @@ public partial class WorkspaceView : UserControl
             OrionStudio.UI.Services.SafeClipboard.TrySetText(node.VPath);
     }
 
-    private void OnPakFolderRightClick(object sender, MouseButtonEventArgs e)
+    private void OnAssetBrowserResizeDrag(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject dep)
-        {
-            var tvi = FindVisualParent<TreeViewItem>(dep);
-            if (tvi is not null)
-            {
-                tvi.IsSelected = true;
-                tvi.Focus();
-            }
-        }
-    }
-
-    private PakFolderNode? GetSelectedPakFolder()
-    {
-        return PakFoldersTreeView?.SelectedItem as PakFolderNode;
-    }
-
-    private void OnPakFolderAddRecursiveClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is WorkspaceViewModel vm && GetSelectedPakFolder() is PakFolderNode node)
-            _ = vm.AddPakFolderToProjectAsync(node.Prefix, recursive: true);
-    }
-
-    private void OnPakFolderAddFlatClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is WorkspaceViewModel vm && GetSelectedPakFolder() is PakFolderNode node)
-            _ = vm.AddPakFolderToProjectAsync(node.Prefix, recursive: false);
-    }
-
-    private void OnPakFolderExpandAllClick(object sender, RoutedEventArgs e)
-    {
-        if (GetSelectedPakFolder() is PakFolderNode node)
-            node.SetExpandedRecursive(true);
-    }
-
-    private void OnPakFolderCollapseAllClick(object sender, RoutedEventArgs e)
-    {
-        if (GetSelectedPakFolder() is PakFolderNode node)
-            node.SetExpandedRecursive(false);
-    }
-
-    private void OnPakFolderCopyPathClick(object sender, RoutedEventArgs e)
-    {
-        if (GetSelectedPakFolder() is PakFolderNode node)
-            OrionStudio.UI.Services.SafeClipboard.TrySetText(node.Prefix);
+        if (AssetBrowserDrawer is null) return;
+        var next = Math.Clamp(AssetBrowserDrawer.ActualWidth - e.HorizontalChange, 360, 1200);
+        AssetBrowserDrawer.Width = next;
     }
 
     private void OnProjectTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -255,44 +214,6 @@ public partial class WorkspaceView : UserControl
     {
         if (DataContext is WorkspaceViewModel vm)
             vm.OpenConverterTab();
-    }
-
-    private void OnPakFolderSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
-    {
-        if (DataContext is WorkspaceViewModel vm && e.NewValue is PakFolderNode node)
-            vm.NavigatePakPrefix(node.Prefix);
-    }
-
-    private void OnCopyPakBreadcrumbClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is WorkspaceViewModel vm)
-            OrionStudio.UI.Services.SafeClipboard.TrySetText(string.IsNullOrWhiteSpace(vm.SelectedPakPrefix) ? "PCBANKS/" : vm.SelectedPakPrefix);
-    }
-
-    private void OnPakFileDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (DataContext is WorkspaceViewModel vm && sender is DataGrid dg && dg.SelectedItem is PakFileEntry entry)
-            vm.PreviewPakFileCommand.Execute(entry);
-    }
-
-    private void OnPakPreviewMenuClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is WorkspaceViewModel vm && PakFilesGrid.SelectedItem is PakFileEntry entry)
-            vm.PreviewPakFileCommand.Execute(entry);
-    }
-
-    private void OnPakReplaceAssetClick(object sender, RoutedEventArgs e)
-    {
-        var initialVPath = (PakFilesGrid.SelectedItem as PakFileEntry)?.ArchivePath;
-        if (Window.GetWindow(this) is MainWindow main)
-            main.OpenAssetReplacerWindow(initialVPath);
-    }
-
-    private void OnAddCheckedPakClick(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not WorkspaceViewModel vm) return;
-        var checkedItems = vm.FilteredPakFiles.Where(f => f.IsChecked).ToList();
-        vm.AddPakEntriesToProjectCommand.Execute(checkedItems);
     }
 
     private void OnApiItemDoubleClick(object sender, MouseButtonEventArgs e)

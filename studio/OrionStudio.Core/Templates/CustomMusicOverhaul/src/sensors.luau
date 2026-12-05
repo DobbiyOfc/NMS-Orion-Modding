@@ -21,7 +21,6 @@ local prevPlayerShield: number? = nil
 local prevShipHealth: number? = nil
 local prevShipShield: number? = nil
 local damageCombatUntil = -1
-local recentGroundDamageTimes: { number } = {}
 
 function Sensors.init(nmsModule: any, timeGetter: () -> number)
 	nms = nmsModule
@@ -172,28 +171,6 @@ local function resetDamageTracker()
 	prevPlayerShield = nil
 	prevShipHealth = nil
 	prevShipShield = nil
-	table.clear(recentGroundDamageTimes)
-end
-
-local function recordGroundDamageHit(now: number)
-	local lastHit = recentGroundDamageTimes[#recentGroundDamageTimes]
-	if lastHit ~= nil and (now - lastHit) < 0.45 then
-		return
-	end
-
-	local cutoff = now - 12.0
-	local kept: { number } = {}
-	for _, t in ipairs(recentGroundDamageTimes) do
-		if t >= cutoff then
-			table.insert(kept, t)
-		end
-	end
-	table.insert(kept, now)
-	recentGroundDamageTimes = kept
-
-	if #recentGroundDamageTimes >= 3 then
-		damageCombatUntil = now + 15.0
-	end
 end
 
 local function updateDamageCombatTracker(player: any, inSpace: boolean)
@@ -209,17 +186,13 @@ local function updateDamageCombatTracker(player: any, inSpace: boolean)
 	local shS = tonumber(player.shipShield)
 
 	if not inSpace then
-		if prevPlayerHealth ~= nil and h ~= nil and h > 0 and (prevPlayerHealth - h) >= 1 then
-			recordGroundDamageHit(now)
-		elseif prevPlayerShield ~= nil and sh ~= nil and (prevPlayerShield - sh) >= 3 then
-			recordGroundDamageHit(now)
-		end
-	else
-		if prevShipHealth ~= nil and shH ~= nil and shH > 0 and (prevShipHealth - shH) >= 1 then
-			damageCombatUntil = now + 15.0
-		elseif prevShipShield ~= nil and shS ~= nil and (prevShipShield - shS) >= 5 then
-			damageCombatUntil = now + 15.0
-		end
+		return
+	end
+
+	if prevShipHealth ~= nil and shH ~= nil and shH > 0 and (prevShipHealth - shH) >= 1 then
+		damageCombatUntil = now + 15.0
+	elseif prevShipShield ~= nil and shS ~= nil and (prevShipShield - shS) >= 5 then
+		damageCombatUntil = now + 15.0
 	end
 
 	prevPlayerHealth = h
@@ -229,10 +202,6 @@ local function updateDamageCombatTracker(player: any, inSpace: boolean)
 end
 
 local function detectCombat(inSpace: boolean): boolean
-	if nowFn() < damageCombatUntil then
-		return true
-	end
-
 	local ok, combat = pcall(function()
 		return Player:GetCombat()
 	end)
@@ -255,6 +224,10 @@ local function detectCombat(inSpace: boolean): boolean
 
 	if not inSpace then
 		return false
+	end
+
+	if nowFn() < damageCombatUntil then
+		return true
 	end
 
 	local maxRange = 1200

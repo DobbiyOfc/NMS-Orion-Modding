@@ -44,6 +44,7 @@ public sealed partial class BackstageViewModel : ObservableObject
     [ObservableProperty] private BackstagePage _selectedPage = BackstagePage.Welcome;
     [ObservableProperty] private PluginEntry? _selectedPlugin;
     [ObservableProperty] private string _nmsGameDir = string.Empty;
+    [ObservableProperty] private string _previewCacheDir = string.Empty;
     [ObservableProperty] private string _orionSdkRoot = string.Empty;
     [ObservableProperty] private bool _useSdkIntegration = true;
     [ObservableProperty] private string _editorTheme = "Orion Dark";
@@ -109,6 +110,7 @@ public sealed partial class BackstageViewModel : ObservableObject
         _settings = settings;
 
         _nmsGameDir = settings.Current.NmsGameDir;
+        _previewCacheDir = settings.Current.GetEffectivePreviewCacheDir();
         _orionSdkRoot = settings.Current.OrionSdkRoot;
         _useSdkIntegration = settings.Current.UseSdkIntegration;
         _editorTheme = settings.Current.EditorTheme;
@@ -301,6 +303,7 @@ public sealed partial class BackstageViewModel : ObservableObject
         _settings.Save(new StudioSettings
         {
             NmsGameDir = NmsGameDir.Trim(),
+            PreviewCacheDir = PreviewCacheDir.Trim(),
             OrionSdkRoot = OrionSdkRoot.Trim(),
             UseSdkIntegration = UseSdkIntegration,
             EditorTheme = EditorTheme,

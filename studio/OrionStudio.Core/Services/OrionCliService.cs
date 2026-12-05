@@ -189,6 +189,47 @@ public sealed class OrionCliService
         return await ExecuteProcessAsync(psi, onLog, ct);
     }
 
+    public async Task<int> RunOrionStreamingAsync(
+        string[] args,
+        Func<string, Task> onStdoutLineAsync,
+        CancellationToken ct = default)
+    {
+        if (!IsSdkAvailable) return 1;
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = ResolvePythonExecutable(),
+            Arguments = QuoteArg(OrionCliPyPath) + " " + string.Join(" ", args.Select(QuoteArg)),
+            WorkingDirectory = RepoRoot,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+        psi.Environment["PYTHONPATH"] = RepoRoot;
+
+        using var proc = new Process { StartInfo = psi };
+        proc.Start();
+
+        using var reg = ct.Register(() =>
+        {
+            try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+        });
+
+        while (!ct.IsCancellationRequested)
+        {
+            var line = await proc.StandardOutput.ReadLineAsync(ct);
+            if (line is null) break;
+            if (!string.IsNullOrWhiteSpace(line))
+                await onStdoutLineAsync(line);
+        }
+
+        await proc.WaitForExitAsync(ct);
+        return proc.ExitCode;
+    }
+
     public async Task<T?> RunOrionJsonAsync<T>(string[] args, CancellationToken ct = default)
     {
         var res = await RunOrionAsync(args, null, ct);

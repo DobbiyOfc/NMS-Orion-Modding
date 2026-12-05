@@ -16,8 +16,31 @@ local TrackPicker = {}
 local allTracks: { TrackEntry } = {}
 local byCategory: { [string]: { TrackEntry } } = {}
 local failedTracks: { [string]: boolean } = {}
+local disabledTracks: { [string]: boolean } = {}
 local recentTracks: { string } = {}
 local lastTrackPath = ""
+local SaveService: any = nil
+
+local CATEGORY_ORDER: { string } = {
+	"menu",
+	"planet_normal",
+	"planet_toxic",
+	"planet_radioactive",
+	"planet_hot",
+	"planet_cold",
+	"planet_storm",
+	"underwater",
+	"cave",
+	"ship_space",
+	"space_station",
+	"anomaly",
+	"freighter",
+	"derelict",
+	"combat_ground",
+	"combat_space",
+	"fun_easter_egg",
+	"settlement",
+}
 
 local AUDIO_EXTENSIONS: { [string]: boolean } = {
 	[".ogg"] = true,
@@ -159,13 +182,90 @@ local function loadFromAssetsFolder(): boolean
 	return #allTracks > 0
 end
 
+local function savePreferences()
+	if not SaveService then
+		return
+	end
+	local list: { string } = {}
+	for path, isOff in pairs(disabledTracks) do
+		if isOff then
+			table.insert(list, path)
+		end
+	end
+	table.sort(list)
+	pcall(function()
+		SaveService:Write("track_prefs.json", { disabled = list })
+	end)
+end
+
+local function loadPreferences()
+	table.clear(disabledTracks)
+	if not SaveService then
+		return
+	end
+	local ok, data = pcall(function()
+		return SaveService:Read("track_prefs.json", nil)
+	end)
+	if ok and type(data) == "table" and type(data.disabled) == "table" then
+		for _, p in ipairs(data.disabled) do
+			if type(p) == "string" and p ~= "" then
+				disabledTracks[p] = true
+			end
+		end
+	end
+end
+
+function TrackPicker.init(saveSvc: any)
+	SaveService = saveSvc
+	loadPreferences()
+end
+
+function TrackPicker.isDisabled(path: string): boolean
+	return disabledTracks[path] == true
+end
+
+function TrackPicker.toggleDisabled(path: string): boolean
+	local nextState = not (disabledTracks[path] == true)
+	if nextState then
+		disabledTracks[path] = true
+	else
+		disabledTracks[path] = nil
+	end
+	savePreferences()
+	return nextState
+end
+
+function TrackPicker.getCategories(): { string }
+	local out: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for _, cat in ipairs(CATEGORY_ORDER) do
+		seen[cat] = true
+		table.insert(out, cat)
+	end
+	for cat, _ in pairs(byCategory) do
+		if not seen[cat] then
+			table.insert(out, cat)
+		end
+	end
+	return out
+end
+
+function TrackPicker.getTracksForCategory(category: string): { TrackEntry }
+	return byCategory[category] or {}
+end
+
+function TrackPicker.getTotalTrackCount(): number
+	return #allTracks
+end
+
 function TrackPicker.load(): boolean
-	Logger.info("Scanning assets/tracks folder...")
+	Logger.info("Scanning assets/tracks folder (internal + external)...")
 	table.clear(allTracks)
 	table.clear(byCategory)
+	table.clear(failedTracks)
 
 	if not loadFromAssetsFolder() then
-		Logger.error("No audio tracks found in assets/tracks.")
+		Logger.warn("No audio tracks found in assets/tracks.")
 		return false
 	end
 
@@ -174,7 +274,7 @@ function TrackPicker.load(): boolean
 		ctxCount += 1
 	end
 
-	Logger.info(string.format("Loaded %d tracks across %d contexts from folder.", #allTracks, ctxCount))
+	Logger.info(string.format("Loaded %d tracks across %d contexts.", #allTracks, ctxCount))
 	return true
 end
 
@@ -191,12 +291,12 @@ function TrackPicker.recordPlayed(path: string)
 end
 
 function TrackPicker.choose(context: string): (TrackEntry?, string)
-	-- Main menu prefers Star Wars Main Theme if present, otherwise falls back to menu pool
+	-- Main menu prefers Star Wars Main Theme if present and enabled, otherwise falls back to menu pool
 	if context == "menu" then
 		local menuList = byCategory["menu"]
 		if menuList then
 			for _, entry in ipairs(menuList) do
-				if not failedTracks[entry.path] and string.find(string.lower(entry.path), "star_wars_main_theme", 1, true) then
+				if not failedTracks[entry.path] and not disabledTracks[entry.path] and string.find(string.lower(entry.path), "star_wars_main_theme", 1, true) then
 					return entry, "menu"
 				end
 			end
@@ -210,9 +310,18 @@ function TrackPicker.choose(context: string): (TrackEntry?, string)
 	for _, candidate in ipairs(chain) do
 		local list = byCategory[candidate]
 		if list and #list > 0 then
-			matchedList = list
-			matchedContext = candidate
-			break
+			local anyEnabled = false
+			for _, entry in ipairs(list) do
+				if not failedTracks[entry.path] and not disabledTracks[entry.path] then
+					anyEnabled = true
+					break
+				end
+			end
+			if anyEnabled then
+				matchedList = list
+				matchedContext = candidate
+				break
+			end
 		end
 	end
 
@@ -223,7 +332,7 @@ function TrackPicker.choose(context: string): (TrackEntry?, string)
 		end
 		local nonSpacePool: { TrackEntry } = {}
 		for _, entry in ipairs(allTracks) do
-			if entry.category ~= "ship_space" and entry.category ~= "combat_space" then
+			if entry.category ~= "ship_space" and entry.category ~= "combat_space" and not failedTracks[entry.path] and not disabledTracks[entry.path] then
 				table.insert(nonSpacePool, entry)
 			end
 		end
@@ -240,17 +349,17 @@ function TrackPicker.choose(context: string): (TrackEntry?, string)
 		recentSet[rp] = true
 	end
 
-	-- Prefer tracks not played recently
+	-- Prefer enabled tracks not played recently
 	local pool: { TrackEntry } = {}
 	for _, entry in ipairs(matchedList) do
-		if not failedTracks[entry.path] and entry.path ~= lastTrackPath and not recentSet[entry.path] then
+		if not failedTracks[entry.path] and not disabledTracks[entry.path] and entry.path ~= lastTrackPath and not recentSet[entry.path] then
 			table.insert(pool, entry)
 		end
 	end
 
 	if #pool == 0 then
 		for _, entry in ipairs(matchedList) do
-			if not failedTracks[entry.path] and entry.path ~= lastTrackPath then
+			if not failedTracks[entry.path] and not disabledTracks[entry.path] and entry.path ~= lastTrackPath then
 				table.insert(pool, entry)
 			end
 		end
@@ -258,14 +367,14 @@ function TrackPicker.choose(context: string): (TrackEntry?, string)
 
 	if #pool == 0 then
 		for _, entry in ipairs(matchedList) do
-			if not failedTracks[entry.path] then
+			if not failedTracks[entry.path] and not disabledTracks[entry.path] then
 				table.insert(pool, entry)
 			end
 		end
 	end
 
 	if #pool == 0 then
-		pool = matchedList
+		return nil, context
 	end
 
 	if #pool == 1 then

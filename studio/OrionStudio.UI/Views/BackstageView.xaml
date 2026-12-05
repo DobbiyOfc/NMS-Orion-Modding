@@ -421,6 +421,24 @@
 
                             <Border Style="{StaticResource OrionCard}">
                                 <StackPanel>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Button DockPanel.Dock="Right" Content="Open Folder" Click="OnOpenPreviewCacheFolderClick" Style="{StaticResource OrionFlatButton}" Padding="10,4" FontSize="11" />
+                                        <StackPanel>
+                                            <TextBlock Text="Asset Preview Cache" FontSize="14" FontWeight="SemiBold" Foreground="#F1F5F9" />
+                                            <TextBlock Text="Folder where 3D, GUI &amp; Texture previews are cached automatically when you open an asset." FontSize="11.5" Foreground="#7A8499" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <TextBlock Text="Preview Cache Storage Folder" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,5" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Browse..." Click="OnBrowsePreviewCacheDirClick" Style="{StaticResource OrionFlatButton}" Padding="12,6" Margin="8,0,0,0" />
+                                        <TextBox Text="{Binding PreviewCacheDir, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" FontFamily="{StaticResource Font.Code}" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource OrionCard}">
+                                <StackPanel>
                                     <DockPanel Margin="0,0,0,12">
                                         <Border DockPanel.Dock="Right" Background="#0F172A" BorderBrush="#1E3A5F" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding SdkModeBadge}" FontFamily="{StaticResource Font.Code}" FontSize="10.5" Foreground="#38BDF8" />

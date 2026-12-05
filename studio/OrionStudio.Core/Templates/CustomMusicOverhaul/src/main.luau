@@ -112,6 +112,15 @@ local function isPausableContext(ctx: string): boolean
 		and ctx ~= "combat_space"
 end
 
+local function isBattleContext(ctx: string): boolean
+	return ctx == "combat_ground" or ctx == "combat_space"
+end
+
+local function isPlanetArrivalContext(ctx: string): boolean
+	return (string.sub(ctx, 1, 7) == "planet_" and ctx ~= "planet_storm")
+		or string.sub(ctx, 1, 11) == "settlement_"
+		or ctx == "settlement"
+end
 local function isPlanetSurfaceContext(ctx: string): boolean
 	return string.sub(ctx, 1, 7) == "planet_"
 		or string.sub(ctx, 1, 11) == "settlement_"
@@ -184,6 +193,23 @@ local function randomSilenceDuration(): number
 	return Config.SILENCE_MIN_SEC + math.random() * (Config.SILENCE_MAX_SEC - Config.SILENCE_MIN_SEC)
 end
 
+local function randomLongSilenceDuration(): number
+	return Config.LONG_SILENCE_MIN_SEC + math.random() * (Config.LONG_SILENCE_MAX_SEC - Config.LONG_SILENCE_MIN_SEC)
+end
+
+local function shouldSilenceOnArrival(prevCtx: string, nextCtx: string): (boolean, string)
+	if nextCtx == "ship_space" and prevCtx ~= "ship_space" then
+		if math.random() >= Config.SPACE_ENTRY_MUSIC_CHANCE then
+			return true, "deep space quiet (70%)"
+		end
+	elseif isPlanetArrivalContext(nextCtx) and not isPlanetSurfaceContext(prevCtx) then
+		if math.random() >= Config.PLANET_ENTRY_MUSIC_CHANCE then
+			return true, "planet quiet arrival (60%)"
+		end
+	end
+	return false, ""
+end
+
 local function nextRandomPauseTarget(): number
 	return math.random(Config.PAUSE_SWITCHES_MIN, Config.PAUSE_SWITCHES_MAX)
 end
@@ -223,7 +249,7 @@ local function enterSilence(durationSec: number, reason: string, targetContext: 
 	switchesSincePause = 0
 	nextPauseSwitchTarget = nextRandomPauseTarget()
 	underwaterKeptPlanetTrack = false
-	AudioMixer.stopAllVoices()
+	AudioMixer.fadeOutAll(Config.CROSSFADE_AMBIENT_IN)
 	Logger.info(string.format("Silence break (%.0fs, %s) in %s", durationSec, reason, targetContext))
 end
 
@@ -403,19 +429,44 @@ local function updateDirector()
 				lastSeenPlanet = world.currentPlanet
 				visitedPlanets[world.currentPlanet] = true
 			end
-			startContextTrack(detectedContext, Config.CROSSFADE_CINEMATIC_IN)
+			local silenceOnLoad, loadReason = shouldSilenceOnArrival(currentContext, detectedContext)
+			if silenceOnLoad then
+				enterSilence(randomLongSilenceDuration(), loadReason, detectedContext)
+			else
+				startContextTrack(detectedContext, Config.CROSSFADE_CINEMATIC_IN)
+			end
 			Logger.flush(false)
 			return
 		elseif nextCalmTrackAt > 0 and currentTime < nextCalmTrackAt then
-			-- Combat always interrupts silence immediately
-			if detectedContext == "combat_ground" or detectedContext == "combat_space" then
+			-- Combat and storms always interrupt silence immediately
+			if isBattleContext(detectedContext) or detectedContext == "planet_storm" then
 				nextCalmTrackAt = -1
-				startContextTrack(detectedContext, Config.CROSSFADE_URGENT_IN)
+				startContextTrack(detectedContext, if isBattleContext(detectedContext) then Config.CROSSFADE_URGENT_IN else nil)
 				Logger.flush(false)
 				return
 			end
-			currentContext = detectedContext
-			candidateContext = detectedContext
+			-- Apply context hysteresis during silence so 1-tick sensor flickers never cancel silence
+			if detectedContext ~= candidateContext then
+				candidateContext = detectedContext
+				candidateSince = currentTime
+			end
+			if detectedContext ~= currentContext and (currentTime - candidateSince) >= getConfirmDelay(currentContext, detectedContext) then
+				local shouldSilence, reason = shouldSilenceOnArrival(currentContext, detectedContext)
+				if shouldSilence then
+					enterSilence(randomLongSilenceDuration(), reason, detectedContext)
+					Logger.flush(false)
+					return
+				end
+				local samePlanetArea = (isPlanetSurfaceContext(currentContext) or currentContext == "underwater")
+					and (isPlanetSurfaceContext(detectedContext) or detectedContext == "underwater")
+				if currentContext == "ship_space" or not samePlanetArea then
+					nextCalmTrackAt = -1
+					startContextTrack(detectedContext, nil)
+					Logger.flush(false)
+					return
+				end
+				currentContext = detectedContext
+			end
 			Logger.flush(false)
 			return
 		else
@@ -432,15 +483,18 @@ local function updateDirector()
 		underwaterKeptPlanetTrack = false
 		lastTrackByContext[currentContext] = nil
 		lastTrackByContext[detectedContext] = nil
-		if isCalmContext(detectedContext) then
-			local pauseSec = Config.CALM_BREATH_MIN + math.random() * (Config.CALM_BREATH_MAX - Config.CALM_BREATH_MIN)
+		if not isBattleContext(detectedContext) and detectedContext ~= "menu" then
 			if math.random() < Config.SILENCE_AFTER_TRACK_CHANCE then
-				pauseSec = randomSilenceDuration()
-				Logger.info(string.format("Track ended. Atmospheric silence %.0fs (%s).", pauseSec, detectedContext))
-			else
+				local pauseSec = randomLongSilenceDuration()
+				Logger.info(string.format("Track ended. Quiet break %.0fs (%s).", pauseSec, detectedContext))
+				nextCalmTrackAt = currentTime + pauseSec
+			elseif isCalmContext(detectedContext) then
+				local pauseSec = Config.CALM_BREATH_MIN + math.random() * (Config.CALM_BREATH_MAX - Config.CALM_BREATH_MIN)
 				Logger.info(string.format("Track ended. Breathing %.1fs (%s).", pauseSec, detectedContext))
+				nextCalmTrackAt = currentTime + pauseSec
+			else
+				startContextTrack(detectedContext, Config.CROSSFADE_AMBIENT_IN)
 			end
-			nextCalmTrackAt = currentTime + pauseSec
 		else
 			startContextTrack(detectedContext, Config.CROSSFADE_AMBIENT_IN)
 		end
@@ -460,7 +514,11 @@ local function updateDirector()
 			if isUrgentTransition(currentContext, detectedContext) or (currentTime - lastContextSwitchTime) >= Config.MIN_NON_URGENT_SWITCH then
 				local prevCtx = currentContext
 				Logger.info(string.format("Context: %s -> %s (%s)", prevCtx, detectedContext, Sensors.getSummary()))
-				if detectedContext == "underwater" and isPlanetSurfaceContext(prevCtx) then
+				local silenceOnArrival, arrivalReason = shouldSilenceOnArrival(prevCtx, detectedContext)
+				if silenceOnArrival then
+					handleTransitionStinger(prevCtx, detectedContext)
+					enterSilence(randomLongSilenceDuration(), arrivalReason, detectedContext)
+				elseif detectedContext == "underwater" and isPlanetSurfaceContext(prevCtx) then
 					underwaterKeptPlanetTrack = true
 					currentContext = detectedContext
 					candidateContext = detectedContext
@@ -548,13 +606,34 @@ function Mod.onBoot()
 	AudioMixer.pollNmsVolume()
 	AudioMixer.syncSmoothedMaster()
 
+	TrackPicker.init(SaveService)
 	if not TrackPicker.load() then
 		Logger.notify("NMS Music Overhaul", "No audio tracks found in assets/tracks", 5.0, "warning")
 		Logger.flush(true)
 		return
 	end
 
-	Overlay.registerHotkeys(skipTrack, toggleMute, toggleVanilla)
+	Overlay.registerHotkeys({
+		skip = skipTrack,
+		mute = toggleMute,
+		vanilla = toggleVanilla,
+		playTrack = function(track: TrackPicker.TrackEntry, category: string)
+			nextCalmTrackAt = -1
+			AudioMixer.playTrack(track, category, 1.5, unloaded)
+		end,
+		rescan = function()
+			TrackPicker.load()
+			Logger.notify("NMS Music Overhaul", string.format("Reloaded %d tracks", TrackPicker.getTotalTrackCount()), 2.5, "info")
+		end,
+		onTrackToggled = function(path: string, disabled: boolean)
+			if disabled then
+				local v = AudioMixer.getCurrentVoice()
+				if v and v.path == path then
+					skipTrack()
+				end
+			end
+		end,
+	})
 
 	pcall(function()
 		Environment.StormChanged:Connect(function(active: boolean)

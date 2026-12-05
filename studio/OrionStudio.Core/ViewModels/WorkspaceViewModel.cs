@@ -335,6 +335,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject
             AppendLog(LogSeverity.Important, $"Auto-created missing orion_mod.json -> {manifestPath}");
 
         RefreshProjectTree();
+        RefreshAssetBrowserTree();
         OpenDocuments.Clear();
 
         string? entryFile = null;

@@ -1961,93 +1961,47 @@
                 </Border>
             </Grid>
 
-            <!-- RIGHT DOCKABLE PANEL: 2-PANE ASSET BROWSER + API @orion/v1 (ANIMATED) -->
-            <Border Grid.Column="3" Width="520" Background="{StaticResource Brush.Sidebar}" BorderBrush="{StaticResource Brush.BorderSubtle}" BorderThickness="1,0,0,0"
+            <!-- RIGHT DOCKABLE PANEL: RESIZABLE ASSET BROWSER (WORKSPACE + CURATED NMS + FAST PREVIEW) -->
+            <Border x:Name="AssetBrowserDrawer"
+                    Grid.Column="3"
+                    Width="640"
+                    MinWidth="360"
+                    MaxWidth="1200"
+                    Background="{StaticResource Brush.Sidebar}"
+                    BorderBrush="{StaticResource Brush.BorderSubtle}"
+                    BorderThickness="1,0,0,0"
                     Style="{StaticResource AnimatableRightDrawerStyle}"
                     Visibility="{Binding IsAssetBrowserVisible, Converter={StaticResource BoolToVis}}">
                 <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="28" />
-                        <RowDefinition Height="36" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="24" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" Margin="10,0">
-                        <Button DockPanel.Dock="Right" Content="✕" Command="{Binding ToggleAssetBrowserCommand}" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand" />
-                        <Button DockPanel.Dock="Right" Content="Copy" Click="OnCopyPakBreadcrumbClick" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,2,6,2" ToolTip="Copy current PCBANKS virtual path" />
-                        <Button DockPanel.Dock="Right" Content="▶" Command="{Binding PakNavigateForwardCommand}" IsEnabled="{Binding CanPakNavigateForward}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,2,4,2" ToolTip="Forward" />
-                        <Button DockPanel.Dock="Right" Content="◀" Command="{Binding PakNavigateBackCommand}" IsEnabled="{Binding CanPakNavigateBack}" Style="{StaticResource OrionFlatButton}" Padding="6,1" FontSize="10" Margin="0,2,4,2" ToolTip="Back" />
-                        <TextBlock Text="{Binding PakBreadcrumbPath}" FontSize="11" FontFamily="{StaticResource Font.Code}" Foreground="#93C5FD" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    </DockPanel>
-                    <DockPanel Grid.Row="1" Margin="8,4">
-                        <Button DockPanel.Dock="Right" Content="🔄 Replace" Click="OnPakReplaceAssetClick" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" ToolTip="Replace selected NMS asset (audio, texture, decal, 3D) with your own file" />
-                        <Button DockPanel.Dock="Right" Content="+ Add Checked" Click="OnAddCheckedPakClick" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" />
-                        <Button DockPanel.Dock="Right" Content="↻" Command="{Binding RefreshPakIndexCommand}" Style="{StaticResource OrionFlatButton}" Margin="6,0,0,0" Padding="8,2" FontSize="11" ToolTip="Re-index PCBANKS archives" />
-                        <TextBox Text="{Binding PakSearchQuery, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource OrionInput}" />
-                    </DockPanel>
-
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TreeView Grid.Column="0" x:Name="PakFoldersTreeView" ItemsSource="{Binding PakFolders}" Background="#111317" BorderBrush="#22252D" BorderThickness="0,1,1,0"
-                                  SelectedItemChanged="OnPakFolderSelected" PreviewMouseRightButtonDown="OnPakFolderRightClick"
-                                  VirtualizingPanel.IsVirtualizing="True">
-                            <TreeView.ContextMenu>
-                                <ContextMenu Style="{StaticResource OrionDropdownMenu}">
-                                    <MenuItem Header="＋ Add folder to Project (with subfolders)" Click="OnPakFolderAddRecursiveClick" Style="{StaticResource OrionDropdownItem}" FontWeight="SemiBold" />
-                                    <MenuItem Header="＋ Add only the files in this folder" Click="OnPakFolderAddFlatClick" Style="{StaticResource OrionDropdownItem}" />
-                                    <Separator Style="{StaticResource OrionDropdownSeparator}" />
-                                    <MenuItem Header="Expand all subfolders" Click="OnPakFolderExpandAllClick" Style="{StaticResource OrionDropdownItem}" />
-                                    <MenuItem Header="Collapse all subfolders" Click="OnPakFolderCollapseAllClick" Style="{StaticResource OrionDropdownItem}" />
-                                    <MenuItem Header="Copy path" Click="OnPakFolderCopyPathClick" Style="{StaticResource OrionDropdownItem}" />
-                                </ContextMenu>
-                            </TreeView.ContextMenu>
-                            <TreeView.ItemContainerStyle>
-                                <Style TargetType="TreeViewItem">
-                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.TextMain}" />
-                                </Style>
-                            </TreeView.ItemContainerStyle>
-                            <TreeView.ItemTemplate>
-                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal" Margin="2,2">
-                                        <Image Source="{Binding IconUri}" Width="14" Height="14" Margin="0,0,6,0" />
-                                        <TextBlock Text="{Binding Name}" FontSize="11" />
-                                    </StackPanel>
-                                </HierarchicalDataTemplate>
-                            </TreeView.ItemTemplate>
-                        </TreeView>
-
-                        <DataGrid x:Name="PakFilesGrid" Grid.Column="1" ItemsSource="{Binding FilteredPakFiles}" AutoGenerateColumns="False" IsReadOnly="False"
-                                  EnableRowVirtualization="True" EnableColumnVirtualization="True"
-                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                  Background="#14161A" Foreground="{StaticResource Brush.TextMain}" RowBackground="#14161A" AlternatingRowBackground="#17191E"
-                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#20232B" HeadersVisibility="Column" BorderThickness="0,1,0,0" BorderBrush="#22252D"
-                                  MouseDoubleClick="OnPakFileDoubleClick">
-                            <DataGrid.ContextMenu>
-                                <ContextMenu Style="{StaticResource OrionDropdownMenu}">
-                                    <MenuItem Header="🔄 Replace This NMS Asset..." Click="OnPakReplaceAssetClick" Style="{StaticResource OrionDropdownItem}" BorderBrush="#10B981" FontWeight="SemiBold" />
-                                    <MenuItem Header="👁 Preview Asset" Click="OnPakPreviewMenuClick" Style="{StaticResource OrionDropdownItem}" />
-                                </ContextMenu>
-                            </DataGrid.ContextMenu>
-                            <DataGrid.Columns>
-                                <DataGridCheckBoxColumn Header="✓" Binding="{Binding IsChecked}" Width="28" />
-                                <DataGridTemplateColumn Header="File Name" Width="*">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal" Margin="2,2" ToolTip="{Binding ArchivePath}">
-                                                <Image Source="{Binding IconUri}" Width="15" Height="15" Margin="0,0,6,0" />
-                                                <TextBlock Text="{Binding DisplayLabel}" FontFamily="{StaticResource Font.Code}" FontSize="11" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="80" IsReadOnly="True" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Grid>
-                    <Border Grid.Row="3" Background="#111317" BorderBrush="#22252D" BorderThickness="0,1,0,0" Padding="10,0">
-                        <TextBlock Text="{Binding PakFilterSummary}" FontFamily="{StaticResource Font.Code}" FontSize="10" Foreground="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Thumb Grid.Column="0"
+                           Cursor="SizeWE"
+                           DragDelta="OnAssetBrowserResizeDrag"
+                           ToolTip="Drag to resize Asset Browser">
+                        <Thumb.Template>
+                            <ControlTemplate TargetType="Thumb">
+                                <Border x:Name="SplitterBd" Background="#111318" BorderBrush="#20242E" BorderThickness="0,0,1,0">
+                                    <Border x:Name="Grip" Width="2" Height="36" CornerRadius="1" Background="#353944" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="SplitterBd" Property="Background" Value="#171C26" />
+                                        <Setter TargetName="Grip" Property="Background" Value="{StaticResource Brush.AccentCyan}" />
+                                        <Setter TargetName="Grip" Property="Height" Value="56" />
+                                    </Trigger>
+                                    <Trigger Property="IsDragging" Value="True">
+                                        <Setter TargetName="SplitterBd" Property="Background" Value="#142234" />
+                                        <Setter TargetName="Grip" Property="Background" Value="{StaticResource Brush.AccentCyan}" />
+                                        <Setter TargetName="Grip" Property="Height" Value="80" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Thumb.Template>
+                    </Thumb>
+                    <controls:AssetBrowserPanel Grid.Column="1" DataContext="{Binding}" />
                 </Grid>
             </Border>
 

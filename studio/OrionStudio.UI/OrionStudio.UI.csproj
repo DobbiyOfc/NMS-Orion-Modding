@@ -28,6 +28,8 @@
     <Resource Include="..\Assets\iconbgexe.png" Link="Assets\iconbgexe.png" />
     <Resource Include="Assets\OrionStudio.ico" />
     <Resource Include="Assets\welcome-nms.jpg" />
+    <Resource Include="Assets\Templates\*.jpg" />
     <Resource Include="Syntax\*.xshd" />
+    <None Include="PreviewCache\**\*.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

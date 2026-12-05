@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Xml;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Highlighting.Xshd;
@@ -42,6 +45,11 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        EventManager.RegisterClassHandler(
+            typeof(UIElement),
+            UIElement.PreviewMouseWheelEvent,
+            new MouseWheelEventHandler(OnGlobalPreviewMouseWheel),
+            handledEventsToo: false);
         DispatcherUnhandledException += (_, args) =>
         {
             MessageBox.Show($"Orion Studio error:\n{args.Exception.Message}", "Orion Studio", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -86,6 +94,12 @@ public partial class App : Application
         win.Show();
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        OrionForgeViewModel.ClearSessionCache();
+        base.OnExit(e);
+    }
+
     private static void RegisterSyntax(string name, string resourceRelPath, string[] extensions)
     {
         var uri = new Uri($"pack://application:,,,/OrionStudio;component/{resourceRelPath}");
@@ -94,5 +108,28 @@ public partial class App : Application
         using var reader = XmlReader.Create(streamInfo.Stream);
         var def = HighlightingLoader.Load(reader, HighlightingManager.Instance);
         HighlightingManager.Instance.RegisterHighlighting(name, extensions, def);
+    }
+
+    private static void OnGlobalPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.Shift || e.Delta == 0)
+            return;
+
+        var current = e.OriginalSource as DependencyObject;
+        while (current is not null)
+        {
+            if (current is ScrollViewer sv && sv.ScrollableWidth > 0)
+            {
+                var step = -e.Delta / 120.0 * 48.0;
+                var target = Math.Clamp(sv.HorizontalOffset + step, 0, sv.ScrollableWidth);
+                sv.ScrollToHorizontalOffset(target);
+                e.Handled = true;
+                return;
+            }
+
+            current = current is Visual || current is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
     }
 }

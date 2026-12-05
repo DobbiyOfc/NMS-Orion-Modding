@@ -33,6 +33,8 @@ public partial class AssetPreviewWindow : Window
     private BitmapSource[] _vfxFlipbookFrames = [];
     private RadialGradientBrush? _vfxCachedGlowBrush;
     private MeshGeometry3D? _activeMeshGeometry;
+    private Model3DGroup? _rootAssemblyGroup;
+    private readonly List<(GeometryModel3D Model, Material OriginalMat, int Index)> _partModels = [];
     private bool _suppressClipEvent;
     private bool _isSeekingAudio;
     private double _vfxSpawnAccum;
@@ -44,6 +46,7 @@ public partial class AssetPreviewWindow : Window
     public event EventHandler<string>? RefreshUiPreviewRequested;
     public event EventHandler<int>? RegenerateProceduralAudioRequested;
     public event EventHandler? ReplaceRequested;
+    public event EventHandler? SaveAssemblyPatchRequested;
 
     public AssetPreviewWindow(AssetPreviewViewModel vm, AssetInspectorService? inspector = null)
     {
@@ -60,6 +63,8 @@ public partial class AssetPreviewWindow : Window
         {
             if (e.PropertyName == nameof(AssetPreviewViewModel.CurrentAnimFrame))
                 ApplyAnimationFrame(vm.CurrentAnimFrame);
+            else if (e.PropertyName is nameof(AssetPreviewViewModel.WholeModelScale) or nameof(AssetPreviewViewModel.WholeModelRotY) or nameof(AssetPreviewViewModel.ExplodeFactor))
+                ApplyLiveAssemblyTransformsAndMaterials();
         };
         Closed += (_, _) =>
         {
@@ -487,11 +492,14 @@ public partial class AssetPreviewWindow : Window
     private void RenderMesh3D()
     {
         _animatedSubmeshes.Clear();
+        _partModels.Clear();
+        _rootAssemblyGroup = null;
         if (_vm.Submeshes.Count > 0)
         {
             var group = new Model3DGroup();
-            foreach (var sm in _vm.Submeshes)
+            for (int smIdx = 0; smIdx < _vm.Submeshes.Count; smIdx++)
             {
+                var sm = _vm.Submeshes[smIdx];
                 if (sm.Positions.Length < 3 || sm.Indices.Length < 3) continue;
                 var smMesh = new MeshGeometry3D();
                 for (int i = 0; i + 2 < sm.Positions.Length; i += 3)
@@ -528,11 +536,19 @@ public partial class AssetPreviewWindow : Window
                     mg.Children.Add(new SpecularMaterial(Brushes.White, 30));
                     mat = mg;
                 }
-                group.Children.Add(new GeometryModel3D(smMesh, mat) { BackMaterial = mat });
+                var geo = new GeometryModel3D(smMesh, mat) { BackMaterial = mat };
+                group.Children.Add(geo);
+                _partModels.Add((geo, mat, smIdx));
                 _animatedSubmeshes.Add((smMesh, sm.Positions.Length / 3));
             }
+
+            foreach (var part in _vm.SceneParts)
+                part.PropertyChanged += (_, _) => ApplyLiveAssemblyTransformsAndMaterials();
+
+            _rootAssemblyGroup = group;
             _activeMeshGeometry = null;
             MeshHostVisual.Content = group;
+            ApplyLiveAssemblyTransformsAndMaterials();
             Viewport3D.ZoomExtents();
             return;
         }
@@ -1048,6 +1064,112 @@ public partial class AssetPreviewWindow : Window
         _vm.AddToProjectStatus = res.Ok
             ? $"✓ Copied {backendId} patch for '{res.PropertyName}' to clipboard!"
             : "ℹ Place cursor on a <Property name=\"...\" /> line first.";
+    }
+
+    private void ApplyLiveAssemblyTransformsAndMaterials()
+    {
+        if (_rootAssemblyGroup is null || _partModels.Count == 0) return;
+
+        var rootGroup = new Transform3DGroup();
+        rootGroup.Children.Add(new ScaleTransform3D(_vm.WholeModelScale, _vm.WholeModelScale, _vm.WholeModelScale));
+        rootGroup.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), _vm.WholeModelRotY)));
+        _rootAssemblyGroup.Transform = rootGroup;
+
+        bool anySolo = _vm.SceneParts.Any(p => p.IsSolo);
+        _rootAssemblyGroup.Children.Clear();
+
+        foreach (var (model, originalMat, idx) in _partModels)
+        {
+            if (idx < 0 || idx >= _vm.SceneParts.Count)
+            {
+                _rootAssemblyGroup.Children.Add(model);
+                continue;
+            }
+
+            var part = _vm.SceneParts[idx];
+            bool visible = anySolo ? part.IsSolo : part.IsVisible;
+            if (!visible) continue;
+
+            var partTf = new Transform3DGroup();
+            partTf.Children.Add(new ScaleTransform3D(part.PartScale, part.PartScale, part.PartScale, part.CenterX, part.CenterY, part.CenterZ));
+            double explodeDist = _vm.ExplodeFactor * 2.5;
+            partTf.Children.Add(new TranslateTransform3D(
+                part.OffsetX + part.ExplodeDirX * explodeDist,
+                part.OffsetY + part.ExplodeDirY * explodeDist,
+                part.OffsetZ + part.ExplodeDirZ * explodeDist));
+            model.Transform = partTf;
+
+            if (!string.IsNullOrWhiteSpace(part.TintHex))
+            {
+                try
+                {
+                    var color = (Color)ColorConverter.ConvertFromString(part.TintHex);
+                    var tinted = new MaterialGroup();
+                    tinted.Children.Add(new DiffuseMaterial(new SolidColorBrush(color)));
+                    tinted.Children.Add(new SpecularMaterial(Brushes.White, 30));
+                    model.Material = tinted;
+                    model.BackMaterial = tinted;
+                }
+                catch
+                {
+                    model.Material = originalMat;
+                    model.BackMaterial = originalMat;
+                }
+            }
+            else
+            {
+                model.Material = originalMat;
+                model.BackMaterial = originalMat;
+            }
+
+            _rootAssemblyGroup.Children.Add(model);
+        }
+    }
+
+    private void OnResetAssemblyClick(object sender, RoutedEventArgs e)
+    {
+        _vm.ResetAssemblyEdits();
+        ApplyLiveAssemblyTransformsAndMaterials();
+    }
+
+    private void OnShowAllPartsClick(object sender, RoutedEventArgs e)
+    {
+        foreach (var p in _vm.SceneParts)
+        {
+            p.IsVisible = true;
+            p.IsSolo = false;
+        }
+        ApplyLiveAssemblyTransformsAndMaterials();
+    }
+
+    private void OnPartSoloClick(object sender, RoutedEventArgs e)
+    {
+        ApplyLiveAssemblyTransformsAndMaterials();
+    }
+
+    private void OnPartTintClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedScenePart is null || sender is not Button btn) return;
+        _vm.SelectedScenePart.TintHex = btn.Tag as string ?? string.Empty;
+        ApplyLiveAssemblyTransformsAndMaterials();
+    }
+
+    private void OnRandomVariantClick(object sender, RoutedEventArgs e)
+    {
+        _vm.AssembleProceduralVariant(randomize: true);
+        ApplyLiveAssemblyTransformsAndMaterials();
+    }
+
+    private void OnCopyAssemblyPatchClick(object sender, RoutedEventArgs e)
+    {
+        var code = _vm.BuildOrionLuauPatchSnippet();
+        OrionStudio.UI.Services.SafeClipboard.TrySetText(code);
+        _vm.AssemblyStatusText = "✓ Copied Orion Luau assembly patch to clipboard!";
+    }
+
+    private void OnSaveAssemblyPatchClick(object sender, RoutedEventArgs e)
+    {
+        SaveAssemblyPatchRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();

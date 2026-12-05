@@ -130,6 +130,30 @@ public partial class BackstageView : UserControl
             vm.NmsGameDir = dlg.FolderName;
     }
 
+    private void OnBrowsePreviewCacheDirClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not BackstageViewModel vm) return;
+        var dlg = new OpenFolderDialog { Title = "Select Preview Cache Storage Folder" };
+        if (dlg.ShowDialog() == true)
+        {
+            vm.PreviewCacheDir = dlg.FolderName;
+            OrionStudio.UI.Services.FastPreviewService.SetCacheRoot(dlg.FolderName);
+        }
+    }
+
+    private void OnOpenPreviewCacheFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dir = (DataContext as BackstageViewModel)?.PreviewCacheDir;
+        if (string.IsNullOrWhiteSpace(dir))
+            dir = OrionStudio.UI.Services.FastPreviewService.CacheRoot;
+        System.IO.Directory.CreateDirectory(dir);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = dir,
+            UseShellExecute = true
+        });
+    }
+
     private void OnBrowseSdkDirClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not BackstageViewModel vm) return;

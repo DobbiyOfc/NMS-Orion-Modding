@@ -46,6 +46,14 @@ public sealed class StudioSettings
 
     [JsonPropertyName("onboarding_completed")]
     public bool OnboardingCompleted { get; set; } = false;
+
+    [JsonPropertyName("preview_cache_dir")]
+    public string PreviewCacheDir { get; set; } = string.Empty;
+
+    public string GetEffectivePreviewCacheDir() =>
+        string.IsNullOrWhiteSpace(PreviewCacheDir)
+            ? Path.Combine(AppContext.BaseDirectory, "PreviewCache")
+            : PreviewCacheDir.Trim();
 }
 
 public sealed class StudioSettingsService
