@@ -10,10 +10,10 @@ jobs:
   native-and-sdk:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -55,7 +55,7 @@ jobs:
           .\.venv\Scripts\python.exe toolchain\scripts\package_release.py --target core
 
       - name: Upload OrionCore Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: OrionCore-win64
           path: dist/OrionCore-v*-win64.*
@@ -71,15 +71,15 @@ jobs:
   studio:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -98,7 +98,7 @@ jobs:
           python toolchain/scripts/package_release.py --target studio
 
       - name: Upload Orion Studio Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Orion-Studio-win64
           path: dist/Orion-Studio-v*-win64.*
@@ -107,15 +107,15 @@ jobs:
     needs: [native-and-sdk, studio]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
       - name: Download Core and Studio Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           path: dist
           merge-multiple: true
@@ -138,7 +138,7 @@ jobs:
           }
 
       - name: Upload Unified Complete Release Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: NMS-Orion-Complete-win64
           path: dist/NMS-Orion-Complete-v*-win64.*
