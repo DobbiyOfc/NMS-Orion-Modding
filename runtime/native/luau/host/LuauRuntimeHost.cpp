@@ -133,6 +133,11 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
     lua_pushcfunction(L, l_audio_setPaused, "setPaused");         lua_setfield(L, -2, "setPaused");
     lua_pushcfunction(L, l_audio_isPlaying, "isPlaying");         lua_setfield(L, -2, "isPlaying");
     lua_pushcfunction(L, l_audio_getPositionMs, "getPositionMs"); lua_setfield(L, -2, "getPositionMs");
+    lua_pushcfunction(L, l_audio_getDurationMs, "getDurationMs"); lua_setfield(L, -2, "getDurationMs");
+    lua_pushcfunction(L, l_audio_fade, "fade");                   lua_setfield(L, -2, "fade");
+    lua_pushcfunction(L, l_audio_analyzeAsset, "analyzeAsset");   lua_setfield(L, -2, "analyzeAsset");
+    lua_pushcfunction(L, l_audio_getWwiseRTPC, "getWwiseRTPC");   lua_setfield(L, -2, "getWwiseRTPC");
+    lua_pushcfunction(L, l_audio_getWwiseState, "getWwiseState"); lua_setfield(L, -2, "getWwiseState");
     lua_pushcfunction(L, l_audio_seekMs, "seekMs");               lua_setfield(L, -2, "seekMs");
     lua_pushcfunction(L, l_audio_setPosition3D, "setPosition3D"); lua_setfield(L, -2, "setPosition3D");
     lua_pushcfunction(L, l_audio_setListener3D, "setListener3D");       lua_setfield(L, -2, "setListener3D");
@@ -150,6 +155,7 @@ void OrionLuauHost::PushOrionV1Api(LuauModInstance* mod, lua_State* L) {
     lua_pushcfunction(L, l_game_getDiagnostics, "getDiagnostics");   lua_setfield(L, -2, "getDiagnostics");
     lua_pushcfunction(L, l_game_getFrontendState, "getFrontendState"); lua_setfield(L, -2, "getFrontendState");
     lua_pushcfunction(L, l_game_getActivePage, "getActivePage");     lua_setfield(L, -2, "getActivePage");
+    lua_pushcfunction(L, l_game_isNearSettlement, "isNearSettlement"); lua_setfield(L, -2, "isNearSettlement");
     lua_pushcfunction(L, l_game_awardUnits, "awardUnits");           lua_setfield(L, -2, "awardUnits");
     lua_pushcfunction(L, l_game_awardNanites, "awardNanites");       lua_setfield(L, -2, "awardNanites");
     lua_setfield(L, -2, "game");

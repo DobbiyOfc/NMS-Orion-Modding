@@ -265,18 +265,32 @@ export type InputService = {
 	GetGamepadState: (self: InputService, index?: number) -> any,
 }
 
+export type AudioAnalysis = {
+	valid: boolean,
+	durationMs: number,
+	rms: number,
+	peak: number,
+	energy: number,
+}
+
 export type SoundService = {
 	ClassName: "SoundService",
 	PulseMusicEnabled: boolean,
-	PlayAsset: (self: SoundService, relPath: string, volume?: number, loop?: boolean) -> any,
+	NativeMusicEvent: Signal<any>,
+	PlayAsset: (self: SoundService, relPath: string, volume?: number, loop?: boolean, opts?: { stream: boolean?, bypassMuffle: boolean? }) -> any,
 	PlayFromMemory: (self: SoundService, data: string, volume?: number, loop?: boolean) -> any,
 	Play3D: (self: SoundService, relPath: string, pos: Vector3, volume?: number, loop?: boolean) -> any,
 	Stop: (self: SoundService, soundId: any) -> (),
 	SetVolume: (self: SoundService, soundId: any, volume: number) -> boolean,
+	Fade: (self: SoundService, soundId: any, targetVolume: number, fadeMs?: number) -> boolean,
 	SetPaused: (self: SoundService, soundId: any, paused: boolean) -> boolean,
 	IsPlaying: (self: SoundService, soundId: any) -> boolean,
 	GetPositionMs: (self: SoundService, soundId: any) -> number,
+	GetDurationMs: (self: SoundService, soundId: any) -> number,
 	SeekMs: (self: SoundService, soundId: any, ms: number) -> boolean,
+	AnalyzeAsset: (self: SoundService, relPath: string) -> AudioAnalysis,
+	GetWwiseRTPC: (self: SoundService, name: string) -> number?,
+	GetWwiseState: (self: SoundService, group: string) -> number?,
 	SetPosition3D: (self: SoundService, soundId: any, pos: Vector3) -> boolean,
 	SetListener3D: (self: SoundService, pos: Vector3, fwd: Vector3) -> boolean,
 	PlayNativeSFX: (self: SoundService, eventName: string, gameObjId?: number) -> any,

@@ -77,7 +77,7 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
 #if defined(__SANITIZE_ADDRESS__)
     constexpr double kBootBudgetSec = 0.500;
 #else
-    constexpr double kBootBudgetSec = 0.050;
+    constexpr double kBootBudgetSec = 0.250;
 #endif
     inst->deadline_sec = NowSeconds() + kBootBudgetSec;
     lua_pushcfunction(L, l_require, "require");
@@ -195,7 +195,7 @@ bool OrionLuauHost::BootPackage(LoadedPackage pkg, std::string& out_error) {
         }
     }
 
-    if (!CallModLifecycle(inst.get(), "onBoot", 50.0)) {
+    if (!CallModLifecycle(inst.get(), "onBoot", 500.0)) {
         orion::diagnostics::ModHealthRegistry::Instance().RecordModDegraded(
             mod_id, "ON_BOOT_ERROR", "onBoot lifecycle callback failed", "onBoot");
     } else {
@@ -501,7 +501,7 @@ void OrionLuauHost::DispatchUIAndEvents() {
             auto hk_it = frame_hotkeys.find(hk.vk);
             if (hk_it != frame_hotkeys.end() && hk_it->second > 0) {
                 lua_getref(L, hk.fn_ref);
-                mod->deadline_sec = NowSeconds() + 0.025;
+                mod->deadline_sec = NowSeconds() + 0.060;
                 if (lua_pcall(L, 0, 0, 0) != LUA_OK) {
                     const char* err = lua_tostring(L, -1);
                     api_->Log("ERROR", mod->mod_id, std::string("Hotkey error: ") + (err ? err : ""));

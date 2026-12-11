@@ -146,8 +146,7 @@ static std::wstring ResolveOrionCoreDllPath(HMODULE self_mod) {
     return dir + L"\\runtime\\OrionCore.dll";
 }
 
-static DWORD WINAPI OrionAutoLoaderThread(LPVOID param) {
-    HMODULE self_mod = reinterpret_cast<HMODULE>(param);
+static DWORD OrionAutoLoaderBody(HMODULE self_mod) {
     if (g_stop_event && WaitForSingleObject(g_stop_event, 0) == WAIT_OBJECT_0) {
         return 0;
     }
@@ -164,18 +163,18 @@ static DWORD WINAPI OrionAutoLoaderThread(LPVOID param) {
     HMODULE hOrion = LoadLibraryW(dll_path.c_str());
     if (!hOrion) return 1;
 
-    using InstallVkFn_t = int(__cdecl*)();
-    auto fn_vk = reinterpret_cast<InstallVkFn_t>(GetProcAddress(hOrion, "Orion_InstallVulkanShaderHook"));
-    if (fn_vk) {
-        fn_vk();
-    }
-
     // Wait explicitly for NMS.exe to create a visible top-level window (bounded at 15s)
-    // instead of relying on fixed blind delays.
+    // before installing any graphics/shader hooks or booting mods.
     if (!WaitForGameWindowReady(15000)) {
         if (g_stop_event && WaitForSingleObject(g_stop_event, 0) == WAIT_OBJECT_0) {
             return 0;
         }
+    }
+
+    using InstallVkFn_t = int(__cdecl*)();
+    auto fn_vk = reinterpret_cast<InstallVkFn_t>(GetProcAddress(hOrion, "Orion_InstallVulkanShaderHook"));
+    if (fn_vk) {
+        fn_vk();
     }
 
     using BootFn_t = DWORD(WINAPI*)(LPVOID);
@@ -184,6 +183,15 @@ static DWORD WINAPI OrionAutoLoaderThread(LPVOID param) {
         fn_boot(nullptr);
     }
     return 0;
+}
+
+static DWORD WINAPI OrionAutoLoaderThread(LPVOID param) {
+    HMODULE self_mod = reinterpret_cast<HMODULE>(param);
+    __try {
+        return OrionAutoLoaderBody(self_mod);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 1;
+    }
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID lpReserved) {

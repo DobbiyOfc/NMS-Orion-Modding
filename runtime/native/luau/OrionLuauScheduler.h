@@ -202,7 +202,7 @@ private:
 
             if (!ok) {
                 st.budget_overruns++;
-                if (st.budget_overruns >= 10) {
+                if (st.budget_overruns >= 50) {
                     st.suspended = true;
                 }
             }
@@ -216,7 +216,7 @@ private:
         }
     }
 
-    double global_frame_budget_ms_ = 2.0; // Total mod CPU budget per frame
+    double global_frame_budget_ms_ = 25.0; // Total mod CPU budget per frame
     uint64_t next_id_ = 0;
     std::vector<ScheduledCallback> tasks_;
     std::unordered_map<std::string, ModBudgetStats> stats_;

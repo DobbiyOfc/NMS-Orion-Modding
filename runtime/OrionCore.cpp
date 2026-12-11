@@ -80,6 +80,11 @@ static uintptr_t g_off_solar_planet_count       = 0;
 static uintptr_t g_off_planet_stride            = 0;
 static uintptr_t g_off_planet_biome             = 0;
 static uintptr_t g_off_planet_sub_biome         = 0;
+static uintptr_t g_off_solar_is_storm           = 0x524780;
+static uintptr_t g_off_gapp_storm_strength      = 0x57A5AC;
+static uintptr_t g_off_gapp_player_pos          = 0x72D1F0;
+static uintptr_t g_off_planet_buildings_count   = 0x69DC;
+static uintptr_t g_off_planet_buildings_ptr     = 0x69E0;
 static uintptr_t g_off_ship_refresh_flag        = 0;
 static uintptr_t g_off_user_settings            = 0x30E9F8;
 static uintptr_t g_off_us_music_vol             = 0x6D08;
@@ -523,6 +528,35 @@ static void ResolveAllRVAsDynamic(uintptr_t nms_base) {
             g_off_planet_sub_biome   = *reinterpret_cast<const uint32_t*>(fn + 47);
             g_off_planet_biome       = *reinterpret_cast<const uint32_t*>(fn + 55);
         }
+
+        // 2d-bis. Dynamically resolve SolarSystem storm flag + Environment storm strength
+        uintptr_t rva_storm = find_rva({
+            0x48,0x8B,0x81,-1,-1,-1,0x00,
+            0x80,0xB8,-1,-1,-1,0x00,0x00,
+            0x0F,0x84,-1,-1,-1,-1,
+            0xF3,0x0F,0x10,0x81,-1,-1,-1,0x00
+        });
+        if (rva_storm) {
+            const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_storm);
+            uint32_t ss_off = *reinterpret_cast<const uint32_t*>(fn + 3);
+            uint32_t st_off = *reinterpret_cast<const uint32_t*>(fn + 9);
+            uint32_t str_off = *reinterpret_cast<const uint32_t*>(fn + 24);
+            if (!g_off_solar_system && ss_off >= 0x10000) g_off_solar_system = ss_off;
+            if (st_off >= 0x10000) g_off_solar_is_storm = st_off;
+            if (str_off >= 0x10000) g_off_gapp_storm_strength = str_off;
+        }
+
+        // 2d-ter. Dynamically resolve Player world position offset from cGcGenericSectionConditionNearSettlement
+        uintptr_t rva_settle = find_rva({
+            0x48,0xB8,0x00,0x00,0x00,0x00,0xF0,0xFF,0x07,0x0E
+        });
+        if (rva_settle) {
+            const uint8_t* fn = reinterpret_cast<const uint8_t*>(nms_base + rva_settle);
+            if (fn[10] == 0x44 && fn[11] == 0x0F && fn[12] == 0x10 && fn[13] == 0x83) {
+                uint32_t pos_off = *reinterpret_cast<const uint32_t*>(fn + 14);
+                if (pos_off >= 0x10000) g_off_gapp_player_pos = pos_off;
+            }
+        }
     }
 
     // 2e. Dynamically resolve WantedLevel + SpaceBattle + SpaceCombat offsets via AOB
@@ -895,6 +929,9 @@ using fn_GlfwSetInputMode    = void(*)(void* win, int32_t mode, int32_t value);
 using fn_GlfwSetCursorPos    = void(*)(void* win, double x, double y);
 using fn_AkPostEventStr      = uint32_t(*)(const char* eventName, uint64_t gameObjId, uint32_t flags,
                                            void* callback, void* cookie, uint32_t externals, void* extInfo, uint32_t playingId);
+using fn_AkSetStateStr         = int32_t(*)(const char* stateGroup, const char* stateValue);
+using fn_AkGetStateStr         = int32_t(*)(const char* stateGroup, uint32_t* outStateId);
+using fn_AkGetRTPCValueStr     = int32_t(*)(const char* rtpcName, uint64_t gameObjId, uint32_t playingId, float* outValue, int32_t* outValueType);
 
 static fn_TkAlloc           p_TkAlloc          = nullptr;
 static fn_NGuiLayerCtor     p_NGuiLayerCtor    = nullptr;
@@ -910,6 +947,11 @@ static fn_GetWindowHolder   p_GetWindowHolder  = nullptr;
 static fn_GlfwSetInputMode  p_GlfwSetInputMode = nullptr;
 static fn_GlfwSetCursorPos  p_GlfwSetCursorPos = nullptr;
 static fn_AkPostEventStr    p_AkPostEventStr   = nullptr;
+static fn_AkPostEventStr    orig_AkPostEventStr = nullptr;
+static fn_AkSetStateStr     p_AkSetStateStr    = nullptr;
+static fn_AkSetStateStr     orig_AkSetStateStr = nullptr;
+static fn_AkGetStateStr     p_AkGetStateStr    = nullptr;
+static fn_AkGetRTPCValueStr p_AkGetRTPCValueStr = nullptr;
 
 // ============================================================================
 // Coexistence-Safe x64 Inline Detour (Chains cleanly with pyMHF/MinHook/ReShade)
@@ -923,6 +965,39 @@ using orion::core::IsOurDetourStillActive;
 static HookEntry g_hookLoadMeta;
 static HookEntry g_hookNGuiRender;
 static HookEntry g_hookInputUpdate;
+static HookEntry g_hookAkPostEvent;
+static HookEntry g_hookAkSetState;
+
+static std::string EscapeJsonStrBasic(const char* s) {
+    if (!s) return "";
+    std::string out;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(s); *p; ++p) {
+        if (*p == '"' || *p == '\\') { out.push_back('\\'); out.push_back(static_cast<char>(*p)); }
+        else if (*p >= 0x20) out.push_back(static_cast<char>(*p));
+    }
+    return out;
+}
+
+static uint32_t Hook_AkPostEventStr(const char* eventName, uint64_t gameObjId, uint32_t flags,
+                                    void* callback, void* cookie, uint32_t externals, void* extInfo, uint32_t playingId) {
+    if (eventName && (std::strncmp(eventName, "MUS_", 4) == 0 ||
+                      std::strncmp(eventName, "Music_", 6) == 0 ||
+                      std::strncmp(eventName, "SETTLEMENT_", 11) == 0 ||
+                      std::strncmp(eventName, "STORM_", 6) == 0)) {
+        std::string payload = "{\"kind\":\"event\",\"event\":\"" + EscapeJsonStrBasic(eventName) + "\"}";
+        g_event_queue_v2.Push("NativeMusicEvent", "wwise", payload);
+    }
+    return orig_AkPostEventStr ? orig_AkPostEventStr(eventName, gameObjId, flags, callback, cookie, externals, extInfo, playingId) : 0;
+}
+
+static int32_t Hook_AkSetStateStr(const char* stateGroup, const char* stateValue) {
+    if (stateGroup && stateValue) {
+        std::string payload = "{\"kind\":\"state\",\"group\":\"" + EscapeJsonStrBasic(stateGroup) +
+                              "\",\"state\":\"" + EscapeJsonStrBasic(stateValue) + "\"}";
+        g_event_queue_v2.Push("NativeMusicEvent", "wwise", payload);
+    }
+    return orig_AkSetStateStr ? orig_AkSetStateStr(stateGroup, stateValue) : 2;
+}
 static HookEntry g_hookFrontendUpd;
 static HookEntry g_hookSimpleDoAct;
 static HookEntry g_hookShipMeshRef;
@@ -1195,6 +1270,101 @@ static bool ContainsIgnoreCase(const char* haystack, const char* needle) {
     for (auto& c : h) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     for (auto& c : n) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return h.find(n) != std::string::npos;
+}
+
+struct MemorySoundData {
+    std::vector<uint8_t> bytes;
+    ma_decoder decoder{};
+};
+static std::unordered_map<int32_t, MemorySoundData*> g_mem_sounds;
+
+static std::wstring Utf8ToWideAudio(const char* utf8) {
+    if (!utf8 || !utf8[0]) return {};
+    int needed = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    if (needed <= 1) return {};
+    std::wstring out(static_cast<size_t>(needed - 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8, -1, out.data(), needed);
+    return out;
+}
+
+static bool AnalyzeDecoderMetrics(ma_decoder* dec, int32_t* out_duration_ms, float* out_rms, float* out_peak, float* out_energy) {
+    if (!dec) return false;
+    ma_uint64 total_frames = 0;
+    ma_decoder_get_length_in_pcm_frames(dec, &total_frames);
+    constexpr ma_uint32 kSampleRate = 22050;
+    constexpr ma_uint64 kWinFrames = 1102; // ~50 ms window
+    std::vector<float> buf(kWinFrames, 0.0f);
+
+    double sum_sq = 0.0;
+    double peak = 0.0;
+    double prev_win_rms = 0.0;
+    double flux_sum = 0.0;
+    ma_uint64 total_read = 0;
+    ma_uint64 win_count = 0;
+
+    auto scan_segment = [&](ma_uint64 max_frames) {
+        ma_uint64 seg_read = 0;
+        bool first_win = true;
+        while (seg_read < max_frames) {
+            ma_uint64 to_read = (max_frames - seg_read) < kWinFrames ? (max_frames - seg_read) : kWinFrames;
+            ma_uint64 frames_read = 0;
+            ma_result r = ma_decoder_read_pcm_frames(dec, buf.data(), to_read, &frames_read);
+            if (frames_read == 0) break;
+            double win_sq = 0.0;
+            for (ma_uint64 i = 0; i < frames_read; ++i) {
+                double s = static_cast<double>(buf[static_cast<size_t>(i)]);
+                double a = s < 0.0 ? -s : s;
+                if (a > peak) peak = a;
+                win_sq += s * s;
+            }
+            sum_sq += win_sq;
+            total_read += frames_read;
+            seg_read += frames_read;
+            double win_rms = std::sqrt(win_sq / static_cast<double>(frames_read));
+            if (!first_win) {
+                double diff = win_rms - prev_win_rms;
+                if (diff > 0.0) flux_sum += diff;
+            }
+            first_win = false;
+            prev_win_rms = win_rms;
+            ++win_count;
+            if (r != MA_SUCCESS) break;
+        }
+    };
+
+    // Fast representative sampling: if track > 12s, sample 3 windows of 3s (at 20%, 45%, 70%)
+    // so analysis finishes in ~2-3ms instead of exceeding Luau frame budgets on long tracks.
+    constexpr ma_uint64 kSampleChunkFrames = kSampleRate * 3;
+    if (total_frames > kSampleRate * 12) {
+        const double offsets[3] = { 0.20, 0.45, 0.70 };
+        for (double frac : offsets) {
+            ma_uint64 target = static_cast<ma_uint64>(static_cast<double>(total_frames) * frac);
+            if (ma_decoder_seek_to_pcm_frame(dec, target) == MA_SUCCESS) {
+                scan_segment(kSampleChunkFrames);
+            }
+        }
+    } else {
+        scan_segment(kSampleRate * 12);
+    }
+
+    ma_uint64 final_frames = total_frames > 0 ? total_frames : total_read;
+    int32_t dur_ms = static_cast<int32_t>((static_cast<double>(final_frames) / static_cast<double>(kSampleRate)) * 1000.0);
+    float rms = total_read > 0 ? static_cast<float>(std::sqrt(sum_sq / static_cast<double>(total_read))) : 0.0f;
+    float mean_flux = win_count > 1 ? static_cast<float>(flux_sum / static_cast<double>(win_count - 1)) : 0.0f;
+
+    float rms_norm = rms / 0.25f;
+    if (rms_norm > 1.0f) rms_norm = 1.0f;
+    float flux_norm = mean_flux / 0.035f;
+    if (flux_norm > 1.0f) flux_norm = 1.0f;
+    float energy = 0.55f * rms_norm + 0.45f * flux_norm;
+    if (energy < 0.0f) energy = 0.0f;
+    if (energy > 1.0f) energy = 1.0f;
+
+    if (out_duration_ms) *out_duration_ms = dur_ms;
+    if (out_rms) *out_rms = rms;
+    if (out_peak) *out_peak = static_cast<float>(peak);
+    if (out_energy) *out_energy = energy;
+    return total_read > 0;
 }
 
 static void ApplyTextToNativeLayer(NativeModLayer& mod_layer, const std::string& elem_id, const std::string& val) {
@@ -1488,7 +1658,10 @@ static void Hook_LoadFromMetadata(void* layer, const char* filename, bool useCac
         ContainsIgnoreCase(filename, "Portal") ||
         ContainsIgnoreCase(filename, "SwapPage") ||
         ContainsIgnoreCase(filename, "Shop") ||
-        ContainsIgnoreCase(filename, "Popup_BuySell")) {
+        ContainsIgnoreCase(filename, "Popup_BuySell") ||
+        ContainsIgnoreCase(filename, "BOOTSLOT") ||
+        ContainsIgnoreCase(filename, "ROOTMENU") ||
+        ContainsIgnoreCase(filename, "USERTITLESCREEN")) {
         {
             std::lock_guard<std::mutex> lk(g_core_mtx);
             g_active_frontend_page = filename;
@@ -1985,6 +2158,12 @@ __declspec(dllexport) bool Orion_Init(uintptr_t nms_base) {
                 hNms,
                 "?PostEvent@SoundEngine@AK@@YAKPEBD_KKP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@ZPEAXKPEAUAkExternalSourceInfo@@K@Z"));
         }
+        p_AkSetStateStr = reinterpret_cast<fn_AkSetStateStr>(GetProcAddress(
+            hNms, "?SetState@SoundEngine@AK@@YA?AW4AKRESULT@@PEBD0@Z"));
+        p_AkGetStateStr = reinterpret_cast<fn_AkGetStateStr>(GetProcAddress(
+            hNms, "?GetState@Query@SoundEngine@AK@@YA?AW4AKRESULT@@PEBDAEAI@Z"));
+        p_AkGetRTPCValueStr = reinterpret_cast<fn_AkGetRTPCValueStr>(GetProcAddress(
+            hNms, "?GetRTPCValue@Query@SoundEngine@AK@@YA?AW4AKRESULT@@PEBD_KIAEAMAEAW4RTPCValue_type@123@@Z"));
     }
 
     // Fail-safe hook installation: never crash NMS if any AOB failed or user disabled a hook in orion_offsets.ini
@@ -1993,6 +2172,16 @@ __declspec(dllexport) bool Orion_Init(uintptr_t nms_base) {
         LogLayerEvent("[SAFE_MODE] safe_mode=true in orion_offsets.ini — skipping native hooks");
         g_initialized.store(true);
         return true;
+    }
+    if (ext_cfg.IsHookEnabled("wwise_music_observer", true)) {
+        if (p_AkPostEventStr) {
+            InstallDetour(reinterpret_cast<uintptr_t>(p_AkPostEventStr), reinterpret_cast<void*>(&Hook_AkPostEventStr), 14,
+                          g_hookAkPostEvent, reinterpret_cast<void**>(&orig_AkPostEventStr));
+        }
+        if (p_AkSetStateStr) {
+            InstallDetour(reinterpret_cast<uintptr_t>(p_AkSetStateStr), reinterpret_cast<void*>(&Hook_AkSetStateStr), 14,
+                          g_hookAkSetState, reinterpret_cast<void**>(&orig_AkSetStateStr));
+        }
     }
     if (ext_cfg.IsHookEnabled("ngui_ui", true)) {
         if (!g_rva_ngui_load_from_metadata || !g_rva_ngui_element_render) {
@@ -2061,6 +2250,8 @@ __declspec(dllexport) void Orion_Shutdown() {
         }
         g_orig_wndproc = nullptr;
     }
+    RemoveDetour(g_hookAkSetState);
+    RemoveDetour(g_hookAkPostEvent);
     RemoveDetour(g_hookShipMeshRef);
     RemoveDetour(g_hookSimpleDoAct);
     RemoveDetour(g_hookFrontendUpd);
@@ -2093,6 +2284,17 @@ __declspec(dllexport) void Orion_Shutdown() {
             }
         }
         g_sounds.clear();
+        for (auto& kv : g_mem_sounds) {
+            if (kv.second) {
+                ma_decoder_uninit(&kv.second->decoder);
+                delete kv.second;
+            }
+        }
+        g_mem_sounds.clear();
+        if (g_music_lpf_ready) {
+            ma_lpf_node_uninit(&g_music_lpf_node, nullptr);
+            g_music_lpf_ready = false;
+        }
         if (g_audio_ready) {
             ma_engine_uninit(&g_ma_engine);
             g_audio_ready = false;
@@ -2199,23 +2401,19 @@ __declspec(dllexport) int32_t Orion_ConsumeButtonClicks(const char* layer_name, 
     return 0;
 }
 
-struct MemorySoundData {
-    std::vector<uint8_t> bytes;
-    ma_decoder decoder{};
-};
-static std::unordered_map<int32_t, MemorySoundData*> g_mem_sounds;
-
-__declspec(dllexport) int32_t Orion_PlaySound(const char* file_path, float volume, bool loop) {
-    if (!file_path) return 0;
+__declspec(dllexport) int32_t Orion_PlaySoundEx(const char* utf8_path, float volume, bool loop, bool stream, bool bypass_muffle) {
+    if (!utf8_path) return 0;
+    std::wstring wpath = Utf8ToWideAudio(utf8_path);
+    if (wpath.empty()) return 0;
     std::lock_guard<std::mutex> alk(g_audio_mtx);
     if (!g_audio_ready) return 0;
     auto* snd = new ma_sound{};
-    ma_uint32 flags = MA_SOUND_FLAG_ASYNC;
-    if (ma_sound_init_from_file(&g_ma_engine, file_path, flags, nullptr, nullptr, snd) != MA_SUCCESS) {
+    ma_uint32 flags = MA_SOUND_FLAG_ASYNC | (stream ? MA_SOUND_FLAG_STREAM : 0);
+    if (ma_sound_init_from_file_w(&g_ma_engine, wpath.c_str(), flags, nullptr, nullptr, snd) != MA_SUCCESS) {
         delete snd;
         return 0;
     }
-    if (g_music_lpf_ready) {
+    if (!bypass_muffle && g_music_lpf_ready) {
         ma_node_attach_output_bus(snd, 0, &g_music_lpf_node, 0);
     }
     ma_sound_set_volume(snd, volume);
@@ -2226,7 +2424,11 @@ __declspec(dllexport) int32_t Orion_PlaySound(const char* file_path, float volum
     return id;
 }
 
-__declspec(dllexport) int32_t Orion_PlaySoundFromMemory(const uint8_t* data, uint32_t len, float volume, bool loop) {
+__declspec(dllexport) int32_t Orion_PlaySound(const char* file_path, float volume, bool loop) {
+    return Orion_PlaySoundEx(file_path, volume, loop, false, false);
+}
+
+__declspec(dllexport) int32_t Orion_PlaySoundFromMemoryEx(const uint8_t* data, uint32_t len, float volume, bool loop, bool bypass_muffle) {
     if (!data || len == 0) return 0;
     std::lock_guard<std::mutex> alk(g_audio_mtx);
     if (!g_audio_ready) return 0;
@@ -2243,7 +2445,7 @@ __declspec(dllexport) int32_t Orion_PlaySoundFromMemory(const uint8_t* data, uin
         delete snd;
         return 0;
     }
-    if (g_music_lpf_ready) {
+    if (!bypass_muffle && g_music_lpf_ready) {
         ma_node_attach_output_bus(snd, 0, &g_music_lpf_node, 0);
     }
     ma_sound_set_volume(snd, volume);
@@ -2253,6 +2455,10 @@ __declspec(dllexport) int32_t Orion_PlaySoundFromMemory(const uint8_t* data, uin
     g_sounds[id] = snd;
     g_mem_sounds[id] = mem;
     return id;
+}
+
+__declspec(dllexport) int32_t Orion_PlaySoundFromMemory(const uint8_t* data, uint32_t len, float volume, bool loop) {
+    return Orion_PlaySoundFromMemoryEx(data, len, volume, loop, false);
 }
 
 __declspec(dllexport) bool Orion_SetAudioMuffle(float amount) {
@@ -2337,6 +2543,75 @@ __declspec(dllexport) int32_t Orion_GetSoundPositionMs(int32_t sound_id) {
     float sec = 0.0f;
     if (ma_sound_get_cursor_in_seconds(it->second, &sec) != MA_SUCCESS || sec < 0.0f) return 0;
     return static_cast<int32_t>(sec * 1000.0f);
+}
+
+__declspec(dllexport) int32_t Orion_GetSoundDurationMs(int32_t sound_id) {
+    std::lock_guard<std::mutex> alk(g_audio_mtx);
+    auto it = g_sounds.find(sound_id);
+    if (it == g_sounds.end() || !it->second) return 0;
+    float sec = 0.0f;
+    if (ma_sound_get_length_in_seconds(it->second, &sec) != MA_SUCCESS || sec <= 0.0f) return 0;
+    return static_cast<int32_t>(sec * 1000.0f);
+}
+
+__declspec(dllexport) bool Orion_FadeSound(int32_t sound_id, float target_vol, int32_t fade_ms) {
+    std::lock_guard<std::mutex> alk(g_audio_mtx);
+    auto it = g_sounds.find(sound_id);
+    if (it == g_sounds.end() || !it->second) return false;
+    float clamped = target_vol < 0.0f ? 0.0f : (target_vol > 2.0f ? 2.0f : target_vol);
+    float cur = ma_sound_get_volume(it->second);
+    ma_uint64 ms = fade_ms > 0 ? static_cast<ma_uint64>(fade_ms) : 0;
+    ma_sound_set_fade_in_milliseconds(it->second, cur, clamped, ms);
+    return true;
+}
+
+__declspec(dllexport) bool Orion_AnalyzeAudioFile(const char* utf8_path, int32_t* out_duration_ms, float* out_rms, float* out_peak, float* out_energy) {
+    if (!utf8_path) return false;
+    std::wstring wpath = Utf8ToWideAudio(utf8_path);
+    if (wpath.empty()) return false;
+    ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 1, 22050);
+    ma_decoder dec{};
+    if (ma_decoder_init_file_w(wpath.c_str(), &cfg, &dec) != MA_SUCCESS) return false;
+    bool ok = AnalyzeDecoderMetrics(&dec, out_duration_ms, out_rms, out_peak, out_energy);
+    ma_decoder_uninit(&dec);
+    return ok;
+}
+
+__declspec(dllexport) bool Orion_AnalyzeAudioMemory(const uint8_t* data, uint32_t len, int32_t* out_duration_ms, float* out_rms, float* out_peak, float* out_energy) {
+    if (!data || len == 0) return false;
+    ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 1, 22050);
+    ma_decoder dec{};
+    if (ma_decoder_init_memory(data, len, &cfg, &dec) != MA_SUCCESS) return false;
+    bool ok = AnalyzeDecoderMetrics(&dec, out_duration_ms, out_rms, out_peak, out_energy);
+    ma_decoder_uninit(&dec);
+    return ok;
+}
+
+__declspec(dllexport) bool Orion_WwiseGetRTPC(const char* name, float* out_value) {
+    if (!name || !name[0] || !p_AkGetRTPCValueStr || !out_value) return false;
+    float val = 0.0f;
+    int32_t vtype = 0;
+    __try {
+        int32_t res = p_AkGetRTPCValueStr(name, 0xFFFFFFFFFFFFFFFFULL, 0, &val, &vtype);
+        if (res == 1) { // AK_Success
+            *out_value = val;
+            return true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
+}
+
+__declspec(dllexport) bool Orion_WwiseGetState(const char* group, uint32_t* out_state_id) {
+    if (!group || !group[0] || !p_AkGetStateStr || !out_state_id) return false;
+    uint32_t st = 0;
+    __try {
+        int32_t res = p_AkGetStateStr(group, &st);
+        if (res == 1) { // AK_Success
+            *out_state_id = st;
+            return true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
 }
 
 __declspec(dllexport) bool Orion_SeekSoundMs(int32_t sound_id, int32_t ms) {
@@ -2536,6 +2811,112 @@ __declspec(dllexport) int32_t Orion_GetLiveTelemetry(
     }
     if (out_planet_idx) *out_planet_idx = planet_idx;
     return flags;
+}
+
+__declspec(dllexport) bool Orion_IsStormActive(float* out_strength) {
+    if (out_strength) *out_strength = 0.0f;
+    if (!g_nms_base_cached || !g_rva_gapplication || !g_off_solar_system ||
+        !g_off_solar_is_storm || !g_off_gapp_storm_strength) {
+        return false;
+    }
+    uint64_t app_val = 0;
+    if (!Orion_SafeReadU64(g_nms_base_cached + g_rva_gapplication, &app_val) || app_val <= 0x10000ULL) {
+        return false;
+    }
+    uint64_t solar = 0;
+    if (!Orion_SafeReadU64(static_cast<uintptr_t>(app_val) + g_off_solar_system, &solar) || solar <= 0x10000ULL) {
+        return false;
+    }
+    uint8_t solar_storm = 0;
+    if (!orion::memory::ReadU8(static_cast<uintptr_t>(solar) + g_off_solar_is_storm, &solar_storm) || solar_storm == 0) {
+        return false;
+    }
+    float strength = 0.0f;
+    if (!Orion_SafeReadFloat(static_cast<uintptr_t>(app_val) + g_off_gapp_storm_strength, &strength)) {
+        return false;
+    }
+    if (strength != strength || strength < 0.0f || strength > 10.0f) {
+        return false;
+    }
+    if (out_strength) *out_strength = strength;
+    return strength > 0.05f;
+}
+
+__declspec(dllexport) bool Orion_IsNearSettlement(float max_radius_meters) {
+    if (max_radius_meters <= 1.0f) max_radius_meters = 260.0f;
+    if (!g_nms_base_cached || !g_rva_gapplication || !g_off_solar_system ||
+        !g_off_solar_cur_planet || !g_off_solar_planet_count || !g_off_planet_stride ||
+        !g_off_gapp_player_pos) {
+        return false;
+    }
+    uint64_t app_val = 0;
+    if (!Orion_SafeReadU64(g_nms_base_cached + g_rva_gapplication, &app_val) || app_val <= 0x10000ULL) {
+        return false;
+    }
+    uint64_t solar = 0;
+    if (!Orion_SafeReadU64(static_cast<uintptr_t>(app_val) + g_off_solar_system, &solar) || solar <= 0x10000ULL) {
+        return false;
+    }
+    float px = 0.0f, py = 0.0f, pz = 0.0f;
+    uintptr_t pos_addr = static_cast<uintptr_t>(app_val) + g_off_gapp_player_pos;
+    if (!Orion_SafeReadFloat(pos_addr, &px) ||
+        !Orion_SafeReadFloat(pos_addr + 4, &py) ||
+        !Orion_SafeReadFloat(pos_addr + 8, &pz)) {
+        return false;
+    }
+    int32_t cur_idx = 0, p_count = 0;
+    if (!Orion_SafeReadInt32(static_cast<uintptr_t>(solar) + g_off_solar_cur_planet, &cur_idx) ||
+        !Orion_SafeReadInt32(static_cast<uintptr_t>(solar) + g_off_solar_planet_count, &p_count) ||
+        p_count <= 0 || p_count > 16) {
+        return false;
+    }
+    if (cur_idx < 0) cur_idx = 0;
+    if (cur_idx >= p_count) cur_idx = p_count - 1;
+
+    uintptr_t planet = static_cast<uintptr_t>(solar) + static_cast<uintptr_t>(cur_idx) * g_off_planet_stride;
+    int32_t b_count = 0;
+    uint64_t b_ptr = 0;
+    if (!Orion_SafeReadInt32(planet + g_off_planet_buildings_count, &b_count) ||
+        !Orion_SafeReadU64(planet + g_off_planet_buildings_ptr, &b_ptr) ||
+        b_count <= 0 || b_ptr <= 0x10000ULL) {
+        return false;
+    }
+    if (b_count > 512) b_count = 512;
+
+    const float max_r2 = max_radius_meters * max_radius_meters;
+    constexpr uint64_t kSettlementClassMask = 0x0E07FFF000000000ULL;
+
+    for (int32_t i = 0; i < b_count; ++i) {
+        uint64_t bld = 0;
+        if (!Orion_SafeReadU64(static_cast<uintptr_t>(b_ptr) + static_cast<uintptr_t>(i) * 8, &bld) || bld <= 0x10000ULL) {
+            continue;
+        }
+        uint64_t desc = 0;
+        if (!Orion_SafeReadU64(static_cast<uintptr_t>(bld) + 0x78, &desc) || desc <= 0x10000ULL) {
+            continue;
+        }
+        uint8_t cls = 0;
+        if (!orion::memory::ReadU8(static_cast<uintptr_t>(desc) + 0xD3, &cls) || cls >= 64) {
+            continue;
+        }
+        if (((kSettlementClassMask >> cls) & 1ULL) == 0ULL) {
+            continue;
+        }
+        float bx = 0.0f, by = 0.0f, bz = 0.0f;
+        uintptr_t bpos = static_cast<uintptr_t>(bld) + 0x30;
+        if (!Orion_SafeReadFloat(bpos, &bx) ||
+            !Orion_SafeReadFloat(bpos + 4, &by) ||
+            !Orion_SafeReadFloat(bpos + 8, &bz)) {
+            continue;
+        }
+        float dx = bx - px;
+        float dy = by - py;
+        float dz = bz - pz;
+        if ((dx * dx + dy * dy + dz * dz) <= max_r2) {
+            return true;
+        }
+    }
+    return false;
 }
 
 __declspec(dllexport) void Orion_RegisterWorldInteractToken(const char* tag, const char* token) {

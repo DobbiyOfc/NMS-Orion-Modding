@@ -91,6 +91,14 @@ public:
     bool SetAudioMuffle(float amount) override { audio_muffle_ = amount; return true; }
     AudioSettingsV1 GetAudioSettings() override { return AudioSettingsV1{true, 1.0f, 1.0f, 1.0f}; }
     float GetMusicVolume() override { return 1.0f; }
+    int32_t PlaySoundEx(const std::string&, float, bool, bool, bool) override { return ++next_sound_id_; }
+    int32_t PlaySoundFromMemoryEx(const uint8_t*, uint32_t, float, bool, bool) override { return ++next_sound_id_; }
+    int32_t GetSoundDurationMs(int32_t) override { return 120000; }
+    bool FadeSound(int32_t, float, int32_t) override { return true; }
+    AudioAnalysisV1 AnalyzeAudioFile(const std::string&) override { return AudioAnalysisV1{true, 120000, 0.12f, 0.65f, 0.32f}; }
+    AudioAnalysisV1 AnalyzeAudioMemory(const uint8_t*, uint32_t) override { return AudioAnalysisV1{true, 120000, 0.12f, 0.65f, 0.32f}; }
+    bool WwiseGetRTPC(const std::string&, float& out_value) override { out_value = 0.5f; return true; }
+    bool WwiseGetState(const std::string&, uint32_t& out_state_id) override { out_state_id = 1; return true; }
 
     PlayerSnapshotV1 GetPlayerSnapshot() override { return player_; }
     TelemetrySnapshotV1 GetTelemetry() override { return telemetry_; }

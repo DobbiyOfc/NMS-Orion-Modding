@@ -88,6 +88,14 @@ struct AudioSettingsV1 {
     float voice_volume = 1.0f;
 };
 
+struct AudioAnalysisV1 {
+    bool valid = false;
+    int32_t duration_ms = 0;
+    float rms = 0.0f;
+    float peak = 0.0f;
+    float energy = 0.0f;
+};
+
 struct EventQueueStatsV1 {
     uint32_t queued = 0;
     uint64_t total_pushed = 0;
@@ -310,6 +318,14 @@ public:
     virtual bool SetAudioMuffle(float amount) = 0;
     virtual AudioSettingsV1 GetAudioSettings() = 0;
     virtual float GetMusicVolume() = 0;
+    virtual int32_t PlaySoundEx(const std::string& path, float volume, bool loop, bool stream, bool bypass_muffle) = 0;
+    virtual int32_t PlaySoundFromMemoryEx(const uint8_t* data, uint32_t len, float volume, bool loop, bool bypass_muffle) = 0;
+    virtual int32_t GetSoundDurationMs(int32_t sound_id) = 0;
+    virtual bool FadeSound(int32_t sound_id, float target_volume, int32_t fade_ms) = 0;
+    virtual AudioAnalysisV1 AnalyzeAudioFile(const std::string& path) = 0;
+    virtual AudioAnalysisV1 AnalyzeAudioMemory(const uint8_t* data, uint32_t len) = 0;
+    virtual bool WwiseGetRTPC(const std::string& name, float& out_value) = 0;
+    virtual bool WwiseGetState(const std::string& group, uint32_t& out_state_id) = 0;
 
     // Game, Universe & Biome
     virtual PlayerSnapshotV1 GetPlayerSnapshot() = 0;
@@ -320,6 +336,7 @@ public:
     virtual DiagnosticsSnapshotV1 GetDiagnostics() = 0;
     virtual int32_t GetFrontendState() = 0;
     virtual std::string GetActiveFrontendPage() = 0;
+    virtual bool IsNearSettlement(float radius) { (void)radius; return false; }
     virtual bool AwardUnits(int32_t amount) = 0;
     virtual bool AwardNanites(int32_t amount) = 0;
     virtual bool SetPlayerHealth(int32_t value) = 0;

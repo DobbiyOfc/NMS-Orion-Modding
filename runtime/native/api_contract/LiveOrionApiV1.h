@@ -27,14 +27,22 @@ __declspec(dllexport) uint32_t Orion_OverlayEndFrame();
 __declspec(dllexport) void     Orion_RegisterHotkey(int32_t vk_code);
 __declspec(dllexport) int32_t  Orion_ConsumeHotkey(int32_t vk_code);
 __declspec(dllexport) int32_t  Orion_PlaySound(const char* file_path, float volume, bool loop);
+__declspec(dllexport) int32_t  Orion_PlaySoundEx(const char* utf8_path, float volume, bool loop, bool stream, bool bypass_muffle);
 __declspec(dllexport) int32_t  Orion_PlaySoundFromMemory(const uint8_t* data, uint32_t len, float volume, bool loop);
+__declspec(dllexport) int32_t  Orion_PlaySoundFromMemoryEx(const uint8_t* data, uint32_t len, float volume, bool loop, bool bypass_muffle);
 __declspec(dllexport) int32_t  Orion_PlaySound3D(const char* file_path, float x, float y, float z, float volume, float min_distance, float max_distance, bool loop);
 __declspec(dllexport) void     Orion_StopSound(int32_t sound_id);
 __declspec(dllexport) bool     Orion_SetSoundVolume(int32_t sound_id, float volume);
 __declspec(dllexport) bool     Orion_SetSoundPaused(int32_t sound_id, bool paused);
 __declspec(dllexport) bool     Orion_IsSoundPlaying(int32_t sound_id);
 __declspec(dllexport) int32_t  Orion_GetSoundPositionMs(int32_t sound_id);
+__declspec(dllexport) int32_t  Orion_GetSoundDurationMs(int32_t sound_id);
+__declspec(dllexport) bool     Orion_FadeSound(int32_t sound_id, float target_vol, int32_t fade_ms);
 __declspec(dllexport) bool     Orion_SeekSoundMs(int32_t sound_id, int32_t ms);
+__declspec(dllexport) bool     Orion_AnalyzeAudioFile(const char* utf8_path, int32_t* out_duration_ms, float* out_rms, float* out_peak, float* out_energy);
+__declspec(dllexport) bool     Orion_AnalyzeAudioMemory(const uint8_t* data, uint32_t len, int32_t* out_duration_ms, float* out_rms, float* out_peak, float* out_energy);
+__declspec(dllexport) bool     Orion_WwiseGetRTPC(const char* name, float* out_value);
+__declspec(dllexport) bool     Orion_WwiseGetState(const char* group, uint32_t* out_state_id);
 __declspec(dllexport) bool     Orion_SetSoundPosition3D(int32_t sound_id, float x, float y, float z);
 __declspec(dllexport) bool     Orion_SetAudioListener3D(float x, float y, float z, float fwd_x, float fwd_y, float fwd_z, float up_x, float up_y, float up_z);
 __declspec(dllexport) uint32_t Orion_PlayNativeSFX(const char* event_name, uint64_t game_obj_id);
@@ -50,6 +58,8 @@ __declspec(dllexport) int32_t  Orion_GetLiveTelemetry(int32_t* out_loc, int32_t*
                                                       float* out_temp, float* out_storm_temp, float* out_tox, float* out_rad);
 __declspec(dllexport) int32_t  Orion_GetFrontendState();
 __declspec(dllexport) int32_t  Orion_GetActiveFrontendPage(char* out_buf, int32_t buf_len);
+__declspec(dllexport) bool     Orion_IsStormActive(float* out_strength);
+__declspec(dllexport) bool     Orion_IsNearSettlement(float max_radius_meters);
 __declspec(dllexport) bool     Orion_AwardUnits(int32_t amount);
 __declspec(dllexport) bool     Orion_AwardNanites(int32_t amount);
 __declspec(dllexport) void     Orion_RegisterWorldInteractToken(const char* tag, const char* token);
@@ -223,6 +233,34 @@ public:
     float GetMusicVolume() override {
         return Orion_GetMusicVolume();
     }
+    int32_t PlaySoundEx(const std::string& path, float volume, bool loop, bool stream, bool bypass_muffle) override {
+        return Orion_PlaySoundEx(path.c_str(), volume, loop, stream, bypass_muffle);
+    }
+    int32_t PlaySoundFromMemoryEx(const uint8_t* data, uint32_t len, float volume, bool loop, bool bypass_muffle) override {
+        return Orion_PlaySoundFromMemoryEx(data, len, volume, loop, bypass_muffle);
+    }
+    int32_t GetSoundDurationMs(int32_t sound_id) override {
+        return Orion_GetSoundDurationMs(sound_id);
+    }
+    bool FadeSound(int32_t sound_id, float target_volume, int32_t fade_ms) override {
+        return Orion_FadeSound(sound_id, target_volume, fade_ms);
+    }
+    AudioAnalysisV1 AnalyzeAudioFile(const std::string& path) override {
+        AudioAnalysisV1 a;
+        a.valid = Orion_AnalyzeAudioFile(path.c_str(), &a.duration_ms, &a.rms, &a.peak, &a.energy);
+        return a;
+    }
+    AudioAnalysisV1 AnalyzeAudioMemory(const uint8_t* data, uint32_t len) override {
+        AudioAnalysisV1 a;
+        a.valid = Orion_AnalyzeAudioMemory(data, len, &a.duration_ms, &a.rms, &a.peak, &a.energy);
+        return a;
+    }
+    bool WwiseGetRTPC(const std::string& name, float& out_value) override {
+        return Orion_WwiseGetRTPC(name.c_str(), &out_value);
+    }
+    bool WwiseGetState(const std::string& group, uint32_t& out_state_id) override {
+        return Orion_WwiseGetState(group.c_str(), &out_state_id);
+    }
 
     PlayerSnapshotV1 GetPlayerSnapshot() override {
         PlayerSnapshotV1 p;
@@ -240,11 +278,7 @@ public:
         int32_t flags = Orion_GetLiveTelemetry(&t.location_code, &t.planet_index,
                                                &t.temperature, &t.base_temperature, &t.toxicity, &t.radiation);
         t.valid = (flags != 0);
-        if ((flags & 2) != 0) {
-            float delta = t.temperature - t.base_temperature;
-            if (delta < 0.0f) delta = -delta;
-            t.is_storm = (delta >= 25.0f) || (t.toxicity >= 65.0f) || (t.radiation >= 65.0f);
-        }
+        t.is_storm = Orion_IsStormActive(nullptr);
         static const char* kLocNames[] = {
             "Space", "Space", "Space Station", "Planet Surface",
             "Planet Atmosphere (Ship)", "Planet Surface (Exocraft)", "Underwater", "Planetary Cave",
@@ -358,6 +392,7 @@ public:
         int32_t n = Orion_GetActiveFrontendPage(buf, sizeof(buf));
         return n > 0 ? std::string(buf) : "";
     }
+    bool IsNearSettlement(float radius) override { return Orion_IsNearSettlement(radius); }
     bool AwardUnits(int32_t amount) override { return Orion_AwardUnits(amount); }
     bool AwardNanites(int32_t amount) override { return Orion_AwardNanites(amount); }
     bool SetPlayerHealth(int32_t value) override {

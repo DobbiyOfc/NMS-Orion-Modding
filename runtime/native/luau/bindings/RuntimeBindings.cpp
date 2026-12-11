@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <unordered_set>
 
 #include "Luau/Compiler.h"
 #include "luacodegen.h"
@@ -208,7 +209,7 @@ inline bool ResolveSafeRelativeAssetPath(
     std::filesystem::path& out_path) {
     if (rel.empty() || rel.find('\0') != std::string::npos) return false;
     if (rel.find(':') != std::string::npos) return false;
-    std::filesystem::path p_rel(rel);
+    std::filesystem::path p_rel = std::filesystem::u8path(rel);
     if (p_rel.is_absolute() || p_rel.has_root_name() || p_rel.has_root_directory()) return false;
     for (const auto& part : p_rel) {
         if (part == "..") return false;
@@ -256,38 +257,85 @@ inline std::filesystem::path ResolveExternalPackageAssetsDir(const TMod* mod) {
     return {};
 }
 
+static bool ResolveModAssetLocation(
+    LuauModInstance* mod,
+    const std::string& rel,
+    std::filesystem::path& out_disk_path,
+    const std::vector<uint8_t>*& out_mem_bytes) {
+    out_disk_path.clear();
+    out_mem_bytes = nullptr;
+    if (mod->package.manifest.is_closed_package) {
+        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+            (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+            return false;
+        }
+        auto ext_dir = ResolveExternalPackageAssetsDir(mod);
+        std::filesystem::path ext_p;
+        std::error_code ec;
+        if (!ext_dir.empty() && ResolveSafeRelativeAssetPath(ext_dir, rel, ext_p) &&
+            std::filesystem::exists(ext_p, ec) && std::filesystem::is_regular_file(ext_p, ec)) {
+            out_disk_path = std::move(ext_p);
+            return true;
+        }
+        auto it = mod->package.assets.find(rel);
+        if (it != mod->package.assets.end() && !it->second.empty()) {
+            out_mem_bytes = &it->second;
+            return true;
+        }
+        return false;
+    }
+    std::filesystem::path dev_p;
+    if (!ResolveSafeRelativeAssetPath(mod->package.source_path / "assets", rel, dev_p)) {
+        return false;
+    }
+    std::error_code ec;
+    if (std::filesystem::exists(dev_p, ec) && std::filesystem::is_regular_file(dev_p, ec)) {
+        out_disk_path = std::move(dev_p);
+        return true;
+    }
+    return false;
+}
+
 int l_audio_playAsset(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
     float vol = static_cast<float>(luaL_optnumber(L, 2, 1.0));
     bool loop = lua_toboolean(L, 3) != 0;
-    std::filesystem::path p;
-    if (mod->package.manifest.is_closed_package) {
-        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
-            (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
-            luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
-        }
-        auto it = mod->package.assets.find(rel);
-        if (it != mod->package.assets.end() && !it->second.empty()) {
-            lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemory(
-                it->second.data(), static_cast<uint32_t>(it->second.size()), vol, loop));
-            return 1;
-        }
-        auto ext_dir = ResolveExternalPackageAssetsDir(mod);
-        if (ext_dir.empty() || !ResolveSafeRelativeAssetPath(ext_dir, rel, p)) {
-            lua_pushinteger(L, 0);
-            return 1;
-        }
-    } else {
-        if (!ResolveSafeRelativeAssetPath(mod->package.source_path / "assets", rel, p)) {
-            luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
-        }
+    bool stream = true;
+    bool bypass_muffle = false;
+    if (lua_istable(L, 4)) {
+        lua_getfield(L, 4, "stream");
+        if (!lua_isnil(L, -1)) stream = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+        lua_getfield(L, 4, "bypassMuffle");
+        if (!lua_isnil(L, -1)) bypass_muffle = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
     }
-    if (!std::filesystem::exists(p)) { lua_pushinteger(L, 0); return 1; }
+
+    if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+        (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+        luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+    }
+
+    std::filesystem::path p;
+    const std::vector<uint8_t>* mem_bytes = nullptr;
+    if (!ResolveModAssetLocation(mod, rel, p, mem_bytes)) {
+        lua_pushinteger(L, 0);
+        return 1;
+    }
+    if (mem_bytes != nullptr) {
+        lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemoryEx(
+            mem_bytes->data(), static_cast<uint32_t>(mem_bytes->size()), vol, loop, bypass_muffle));
+        return 1;
+    }
+    if (stream) {
+        lua_pushinteger(L, mod->host->Api()->PlaySoundEx(p.u8string(), vol, loop, true, bypass_muffle));
+        return 1;
+    }
     std::ifstream f(p, std::ios::binary | std::ios::ate);
     if (!f.is_open()) { lua_pushinteger(L, 0); return 1; }
     const auto raw_sz = f.tellg();
-    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 64ULL * 1024ULL * 1024ULL) {
+    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 256ULL * 1024ULL * 1024ULL) {
         lua_pushinteger(L, 0);
         return 1;
     }
@@ -295,7 +343,8 @@ int l_audio_playAsset(lua_State* L) {
     f.seekg(0, std::ios::beg);
     std::vector<uint8_t> buf(sz);
     if (sz > 0) f.read(reinterpret_cast<char*>(buf.data()), sz);
-    lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemory(buf.data(), static_cast<uint32_t>(buf.size()), vol, loop));
+    lua_pushinteger(L, mod->host->Api()->PlaySoundFromMemoryEx(
+        buf.data(), static_cast<uint32_t>(buf.size()), vol, loop, bypass_muffle));
     return 1;
 }
 int l_audio_stop(lua_State* L) {
@@ -327,6 +376,62 @@ int l_audio_getAudioSettings(lua_State* L) {
     lua_pushnumber(L, s.music_volume);       lua_setfield(L, -2, "musicVolume");
     lua_pushnumber(L, s.sfx_volume);         lua_setfield(L, -2, "sfxVolume");
     lua_pushnumber(L, s.voice_volume);       lua_setfield(L, -2, "voiceVolume");
+    return 1;
+}
+int l_audio_getDurationMs(lua_State* L) {
+    lua_pushinteger(L, GetMod(L)->host->Api()->GetSoundDurationMs(static_cast<int32_t>(luaL_checkinteger(L, 1))));
+    return 1;
+}
+int l_audio_fade(lua_State* L) {
+    int32_t id = static_cast<int32_t>(luaL_checkinteger(L, 1));
+    float target = static_cast<float>(luaL_checknumber(L, 2));
+    int32_t ms = static_cast<int32_t>(luaL_optinteger(L, 3, 1000));
+    lua_pushboolean(L, GetMod(L)->host->Api()->FadeSound(id, target, ms) ? 1 : 0);
+    return 1;
+}
+int l_audio_analyzeAsset(lua_State* L) {
+    auto* mod = GetMod(L);
+    std::string rel = luaL_checkstring(L, 1);
+    if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
+        (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
+        luaL_error(L, "Sandbox violation: invalid audio asset path '%s'", rel.c_str());
+    }
+    std::filesystem::path p;
+    const std::vector<uint8_t>* mem_bytes = nullptr;
+    orion::contract::AudioAnalysisV1 a;
+    if (ResolveModAssetLocation(mod, rel, p, mem_bytes)) {
+        if (mem_bytes != nullptr) {
+            a = mod->host->Api()->AnalyzeAudioMemory(mem_bytes->data(), static_cast<uint32_t>(mem_bytes->size()));
+        } else {
+            a = mod->host->Api()->AnalyzeAudioFile(p.u8string());
+        }
+    }
+    lua_newtable(L);
+    lua_pushboolean(L, a.valid ? 1 : 0); lua_setfield(L, -2, "valid");
+    lua_pushinteger(L, a.duration_ms);   lua_setfield(L, -2, "durationMs");
+    lua_pushnumber(L, a.rms);            lua_setfield(L, -2, "rms");
+    lua_pushnumber(L, a.peak);           lua_setfield(L, -2, "peak");
+    lua_pushnumber(L, a.energy);         lua_setfield(L, -2, "energy");
+    return 1;
+}
+int l_audio_getWwiseRTPC(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    float val = 0.0f;
+    if (GetMod(L)->host->Api()->WwiseGetRTPC(name, val)) {
+        lua_pushnumber(L, val);
+    } else {
+        lua_pushnil(L);
+    }
+    return 1;
+}
+int l_audio_getWwiseState(lua_State* L) {
+    const char* group = luaL_checkstring(L, 1);
+    uint32_t state_id = 0;
+    if (GetMod(L)->host->Api()->WwiseGetState(group, state_id)) {
+        lua_pushunsigned(L, state_id);
+    } else {
+        lua_pushnil(L);
+    }
     return 1;
 }
 int l_audio_play3D(lua_State* L) {
@@ -507,6 +612,13 @@ int l_game_getDiagnostics(lua_State* L) {
     lua_pushboolean(L, d.audio_ready ? 1 : 0); lua_setfield(L, -2, "audioReady");
     lua_pushinteger(L, d.width);               lua_setfield(L, -2, "width");
     lua_pushinteger(L, d.height);              lua_setfield(L, -2, "height");
+    return 1;
+}
+
+int l_game_isNearSettlement(lua_State* L) {
+    float radius = static_cast<float>(luaL_optnumber(L, 1, 260.0));
+    if (radius <= 1.0f) radius = 260.0f;
+    lua_pushboolean(L, GetMod(L)->host->Api()->IsNearSettlement(radius) ? 1 : 0);
     return 1;
 }
 
@@ -1033,7 +1145,17 @@ int l_assets_exists(lua_State* L) {
             lua_pushboolean(L, 0);
             return 1;
         }
-        lua_pushboolean(L, mod->package.assets.count(rel) > 0 ? 1 : 0);
+        bool found = mod->package.assets.count(rel) > 0;
+        if (!found) {
+            auto ext_dir = ResolveExternalPackageAssetsDir(mod);
+            std::filesystem::path ext_p;
+            std::error_code ec;
+            if (!ext_dir.empty() && ResolveSafeRelativeAssetPath(ext_dir, rel, ext_p) &&
+                std::filesystem::exists(ext_p, ec)) {
+                found = true;
+            }
+        }
+        lua_pushboolean(L, found ? 1 : 0);
     } else {
         std::filesystem::path p;
         if (!ResolveSafeRelativeAssetPath(ResolveDevAssetsDir(mod->package.source_path), rel, p)) {
@@ -1048,25 +1170,34 @@ int l_assets_exists(lua_State* L) {
 int l_assets_readBytes(lua_State* L) {
     auto* mod = GetMod(L);
     std::string rel = luaL_checkstring(L, 1);
+    std::filesystem::path p;
     if (mod->package.manifest.is_closed_package) {
         if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos ||
             (!rel.empty() && (rel[0] == '/' || rel[0] == '\\'))) {
             luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
         }
-        auto it = mod->package.assets.find(rel);
-        if (it == mod->package.assets.end()) { lua_pushnil(L); return 1; }
-        lua_pushlstring(L, reinterpret_cast<const char*>(it->second.data()), it->second.size());
-        return 1;
-    }
-    std::filesystem::path p;
-    if (!ResolveSafeRelativeAssetPath(ResolveDevAssetsDir(mod->package.source_path), rel, p)) {
-        luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
+        auto ext_dir = ResolveExternalPackageAssetsDir(mod);
+        std::filesystem::path ext_p;
+        std::error_code ec;
+        if (!ext_dir.empty() && ResolveSafeRelativeAssetPath(ext_dir, rel, ext_p) &&
+            std::filesystem::exists(ext_p, ec) && std::filesystem::is_regular_file(ext_p, ec)) {
+            p = std::move(ext_p);
+        } else {
+            auto it = mod->package.assets.find(rel);
+            if (it == mod->package.assets.end()) { lua_pushnil(L); return 1; }
+            lua_pushlstring(L, reinterpret_cast<const char*>(it->second.data()), it->second.size());
+            return 1;
+        }
+    } else {
+        if (!ResolveSafeRelativeAssetPath(ResolveDevAssetsDir(mod->package.source_path), rel, p)) {
+            luaL_error(L, "Sandbox violation: invalid asset path '%s'", rel.c_str());
+        }
     }
     if (!std::filesystem::exists(p)) { lua_pushnil(L); return 1; }
     std::ifstream f(p, std::ios::binary | std::ios::ate);
     if (!f.is_open()) { lua_pushnil(L); return 1; }
     const auto raw_sz = f.tellg();
-    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 64ULL * 1024ULL * 1024ULL) {
+    if (raw_sz < 0 || static_cast<uint64_t>(raw_sz) > 256ULL * 1024ULL * 1024ULL) {
         lua_pushnil(L);
         return 1;
     }
@@ -1083,27 +1214,33 @@ int l_assets_list(lua_State* L) {
     lua_newtable(L);
     int idx = 1;
     if (mod->package.manifest.is_closed_package) {
-        for (const auto& [k, _] : mod->package.assets) {
-            lua_pushlstring(L, k.data(), k.size());
-            lua_rawseti(L, -2, idx++);
-        }
+        std::unordered_set<std::string> seen;
         auto ext_dir = ResolveExternalPackageAssetsDir(mod);
         std::error_code ec;
         if (!ext_dir.empty() && std::filesystem::exists(ext_dir, ec)) {
-            for (const auto& ent : std::filesystem::recursive_directory_iterator(ext_dir, ec)) {
+            for (const auto& ent : std::filesystem::recursive_directory_iterator(
+                     ext_dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
                 if (!ent.is_regular_file(ec)) continue;
-                auto rel = std::filesystem::relative(ent.path(), ext_dir, ec).generic_string();
+                auto rel = std::filesystem::relative(ent.path(), ext_dir, ec).generic_u8string();
+                if (ec || rel.empty() || !seen.insert(rel).second) continue;
                 lua_pushlstring(L, rel.data(), rel.size());
                 lua_rawseti(L, -2, idx++);
             }
+        }
+        for (const auto& [k, _] : mod->package.assets) {
+            if (!seen.insert(k).second) continue;
+            lua_pushlstring(L, k.data(), k.size());
+            lua_rawseti(L, -2, idx++);
         }
     } else {
         auto dir = ResolveDevAssetsDir(mod->package.source_path);
         std::error_code ec;
         if (std::filesystem::exists(dir, ec)) {
-            for (const auto& ent : std::filesystem::recursive_directory_iterator(dir, ec)) {
+            for (const auto& ent : std::filesystem::recursive_directory_iterator(
+                     dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
                 if (!ent.is_regular_file(ec)) continue;
-                auto rel = std::filesystem::relative(ent.path(), dir, ec).generic_string();
+                auto rel = std::filesystem::relative(ent.path(), dir, ec).generic_u8string();
+                if (ec || rel.empty()) continue;
                 lua_pushlstring(L, rel.data(), rel.size());
                 lua_rawseti(L, -2, idx++);
             }

@@ -1113,11 +1113,36 @@ local BuildingService = createGlobalBackedObject("BuildingService", {
 })
 
 -- 5.8 SoundService
+local NativeMusicEventSignal = createSignal()
+local nativeMusicHooked = false
+do
+	local origConnect = NativeMusicEventSignal.Connect
+	NativeMusicEventSignal.Connect = function(self: any, cb: (...any) -> ()): any
+		if not nativeMusicHooked and orion.events and orion.events.on then
+			nativeMusicHooked = true
+			orion.events.on("NativeMusicEvent", function(ev: any)
+				if type(ev) == "table" then
+					NativeMusicEventSignal:Fire(ev.payload or ev)
+				else
+					NativeMusicEventSignal:Fire(ev)
+				end
+			end)
+		end
+		return origConnect(self, cb)
+	end
+end
+
+local function extractSoundId(soundOrId: any): number
+	if type(soundOrId) == "number" then return soundOrId end
+	if type(soundOrId) == "table" and type(soundOrId.SoundId) == "number" then return soundOrId.SoundId end
+	return 0
+end
+
 local SoundService = createGlobalBackedObject("SoundService", {
 	PulseMusicEnabled = { domain = "audio", field = "PulseMusicEnabled", isBool = true },
 }, {
-	PlayAsset = function(_self: any, relPath: string, volume: number?, loop: boolean?): any
-		local id = orion.audio.playAsset(relPath, volume or 1.0, loop or false)
+	PlayAsset = function(_self: any, relPath: string, volume: number?, loop: boolean?, opts: { stream: boolean?, bypassMuffle: boolean? }?): any
+		local id = orion.audio.playAsset(relPath, volume or 1.0, loop or false, opts)
 		local vol = volume or 1.0
 		local soundObj: any = { ClassName = "Sound", SoundId = id, Path = relPath }
 		function soundObj:Stop() orion.audio.stop(self.SoundId) end
@@ -1126,10 +1151,19 @@ local SoundService = createGlobalBackedObject("SoundService", {
 			vol = v
 			return orion.audio.setVolume(self.SoundId, v)
 		end
+		function soundObj:GetDurationMs(): number
+			return if orion.audio.getDurationMs then orion.audio.getDurationMs(self.SoundId) else 0
+		end
+		function soundObj:Fade(targetVol: number, fadeMs: number?): boolean
+			vol = targetVol
+			return if orion.audio.fade then orion.audio.fade(self.SoundId, targetVol, fadeMs or 1000) else orion.audio.setVolume(self.SoundId, targetVol)
+		end
 		return setmetatable(soundObj, {
 			__index = function(self: any, key: string): any
 				if key == "Volume" then return vol
 				elseif key == "IsPlaying" then return orion.audio.isPlaying(self.SoundId)
+				elseif key == "DurationMs" then return if orion.audio.getDurationMs then orion.audio.getDurationMs(self.SoundId) else 0
+				elseif key == "PositionMs" then return orion.audio.getPositionMs(self.SoundId)
 				end
 				return rawget(self, key)
 			end,
@@ -1142,6 +1176,32 @@ local SoundService = createGlobalBackedObject("SoundService", {
 				rawset(self, key, value)
 			end,
 		})
+	end,
+	GetDurationMs = function(_self: any, soundOrId: any): number
+		local sid = extractSoundId(soundOrId)
+		return if sid > 0 and orion.audio.getDurationMs then orion.audio.getDurationMs(sid) else 0
+	end,
+	Fade = function(_self: any, soundOrId: any, targetVol: number, fadeMs: number?): boolean
+		local sid = extractSoundId(soundOrId)
+		return if sid > 0 and orion.audio.fade then orion.audio.fade(sid, targetVol, fadeMs or 1000) else false
+	end,
+	AnalyzeAsset = function(_self: any, relPath: string): any
+		if orion.audio.analyzeAsset then
+			return orion.audio.analyzeAsset(relPath)
+		end
+		return { valid = false, durationMs = 0, rms = 0, peak = 0, energy = 0 }
+	end,
+	GetWwiseRTPC = function(_self: any, name: string): number?
+		if orion.audio.getWwiseRTPC then
+			return orion.audio.getWwiseRTPC(name)
+		end
+		return nil
+	end,
+	GetWwiseState = function(_self: any, group: string): number?
+		if orion.audio.getWwiseState then
+			return orion.audio.getWwiseState(group)
+		end
+		return nil
 	end,
 	Play3D = function(_self: any, path: string, pos: any, volume: number?, loop: boolean?): any
 		local id = orion.audio.play3D(path, pos.X, pos.Y, pos.Z, volume or 1.0, loop or false)
@@ -1162,7 +1222,9 @@ local SoundService = createGlobalBackedObject("SoundService", {
 		end
 		return nil
 	end,
-}, nil, {
+}, {
+	NativeMusicEvent = function(_self: any): any return NativeMusicEventSignal end,
+}, {
 	MuteVanillaMusic = function(_self: any, muted: boolean) orion.audio.muteVanillaMusic(muted == true) end,
 	Muffle = function(_self: any, amount: number) orion.audio.setMuffle(math.clamp(amount, 0, 1)) end,
 })
