@@ -23,6 +23,7 @@
     "WorldService",
     "EnvironmentService",
     "InputService",
+    "AudioAnalysis",
     "SoundService",
     "TweenService",
     "SaveService",
@@ -66,9 +67,14 @@
       "tier": "stable",
       "permission": null,
       "methods": [
+        "analyzeAsset",
+        "fade",
         "getAudioSettings",
+        "getDurationMs",
         "getMusicVolume",
         "getPositionMs",
+        "getWwiseRTPC",
+        "getWwiseState",
         "isPlaying",
         "muteVanillaMusic",
         "play",
@@ -186,7 +192,8 @@
         "getDiagnostics",
         "getFrontendState",
         "getPlayer",
-        "getTelemetry"
+        "getTelemetry",
+        "isNearSettlement"
       ]
     },
     "globals": {
